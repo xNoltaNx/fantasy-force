@@ -854,6 +854,12 @@ local function sendTradeAd(prof)
   closeOnce()
 end
 
+-- Whether an item of Talk's opens a tavern table (Gamble, Liar's Dice) instead of speaking (RpPieTalk.lua).
+function G.opensTable(item)
+  local T = ns.rpPieTalk
+  return T ~= nil and T.isTable(item)
+end
+
 function G.preRelease()
   G.subRelease = nil
   if G.sub then
@@ -864,7 +870,7 @@ function G.preRelease()
     -- 2nd-level Talk sub-bubble: speak FIRST inside PreClick BEFORE any SetAttribute("ff-ring", nil) / P.setCast(nil)
     -- or SecureHandlerWrapScript("OnClick"), so WoW 12.0 open-world EMOTE/SAY never hits UNKNOWN().
     local preSpoke = false
-    if isTalk and item and item.sit and not item.isGamble then
+    if isTalk and item and item.sit and not G.opensTable(item) then
       preSpoke = true
       P.ownMods(P.key())
       rp._sendVia = "pie-sub-talk"
@@ -958,7 +964,7 @@ function G.preRelease()
         local midR = ring.geo and ring.geo.twoRing and ring.geo.midR or nil
         local pickIdx = (k == 1) and 1 or G.pick(ring.angles, mx - rx, my - ry, gap, dead, false, innerN, midR)
         local picked = pickIdx and ring.items[pickIdx] or nil
-        if picked and picked.sit and not picked.isTalkBucket and not picked.isGamble then
+        if picked and picked.sit and not picked.isTalkBucket and not G.opensTable(picked) then
           picked._preSpoke = true
           P.ownMods(P.key())
           rp._sendVia = "pie-ring-talkitem"
@@ -1032,8 +1038,8 @@ function G.released(sent)
     local preSpoke = G.subRelease.preSpoke
     G.subRelease = nil
     if isTalk then
-      if item and item.isGamble and ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
-        pcall(ns.rpDeathrollUI.toggle)
+      if G.opensTable(item) then
+        ns.rpPieTalk.openTable(item)
       elseif not preSpoke and item and item.sit then
         rp._sendVia = "pie-sub-talk"
         local okSend, said = pcall(rp.send, item.sit.key, nil, rp.shift(), rp.alt())
@@ -1870,12 +1876,10 @@ end
 
 function G.clickSub(sb, mouse)
   if not (sb and sb.item and G.sub and G.sub.mode == "tap") then return end
-  if sb.item.isGamble then
+  if G.opensTable(sb.item) then
     if not wheel.isOpen then return end
     wheel.close()
-    if ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
-      pcall(ns.rpDeathrollUI.toggle)
-    end
+    ns.rpPieTalk.openTable(sb.item)
     return
   end
   if G.sub.isTalk and sb.item.sit then

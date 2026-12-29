@@ -977,7 +977,7 @@ do
   local grouped = T.bucketItems(main[1].items)
   local pace
   for _, it in ipairs(grouped) do if it.isTalkBucket and it.bucketKey == "pace" then pace = it end end
-  check(pace and #pace.talkItems == 6, "Group & Tavern bucket has 6 items when bucketsMode is on")
+  check(pace and #pace.talkItems == 7 and pace.talkItems[7].isLiarsDice, "Group & Tavern bucket has 7 items when bucketsMode is on: Gamble 6th, Liar's Dice 7th")
   local gItem = pace.talkItems[6]
   check(gItem.key == "gamble" and gItem.label == "Gamble" and gItem.isGamble == true
     and gItem.icon == "Interface\\AddOns\\FantasyForce\\Media\\RpDrCrest.tga", "6th Group & Tavern item is Gamble with RpDrCrest dice icon")

@@ -545,7 +545,7 @@ local function makeBtn(parent, xPos, yPos, w, h, label, styleOn, onClick, tipTit
   if onClick then
     b:SetScript("OnClick", function(self)
       if self._clickCue and self._clickCue ~= "none" then
-        playDrSound(self._clickCue, { button = label })
+        (self._play or playDrSound)(self._clickCue, { button = label })
       end
       pcall(onClick)
     end)
@@ -594,7 +594,8 @@ local function makeBtn(parent, xPos, yPos, w, h, label, styleOn, onClick, tipTit
     if not isBtnEnabled(self) then return end
     self._hovered = true
     refreshBtnHoverVisual(self, true)
-    playDrSound("ui_hover", { button = label })
+    local play = self._play or playDrSound
+    play("ui_hover", { button = label })
   end)
   hookOrSet(b, "OnLeave", function(self)
     self._hovered = false
@@ -3676,15 +3677,15 @@ end
 
 -- ------------------------------------------- floating nearby watch badge --
 
-local function makeWatchBadge()
-  if UI.watchBadge ~= nil then return UI.watchBadge or nil end
-  local ui, x = deps()
+-- A tavern game's badge: its crest, a title and a line, over the game, dragged where you like (posKey in
+-- FantasyForceCharDB) and clicked to open the table or dismiss it. o: name, width, y, posKey, crest, fill, glow, title,
+-- open, dismiss. Liar's Dice's is made here too (RpLiarsDiceUI.lua).
+local function makeBadge(o)
+  local _, x = deps()
   local parent = UIParent
-  local b = x and x.newFrame("Button", "FantasyForceDeathrollBadge", parent)
-    or CreateFrame("Button", "FantasyForceDeathrollBadge", parent)
-  UI.watchBadge = b or false
+  local b = x and x.newFrame("Button", o.name, parent) or CreateFrame("Button", o.name, parent)
   if not b then return nil end
-  b:SetSize(164, 44)
+  b:SetSize(o.width, 44)
   if b.SetFrameStrata then safeCall(b.SetFrameStrata, b, "MEDIUM") end
   if b.SetMovable then safeCall(b.SetMovable, b, true) end
   if b.SetClampedToScreen then safeCall(b.SetClampedToScreen, b, true) end
@@ -3692,14 +3693,14 @@ local function makeWatchBadge()
   if b.RegisterForClicks then safeCall(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp") end
   if b.RegisterForDrag then safeCall(b.RegisterForDrag, b, "LeftButton") end
 
-  local pos = type(FantasyForceCharDB) == "table" and FantasyForceCharDB.rpDeathrollBadgePos or nil
+  local pos = type(FantasyForceCharDB) == "table" and FantasyForceCharDB[o.posKey] or nil
   if type(pos) == "table" and type(pos.point) == "string" and type(pos.x) == "number" and type(pos.y) == "number" then
     b:SetPoint(pos.point, parent, pos.point, pos.x, pos.y)
   else
-    b:SetPoint("TOP", parent, "TOP", 0, -110)
+    b:SetPoint("TOP", parent, "TOP", 0, o.y)
   end
 
-  b.bg, b.edges = paintPlate(b, { 0.10, 0.058, 0.034, 0.94 }, { 0.86, 0.66, 0.28, 0.96 }, -4)
+  b.bg, b.edges = paintPlate(b, o.fill, { 0.86, 0.66, 0.28, 0.96 }, -4)
   b.pips = addCornerPips(b, { 0.96, 0.78, 0.34, 0.96 }, 3)
 
   local glow = b:CreateTexture(nil, "BACKGROUND", nil, -2)
@@ -3707,28 +3708,28 @@ local function makeWatchBadge()
   glow:SetPoint("LEFT", b, "LEFT", -3, 0)
   safeCall(glow.SetTexture, glow, UI.MEDIA_BASE .. "FavorGlow.tga")
   safeCall(glow.SetBlendMode, glow, "ADD")
-  safeCall(glow.SetVertexColor, glow, 1.00, 0.82, 0.30, 1)
+  safeCall(glow.SetVertexColor, glow, o.glow[1], o.glow[2], o.glow[3], 1)
   safeCall(glow.SetAlpha, glow, 0.34)
   b.glowTex = glow
 
   local icon = b:CreateTexture(nil, "ARTWORK", nil, 1)
   icon:SetSize(34, 34)
   icon:SetPoint("LEFT", b, "LEFT", 6, 0)
-  icon:SetTexture(UI.CREST_TEX)
+  icon:SetTexture(o.crest)
   b.iconTex = icon
 
   local title = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   title:SetPoint("TOPLEFT", b, "TOPLEFT", 44, -7)
-  title:SetSize(114, 14)
+  title:SetSize(o.width - 50, 14)
   title:SetJustifyH("LEFT")
   safeCall(title.SetWordWrap, title, false)
   title:SetTextColor(STYLE.goldText[1], STYLE.goldText[2], STYLE.goldText[3])
-  title:SetText("Tavern Deathroll")
+  title:SetText(o.title)
   b.titleText = title
 
   local sub = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   sub:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 44, 7)
-  sub:SetSize(114, 14)
+  sub:SetSize(o.width - 50, 14)
   sub:SetJustifyH("LEFT")
   safeCall(sub.SetWordWrap, sub, false)
   sub:SetTextColor(0.94, 0.88, 0.76)
@@ -3745,22 +3746,13 @@ local function makeWatchBadge()
     if type(FantasyForceCharDB) == "table" and type(self.GetPoint) == "function" then
       local ok, pt, _, _, ox, oy = pcall(self.GetPoint, self, 1)
       if ok and type(pt) == "string" and type(ox) == "number" and type(oy) == "number" then
-        FantasyForceCharDB.rpDeathrollBadgePos = { point = pt, x = ox, y = oy }
+        FantasyForceCharDB[o.posKey] = { point = pt, x = ox, y = oy }
       end
     end
   end)
   b:SetScript("OnClick", function(self, button)
     if self._dragging then return end
-    if button == "RightButton" then
-      local _, _, _, DR = deps()
-      local id = self._remoteId or (DR and type(DR.remoteTable) == "table" and DR.remoteTable.id) or nil
-      if id then UI._dismissedRemoteId = id end
-      UI.hideWatchBadge()
-      return
-    end
-    UI._dismissedRemoteId = nil
-    UI.hideWatchBadge()
-    UI.open()
+    if button == "RightButton" then o.dismiss(self) else o.open(self) end
   end)
   hookOrSet(b, "OnEnter", function(self)
     if self.glowTex then safeCall(self.glowTex.SetAlpha, self.glowTex, 0.62) end
@@ -3770,12 +3762,44 @@ local function makeWatchBadge()
     if self.glowTex then safeCall(self.glowTex.SetAlpha, self.glowTex, 0.34) end
     if self.edges then paintEdges(self.edges, { 0.86, 0.66, 0.28, 0.96 }) end
   end)
-  if ui and ui.tip then
-    ui.tip(b, "Tavern Deathroll Nearby", "Left-click: Open table | Right-click: Dismiss | Drag: Move")
-  end
   b:Hide()
   return b
 end
+
+local function makeWatchBadge()
+  if UI.watchBadge ~= nil then return UI.watchBadge or nil end
+  local b = makeBadge({
+    name = "FantasyForceDeathrollBadge", width = 164, y = -110, posKey = "rpDeathrollBadgePos", crest = UI.CREST_TEX,
+    fill = { 0.10, 0.058, 0.034, 0.94 }, glow = { 1.00, 0.82, 0.30 }, title = "Tavern Deathroll",
+    open = function()
+      UI._dismissedRemoteId = nil
+      UI.hideWatchBadge()
+      UI.open()
+    end,
+    dismiss = function(self)
+      local _, _, _, DR = deps()
+      local id = self._remoteId or (DR and type(DR.remoteTable) == "table" and DR.remoteTable.id) or nil
+      if id then UI._dismissedRemoteId = id end
+      UI.hideWatchBadge()
+    end,
+  })
+  UI.watchBadge = b or false
+  if not b then return nil end
+  local ui = deps()
+  if ui and ui.tip then
+    ui.tip(b, "Tavern Deathroll Nearby", "Left-click: Open table | Right-click: Dismiss | Drag: Move")
+  end
+  return b
+end
+
+-- The tavern's window parts, for the other tavern games (RpLiarsDiceUI.lua). A button's _play is its own game's sounds.
+UI.kit = {
+  STYLE = STYLE, deps = deps, safeCall = safeCall, inCombat = inCombat, lerp = lerp, clamp = clamp,
+  easeOutCubic = easeOutCubic, easeOutBack = easeOutBack, paintTex = paintTex, paintEdges = paintEdges,
+  paintPlate = paintPlate, addCornerPips = addCornerPips, setAdditiveTex = setAdditiveTex, setFont = setTileFont,
+  isBtnEnabled = isBtnEnabled, setBtnEnabled = setBtnEnabled, heroVisual = applyHeroHoverVisual, hookOrSet = hookOrSet,
+  makeBtn = makeBtn, makeBadge = makeBadge,
+}
 
 function UI.hideWatchBadge()
   if UI.watchBadge and UI.watchBadge.Hide then
