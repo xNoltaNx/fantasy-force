@@ -2,7 +2,7 @@
 -- 1. FF Mana: the four mana gems, both runes and mana potions; reorder and /reload; the 2 minute cooldown flips the
 --    macro and its timer flips it back, a GCD doesn't; battleground potions only in a battleground.
 -- 2. FF Heal: healthstone ranks, Troll Rapid Regeneration, three buckets on plain / Shift / Alt; empty bags.
--- 3. FF Bandage, FF Rest (eats and drinks; food found in the bags), FF Utility.
+-- 3. FF Bandage, FF Food, FF Drink (separate macros; bag auto-detect), FF Utility.
 -- 4. Custom bag items: add, reorder, /reload, delete.
 -- 5. Combat, secret values, macro limits: never an edit in a fight, never a throw.
 -- 6. The panel, /ff pots and the Options button: geometry, live controls, Escape, no taint.
@@ -394,35 +394,40 @@ do
   same(joined(press(u, { alt = true })), "item:6453", "Alt: the strongest anti-venom, alone")
   neverTwice(u, "FF Utility")
 
-  -- food and drink in one press
+  -- separate Food (FF Food) and Drink (FF Drink) macros
   H.env.GetSpellDescription = function(id)
     return id == 9990130 and "Restores 2148 health. If you eat for 10 seconds will become well fed and gain 12 Stamina." or "Restores health."
   end
   setBags(H, { 22895, 20 }, { 8079, 20 })
-  AH.putOnBar("rest")
-  same(body(H, "FF Rest"), "#showtooltip item:22895\n/use item:22895\n/use item:8079", "a warrior's shows the food")
-  -- nothing we know by name: the best plain food and drink in the bags, never a buff food
+  AH.putOnBar("food")
+  AH.putOnBar("drink")
+  same(body(H, "FF Food"), "#showtooltip item:22895\n/use item:22895", "FF Food uses conjured food only")
+  same(body(H, "FF Drink"), "#showtooltip item:8079\n/use item:8079", "FF Drink uses conjured water only")
+  -- nothing we know by name: each finds its own best plain match in bags, never buff food
   setBags(H, { 999011, 5 }, { 999010, 5 }, { 999013, 5 }, { 999014, 5 }, { 999012, 5 }, 6948, 2589)
-  same(body(H, "FF Rest"), "#showtooltip item:999010\n/use item:999010\n/use item:999012", "the best found in the bags")
-  AH.setAutoDetect(false)
-  check(not body(H, "FF Rest"):find("/use", 1, true), "not once that's switched off")
-  AH.setAutoDetect(true)
-  setBags(H, { 999012, 5 })
-  same(body(H, "FF Rest"), "#showtooltip item:999012\n/use item:999012", "a drink alone")
+  same(body(H, "FF Food"), "#showtooltip item:999010\n/use item:999010", "FF Food finds best plain food in bags")
+  same(body(H, "FF Drink"), "#showtooltip item:999012\n/use item:999012", "FF Drink finds best plain drink in bags")
+  AH.setAutoDetect(false, "food")
+  check(not body(H, "FF Food"):find("/use", 1, true), "FF Food stops auto-detecting once switched off")
+  same(body(H, "FF Drink"), "#showtooltip item:999012\n/use item:999012", "FF Drink auto-detect stays independent")
+  AH.setAutoDetect(true, "food")
+  AH.setAutoDetect(false, "drink")
+  check(not body(H, "FF Drink"):find("/use", 1, true), "FF Drink stops auto-detecting once switched off")
+  AH.setAutoDetect(true, "drink")
   setBags(H, { 22895, 20 }, { 999011, 5 })
-  AH.setEnabled("rest", "item:22895", false)
-  same(body(H, "FF Rest"), "#showtooltip item:999011\n/use item:999011", "food you've unticked isn't found again in the bags")
-  AH.setEnabled("rest", "item:22895", true)
+  AH.setEnabled("food", "item:22895", false)
+  same(body(H, "FF Food"), "#showtooltip item:999011\n/use item:999011", "food you've unticked isn't found again in the bags")
+  AH.setEnabled("food", "item:22895", true)
 
-  -- the same macros on a priest, then a mage
+  -- empty FF Mana icons by class
   H.env.UnitClass = function() return "Priest", "PRIEST" end
-  setBags(H, { 22895, 20 }, { 8079, 20 })
-  same(body(H, "FF Rest"), "#showtooltip item:8079\n/use item:22895\n/use item:8079", "a priest's shows the water")
   AH.putOnBar("mana")
   same(body(H, "FF Mana"), "#showtooltip item:13444\n/stopmacro", "a priest's empty FF Mana shows a potion")
   H.env.UnitClass = function() return "Mage", "MAGE" end
   setBags(H)
   same(body(H, "FF Mana"), "#showtooltip item:8008\n/stopmacro", "a mage's shows a Mana Ruby")
+  same(body(H, "FF Food"), "#showtooltip item:22895\n/stopmacro", "empty FF Food shows conjured food icon")
+  same(body(H, "FF Drink"), "#showtooltip item:8079\n/stopmacro", "empty FF Drink shows conjured water icon")
 end
 
 -- ============================================================ 4. Custom bag items ==
@@ -465,14 +470,14 @@ do
   AP.addCustom("mana", 8008, "potion")
   same(joined(press(body(C2, "FF Mana"), {})), "item:8008", "adding a built-in one ticks it")
 
-  -- dropped from the cursor; food added by hand goes with food
+  -- dropped from the cursor; food added by hand goes on FF Food
   C2.cursor = { bag = 0, slot = 6, id = 999010, count = 3 }
-  check(AP.dropCursor("rest"), "an item dropped on the list is added")
+  check(AP.dropCursor("food"), "an item dropped on the list is added")
   check(C2.cursor == nil, "and leaves the cursor")
-  AP.setAutoDetect(false)
-  AP.putOnBar("rest")
-  same(body(C2, "FF Rest"), "#showtooltip item:999010\n/use item:999010", "as food")
-  check(not AP.dropCursor("rest"), "an empty cursor adds nothing")
+  AP.setAutoDetect(false, "food")
+  AP.putOnBar("food")
+  same(body(C2, "FF Food"), "#showtooltip item:999010\n/use item:999010", "as food")
+  check(not AP.dropCursor("food"), "an empty cursor adds nothing")
 
   -- a mangled save never breaks it
   charDB.autoPots = { slots = { mana = { order = "x", enabled = 5, custom = { 7, { id = "no" }, false }, mod = {} } } }
@@ -606,9 +611,9 @@ do
       within(U, p, AP.card, what .. ": card part " .. i)
       for j = 1, i - 1 do apart(U, inCard[j], p, what .. ": card parts " .. j .. " and " .. i) end
     end
-    check(shown(AP.modBtn) == not (slot.targeted or slot.simultaneous), what .. ": the backup key where there's a backup")
+    check(shown(AP.modBtn) == not (slot.targeted or slot.bagKind), what .. ": the backup key where there's a backup")
     check(shown(AP.selfCheck) == (slot.targeted or false), what .. ": Self only on Bandage")
-    check(shown(AP.autoCheck) == (slot.simultaneous or false), what .. ": found food on Food/Drink")
+    check(shown(AP.autoCheck) == (slot.bagKind ~= nil), what .. ": Find in bags on Food and Drink")
     apart(U, AP.showAllCheck.label, AP.addBtn, what .. ": Show all and Add")
     for _, p in ipairs({ AP.statusText, AP.counter }) do within(U, p, f, what .. ": the footer") end
     apart(U, AP.statusText, AP.counter, what .. ": status and counter")
@@ -678,6 +683,20 @@ do
   FakeGame.click(U, AP.putBtn)
   check(U.macros[U.cursorMacro].name == "FF Mana" and U.macros[U.cursorMacro].char, "Put on Bar")
   same(AP.macroText:GetText(), body(U, "FF Mana"), "what's shown is what's made")
+  -- dragging the preview icon directly also puts the macro on the cursor (and stays combat-safe)
+  U.cursorMacro = nil
+  FakeGame.click(U, AP.tabs.drink)
+  check(not macro(U, "FF Drink"), "FF Drink not created before drag")
+  AP.cells[1].iconFrame._scripts.OnDragStart(AP.cells[1].iconFrame)
+  check(macro(U, "FF Drink") and U.cursorMacro and U.macros[U.cursorMacro].name == "FF Drink",
+    "dragging the preview icon creates and picks up FF Drink")
+  check(AP.statusText:GetText():find("FF Drink", 1, true), "status confirms dragged macro")
+  FakeGame.enterCombat(U)
+  U.cursorMacro = nil
+  AP.cells[1].iconFrame._scripts.OnDragStart(AP.cells[1].iconFrame)
+  check(U.cursorMacro == nil and AP.statusText:GetText():find("combat", 1, true), "dragging icon in combat is safe and says why")
+  FakeGame.leaveCombat(U)
+  FakeGame.click(U, AP.tabs.mana)
   FakeGame.enterCombat(U)
   FakeGame.click(U, AP.putBtn)
   check(AP.statusText:GetText():find("combat", 1, true), "in combat it says so: " .. AP.statusText:GetText())

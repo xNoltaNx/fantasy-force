@@ -1,8 +1,9 @@
--- FantasyForce Auto-Potions (AutoPots.lua): five macros that always use the best consumable you carry.
+-- FantasyForce Auto-Potions (AutoPots.lua): six macros that always use the best consumable you carry.
 --
--- FF Heal, FF Mana, FF Bandage, FF Rest and FF Utility. Each is made only when "Put on Bar" is clicked, and from then on
--- kept up to date out of combat as the bags, the cooldowns, the spells known and the place change. The panel (/ff pots)
--- picks what each may use and in which order; it's saved per character in FantasyForceCharDB.autoPots.
+-- FF Heal, FF Mana, FF Bandage, FF Food, FF Drink and FF Utility. Each is made only when "Put on Bar" is clicked (or
+-- its preview icon is dragged), and from then on kept up to date out of combat as the bags, the cooldowns, the spells
+-- known and the place change. The panel (/ff pots) picks what each may use and in which order; it's saved per character
+-- in FantasyForceCharDB.autoPots.
 --
 -- How one press works. What shares a cooldown is a bucket (mana gems and runes; potions; each spell is its own). A
 -- plain press goes down one bucket's items in order, so it uses the first one carried, and a spent stack falls through
@@ -67,11 +68,6 @@ end
 local function playerClass()
   local _, class = try(UnitClass, "player")
   return not hidden(class) and class or ""
-end
-
-local function usesMana()
-  local mana = ns.rpBuffs and ns.rpBuffs.MANA
-  return type(mana) == "table" and mana[playerClass()] == true
 end
 
 -- How many of an item are in the bags; what it last was while the game won't say.
@@ -234,17 +230,9 @@ local SLOTS = {
     },
   },
   {
-    -- one press eats and drinks: the best food and the best drink carried
-    key = "rest", macro = "FF Rest", label = "Food/Drink", simultaneous = true,
-    empty = function() return usesMana() and "drink" or "food" end,
+    key = "food", macro = "FF Food", label = "Food", bagKind = "food",
+    empty = function() return "food" end,
     list = {
-      item("Conjured Crystal Water", 8079, "drink", { core = true }),
-      item("Conjured Sparkling Water", 8078, "drink"),
-      item("Conjured Mineral Water", 8077, "drink"),
-      item("Conjured Spring Water", 3772, "drink"),
-      item("Conjured Purified Water", 2136, "drink"),
-      item("Conjured Fresh Water", 2288, "drink"),
-      item("Conjured Water", 5350, "drink"),
       item("Conjured Cinnamon Roll", 22895, "food", { core = true }),
       item("Conjured Sweet Roll", 8076, "food"),
       item("Conjured Sourdough", 8075, "food"),
@@ -252,12 +240,6 @@ local SLOTS = {
       item("Conjured Rye", 1114, "food"),
       item("Conjured Bread", 1113, "food"),
       item("Conjured Muffin", 5349, "food"),
-      item("Morning Glory Dew", 8766, "drink", { core = true }),
-      item("Moonberry Juice", 1645, "drink"),
-      item("Sweet Nectar", 1708, "drink"),
-      item("Melon Juice", 1205, "drink"),
-      item("Ice Cold Milk", 1179, "drink"),
-      item("Refreshing Spring Water", 159, "drink"),
       item("Alterac Swiss", 8932, "food"),
       item("Deep Fried Plantains", 8953, "food"),
       item("Roasted Quail", 8952, "food", { core = true }),
@@ -270,6 +252,25 @@ local SLOTS = {
       item("Moist Cornbread", 4542, "food"),
       item("Freshly Baked Bread", 4541, "food"),
       item("Tough Hunk of Bread", 4540, "food"),
+    },
+  },
+  {
+    key = "drink", macro = "FF Drink", label = "Drink", bagKind = "drink",
+    empty = function() return "drink" end,
+    list = {
+      item("Conjured Crystal Water", 8079, "drink", { core = true }),
+      item("Conjured Sparkling Water", 8078, "drink"),
+      item("Conjured Mineral Water", 8077, "drink"),
+      item("Conjured Spring Water", 3772, "drink"),
+      item("Conjured Purified Water", 2136, "drink"),
+      item("Conjured Fresh Water", 2288, "drink"),
+      item("Conjured Water", 5350, "drink"),
+      item("Morning Glory Dew", 8766, "drink", { core = true }),
+      item("Moonberry Juice", 1645, "drink"),
+      item("Sweet Nectar", 1708, "drink"),
+      item("Melon Juice", 1205, "drink"),
+      item("Ice Cold Milk", 1179, "drink"),
+      item("Refreshing Spring Water", 159, "drink"),
     },
   },
   {
@@ -347,14 +348,18 @@ end
 
 -- Bandages: only ever yourself, or a friend you're targeting first.
 function AP.selfOnly() return cfgOf("bandage").selfOnly ~= false end
--- Food and drink found in the bags when nothing on the list is carried.
-function AP.autoDetect() return cfgOf("rest").autoDetectBagFood ~= false end
+-- Food or drink found in the bags when nothing on the list is carried (per slot: "food" or "drink").
+function AP.autoDetect(slotKey)
+  local c = cfgOf(slotKey or AP.tab)
+  if type(c.autoDetectBag) == "boolean" then return c.autoDetectBag end
+  return c.autoDetectBagFood ~= false
+end
 
 -- The third bucket's modifier.
 local function thirdModifier(mod) return mod == "alt" and "shift" or "alt" end
 
 -- What a macro's own items may share a cooldown with. "other": with nothing, so it's never chained.
-local BUCKETS = { rest = { "food", "drink" }, bandage = { "bandage" } }
+local BUCKETS = { food = { "food" }, drink = { "drink" }, bandage = { "bandage" } }
 local COMBAT_BUCKETS = { "potion", "conjured", "other" }
 function AP.bucketChoices(slotKey) return BUCKETS[slotKey] or COMBAT_BUCKETS end
 
@@ -548,14 +553,16 @@ function AP.foodKind(it)
   return kind, false
 end
 
--- The best plain food and drink in the bags that the list hasn't got, by item level: { food = item id, drink = item id }.
--- Kept (AP.found) until the bags or the settings change: cooldowns come and go far more often.
+-- The best plain food and drink in the bags that the Food and Drink lists haven't got, by item level:
+-- { food = item id, drink = item id }. Kept (AP.found) until the bags or the settings change.
 local function foundInBags()
   if AP.found then return AP.found end
   local best, levels, listed = {}, {}, {}
   AP.found = best
-  for _, d in ipairs(ordered("rest")) do
-    for _, id in ipairs(d.ids) do listed[id] = true end
+  for _, slotKey in ipairs({ "food", "drink" }) do
+    for _, d in ipairs(ordered(slotKey)) do
+      for _, id in ipairs(d.ids) do listed[id] = true end
+    end
   end
   for _, it in ipairs(A.bagUseItems()) do
     local kind, buffs = AP.foodKind(it)
@@ -568,28 +575,29 @@ local function foundInBags()
   return best
 end
 
--- Eating and drinking: { food, drink } (steps, or nil), each the first of its kind ticked and carried, else the bags'.
-local function restPlan(plan, entries)
+-- Food or Drink slot: first ticked & carried item on its list, else the best plain matching one found in bags.
+local function bagPlan(plan, entries)
+  local kind = plan.slot.bagKind
+  local step
   for _, e in ipairs(entries) do
-    if e.enabled and e.available and not plan[e.bucket] then plan[e.bucket] = e.steps[1] end
+    if e.enabled and e.available then step = e.steps[1] break end
   end
-  if not (plan.food and plan.drink) and AP.autoDetect() then
-    local found = foundInBags()
-    for kind, id in pairs(found) do
-      if not plan[kind] then plan[kind] = { id = id, cd = 0, found = true } end
-    end
+  if not step and AP.autoDetect(plan.slot.key) then
+    local id = foundInBags()[kind]
+    if id then step = { id = id, cd = 0, found = true } end
   end
-  if not (plan.food or plan.drink) then plan.fallback = fallbackStep(plan.slot, entries) end
+  if step then plan.primary = { key = kind, steps = { step } }
+  else plan.fallback = fallbackStep(plan.slot, entries) end
   return plan
 end
 
 -- What a macro does now: { primary, secondary, tertiary } (buckets, or nil), fallback (a step, with nothing usable),
--- soonest (the seconds till the next of its cooldowns ends, or nil). FF Rest's has food and drink instead.
+-- soonest (the seconds till the next of its cooldowns ends, or nil).
 function AP.plan(slotKey)
   local slot = SLOT_BY_KEY[slotKey]
   local entries = AP.entries(slotKey)
   local plan = { slot = slot }
-  if slot.simultaneous then return restPlan(plan, entries) end
+  if slot.bagKind then return bagPlan(plan, entries) end
   local buckets = bucketsOf(entries)
   for _, b in ipairs(buckets) do
     for _, s in ipairs(b.steps) do
@@ -649,12 +657,9 @@ end
 function AP.body(slotKey, plan)
   plan = plan or AP.plan(slotKey)
   if plan.fallback then return "#showtooltip " .. nameOf(plan.fallback) .. "\n/stopmacro" end
-  if plan.slot.simultaneous then
-    local food, drink = plan.food, plan.drink
-    local out = { "#showtooltip " .. nameOf(usesMana() and drink or food or drink) }
-    if food then out[#out + 1] = useLine(food, {}) end
-    if drink then out[#out + 1] = useLine(drink, {}) end
-    return concat(out, "\n")
+  if plan.slot.bagKind then
+    local step = plan.primary.steps[1]
+    return "#showtooltip " .. nameOf(step) .. "\n" .. useLine(step, {})
   end
   local function most(b) return b and (b.chain and #b.steps or 1) or 0 end
   local n1, n2, n3 = most(plan.primary), min(1, most(plan.secondary)), min(1, most(plan.tertiary))
@@ -767,7 +772,8 @@ end
 -- What an item most likely shares a cooldown with. Unsure: nothing, which can't waste it.
 local function guessBucket(slotKey, it)
   if slotKey == "bandage" then return "bandage" end
-  if slotKey == "rest" then return (AP.foodKind(it)) or "food" end
+  if slotKey == "food" then return "food" end
+  if slotKey == "drink" then return "drink" end
   local name = str(it.name):lower()
   if name:find("potion", 1, true) or name:find("draught", 1, true) then return "potion" end
   if name:find("healthstone", 1, true) then return "conjured" end
@@ -871,8 +877,8 @@ function AP.setSelfOnly(on)
   changed()
 end
 
-function AP.setAutoDetect(on)
-  cfgOf("rest", true).autoDetectBagFood = on and true or false
+function AP.setAutoDetect(on, slotKey)
+  cfgOf(slotKey or AP.tab, true).autoDetectBag = on and true or false
   changed()
 end
 
@@ -951,8 +957,8 @@ local function text(parent, font, look)
   return fs
 end
 
-local function rimmedIcon(parent, size)
-  local f = newFrame("Frame", nil, parent)
+local function rimmedIcon(parent, size, kind)
+  local f = newFrame(kind or "Frame", nil, parent)
   f:SetSize(size + 2, size + 2)
   f.rim = f:CreateTexture(nil, "BORDER")
   f.rim:SetAllPoints(f)
@@ -1125,8 +1131,20 @@ end
 local function makeCell(i)
   local c = newFrame("Frame", nil, AP.card)
   c:SetHeight(44)
-  c.iconFrame = rimmedIcon(c, 30)
+  c.iconFrame = rimmedIcon(c, 30, "Button")
   c.iconFrame:SetPoint("LEFT", c, "LEFT", 0, 0)
+  c.iconFrame:EnableMouse(true)
+  try(c.iconFrame.RegisterForDrag, c.iconFrame, "LeftButton")
+  local hl = c.iconFrame:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints(c.iconFrame.icon)
+  hl:SetColorTexture(1, 0.92, 0.55, 0.28)
+  c.iconFrame:SetScript("OnDragStart", function()
+    local ok, why = AP.putOnBar(AP.tab)
+    AP.draw()
+    say(ok and SLOT_BY_KEY[AP.tab].macro .. " is on your cursor: drop it on a bar." or cap(why))
+  end)
+  ui.tip(c.iconFrame, function() return SLOT_BY_KEY[AP.tab].macro end,
+    "Drag onto an action bar to place this macro (or click Put on Bar).")
   for j, part in ipairs({ "keys", "name", "state" }) do
     c[part] = text(c, "GameFontHighlightSmall", j == 1 and GOLD or nil)
     c[part]:SetPoint("TOPLEFT", c, "TOPLEFT", 38, -2 - (j - 1) * 14)
@@ -1268,7 +1286,7 @@ local function makePanel()
   ui.closeOnEscape(win, true)
   local pg = rp.page(win)
 
-  local tabW = floor((INNER - 16) / 5)
+  local tabW = floor((INNER - 4 * (#SLOTS - 1)) / #SLOTS)
   for i, slot in ipairs(SLOTS) do
     local b = ui.stockButton(pg, 22)
     b:SetSize(tabW, 22)
@@ -1305,8 +1323,8 @@ local function makePanel()
   ui.tip(AP.modBtn, "Backup key", "Hold it, or right-click, for the next best thing on another cooldown.")
   AP.selfCheck = ui.check(AP.card, 214, -57, "Self only", function(on) AP.setSelfOnly(on) end,
     "Always bandage yourself. Off: a friend you're targeting first.")
-  AP.autoCheck = ui.check(AP.card, 214, -57, "Find food in bags", function(on) AP.setAutoDetect(on) end,
-    "With nothing on the list carried, uses the best plain food and drink in your bags. Never food that buffs.")
+  AP.autoCheck = ui.check(AP.card, 214, -57, "Find in bags", function(on) AP.setAutoDetect(on, AP.tab) end,
+    "With nothing on the list carried, uses the best plain match in your bags. Never food that buffs.")
 
   AP.showAllCheck = ui.check(pg, PAD - 2, -152, "Show all", function(on)
     AP.db().showAll = on or nil
@@ -1361,9 +1379,8 @@ end
 local function keysOf(plan)
   local slot = plan.slot
   if plan.fallback then return { { "Press", plan.fallback, empty = true } } end
-  if slot.simultaneous then return { { "Press: eats", plan.food }, { "And drinks", plan.drink } } end
   local out = { { "Press", plan.primary.steps[1] } }
-  if slot.targeted then return out end
+  if slot.targeted or slot.bagKind then return out end
   local mod = AP.modifier(slot.key)
   out[2] = { cap(mod) .. " / R-Click", plan.secondary and plan.secondary.steps[1] }
   if plan.tertiary then out[3] = { cap(thirdModifier(mod)), plan.tertiary.steps[1] } end
@@ -1389,7 +1406,7 @@ local function drawCell(c, key, i, n)
   end
   local def = step.id and AP.defFor(AP.tab, step.id) or { spell = step.spell, name = step.spell, ids = { step.id } }
   setIcon(c.iconFrame, step.spell and iconOf(def) or iconOf({ ids = { step.id } }), not key.empty)
-  c.name:SetText(def.name or x.itemName(step.id) or "Food")
+  c.name:SetText(def.name or x.itemName(step.id) or (AP.tab == "drink" and "Drink" or "Food"))
   ui.textIn(c.name, key.empty and DIM or WHITE)
   local count = step.id and "x" .. AP.itemCount(step.id) or "Ready"
   local waiting = (step.cd or 0) > 0
@@ -1444,11 +1461,11 @@ function AP.draw()
   for i, c in ipairs(AP.cells) do drawCell(c, keys[i], i, #keys) end
   setLabel(AP.scopeBtn, AP.scope() == "acct" and "Macro: Acct" or "Macro: Char")
   setLabel(AP.modBtn, "Backup: " .. cap(AP.modifier(AP.tab)))
-  show(AP.modBtn, not (slot.targeted or slot.simultaneous))
+  show(AP.modBtn, not (slot.targeted or slot.bagKind))
   show(AP.selfCheck, slot.targeted)
   AP.selfCheck:SetChecked(AP.selfOnly())
-  show(AP.autoCheck, slot.simultaneous)
-  AP.autoCheck:SetChecked(AP.autoDetect())
+  show(AP.autoCheck, slot.bagKind ~= nil)
+  AP.autoCheck:SetChecked(AP.autoDetect(slot.key))
   AP.showAllCheck:SetChecked(AP.db().showAll and true or false)
 
   AP.shown = AP.visibleEntries(AP.tab)
