@@ -6952,6 +6952,7 @@ local COMMANDS = {
   { "/ff char", "Your character: gear, enchants and best stats" },
   { "/ff char auto on | off", "Open it with the game's character window" },
   { "/ff site", "Put your characters on the website" },
+  { "/ff pots", "Auto-Potions: smart consumable macros" },
   { "/ff options", "Options" },
   { "/ff main", "Make this character your main" },
   { "/ff tags off | on", "Mains in guild chat" },
@@ -7595,6 +7596,17 @@ function panel.makeOptions(page)
       o.combatJuice:SetPoint("TOPRIGHT", s, "TOPRIGHT", -62, -2)
       o.combatJuice:SetScript("OnClick", function() ns.combatJuice.togglePanel() end)
       ui.tip(o.combatJuice, "Combat Juice (/ff juice)", "Arcane/Fire Mage visual & audio feedback controls and live audition panel.")
+    end
+  end
+  if ns.autoPots then
+    o.autoPots = ui.stockButton(s, 20)
+    if o.autoPots then
+      o.autoPots:SetText("Auto-Potions")
+      o.autoPots:SetWidth(num(try(o.autoPots.text.GetStringWidth, o.autoPots.text), 70) + 24)
+      if o.combatJuice then o.autoPots:SetPoint("TOPRIGHT", o.combatJuice, "TOPLEFT", -6, 0)
+      else o.autoPots:SetPoint("TOPRIGHT", s, "TOPRIGHT", -62, -2) end
+      o.autoPots:SetScript("OnClick", function() ns.autoPots.togglePanel() end)
+      ui.tip(o.autoPots, "Auto-Potions (/ff pots)", "Macros that use the best healing, mana, bandage, food and utility items you carry.")
     end
   end
   o.lootLabel = line(s, LEFT, -134, 70)
@@ -11924,6 +11936,8 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif (msg == "juice" or msg:sub(1, 6) == "juice ") and ns.combatJuice then
       local line = ns.combatJuice.command(typed:sub(7))
       if line then print_(line) end
+    elseif (msg == "pots" or msg == "potions" or msg == "autopot" or msg == "consumables") and ns.autoPots then
+      ns.autoPots.togglePanel() -- the consumable macros (AutoPots.lua)
     elseif (msg:match("^favou?rs$") or msg:match("^favou?rs ")) and ns.favors then
       -- names and reasons as typed
       local line = ns.favors.command((typed:gsub("^%S+%s*", "")))
