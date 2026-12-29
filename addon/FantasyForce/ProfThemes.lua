@@ -535,45 +535,37 @@ local O = { cards = {} }
 ns.profOverview = O
 
 local WIN_W, WIN_H = 840, 592
-local LEFT, TOP, INNER_W, INNER_H = 18, -76, 804, 500 -- Modern Forever Slate overview cavity
-local COL_GAP, SEC_GAP, HEAD_H, BAY_PAD_X, BAY_GAP_TOP, BAY_PAD_BOT = 10, 9, 22, 5, 4, 5
+local LEFT, TOP, INNER_W, INNER_H = 18, -74, 804, 502 -- Modern Forever Slate overview cavity
+local COL_GAP, SEC_GAP, HEAD_H, BAY_PAD_X, BAY_GAP_TOP, BAY_PAD_BOT = 10, 16, 30, 8, 8, 8
 local PAD, PAD_Y, BAR_H, BTN_H = 14, 12, 22, 25
 local SAVE_KEY = "ProfOverview"
 
 local C = {
-  cardFill = { 0.086, 0.102, 0.137, 0.98 },
-  cardEdge = { 0.157, 0.184, 0.243, 1.00 },
-  dimEdge  = { 0.133, 0.157, 0.204, 0.92 },
+  cardFill = { 0.098, 0.118, 0.161, 0.98 },
+  cardEdge = { 0.192, 0.227, 0.302, 1.00 },
+  dimEdge  = { 0.145, 0.173, 0.227, 0.92 },
   iconRim  = { 0.047, 0.059, 0.078, 1 },
-  iconEdge = { 0.235, 0.275, 0.353, 1 },
+  iconEdge = { 0.255, 0.298, 0.384, 1 },
   rule     = { 0.157, 0.188, 0.251, 0.90, to = { 0.157, 0.188, 0.251, 0.14 }, across = true },
-  gold     = { 0.949, 0.957, 0.976 },
+  gold     = { 0.957, 0.965, 0.984 },
   ivory    = { 0.860, 0.890, 0.950 },
-  muted    = { 0.576, 0.627, 0.722 },
-
-
-
-
-
-
-
-
+  muted    = { 0.635, 0.686, 0.780 },
 }
 local SECONDARY_LOOK = {
   cooking  = {
     bar    = { 0.56, 0.26, 0.08, 0.96, to = { 0.88, 0.46, 0.16, 0.96 }, across = true },
     accent = { 1.000, 0.549, 0.220, 0.96 },
-    edge   = { 0.157, 0.184, 0.243, 1.00 },
+    edge   = { 0.192, 0.227, 0.302, 1.00 },
   },
   firstaid = {
     bar    = { 0.48, 0.12, 0.14, 0.96, to = { 0.80, 0.24, 0.26, 0.96 }, across = true },
     accent = { 0.902, 0.314, 0.314, 0.96 },
-    edge   = { 0.157, 0.184, 0.243, 1.00 },
+    edge   = { 0.192, 0.227, 0.302, 1.00 },
   },
   fishing  = {
     bar    = { 0.09, 0.32, 0.54, 0.96, to = { 0.20, 0.58, 0.86, 0.96 }, across = true },
     accent = { 0.251, 0.722, 0.941, 0.96 },
-    edge   = { 0.157, 0.184, 0.243, 1.00 },
+    edge   = { 0.192, 0.227, 0.302, 1.00 },
   },
 }
 local CLASS_LOOK = {
@@ -591,15 +583,15 @@ local function classBayStyle()
   local g = (rc and rc.g) or (cl.rgb and cl.rgb[2]) or 0.68
   local b = (rc and rc.b) or (cl.rgb and cl.rgb[3]) or 0.94
   local st = {
-    fill      = { 0.059, 0.071, 0.094, 0.98 },
-    edge      = { 0.153, 0.176, 0.227, 1.00 },
-    spine     = { r, g, b, 0.96 },
-    headBg    = { 0.082, 0.098, 0.133, 0.98 },
-    rule      = { r, g, b, 0.45, to = { r, g, b, 0.08 }, across = true },
-    title     = { min(1, r * 0.55 + 0.45), min(1, g * 0.55 + 0.45), min(1, b * 0.55 + 0.45) },
-    sub       = { 0.576, 0.627, 0.722 },
-    cardFill  = { 0.086, 0.102, 0.137, 0.98 },
-    cardEdge  = { 0.157, 0.184, 0.243, 1.00 },
+    fill      = { 0.039, 0.049, 0.070, 0.99 },
+    edge      = { r * 0.48 + 0.13, g * 0.48 + 0.13, b * 0.48 + 0.15, 0.96 },
+    spine     = { r, g, b, 0.98 },
+    headBg    = { r * 0.24 + 0.06, g * 0.24 + 0.07, b * 0.26 + 0.09, 0.99, to = { 0.082, 0.098, 0.138, 0.98 }, across = true },
+    rule      = { r, g, b, 0.82, to = { r, g, b, 0.16 }, across = true },
+    title     = { min(1, r * 0.45 + 0.55), min(1, g * 0.45 + 0.55), min(1, b * 0.45 + 0.55) },
+    sub       = { 0.725, 0.776, 0.863 },
+    cardFill  = { 0.098, 0.118, 0.161, 0.98 },
+    cardEdge  = { 0.192, 0.227, 0.302, 1.00 },
     accent    = { r, g, b, 0.95 },
     icon      = cl.icon or "INV_Misc_Book_07",
     tag       = cl.tag or "Class Abilities",
@@ -612,28 +604,28 @@ local function classBayStyle()
 end
 local BAY_STYLES = {
   primary = {
-    fill     = { 0.059, 0.071, 0.094, 0.98 },
-    edge     = { 0.153, 0.176, 0.227, 1.00 },
-    spine    = { 0.824, 0.690, 0.376, 0.96 },
-    headBg   = { 0.082, 0.098, 0.133, 0.98 },
-    rule     = { 0.824, 0.690, 0.376, 0.42, to = { 0.824, 0.690, 0.376, 0.06 }, across = true },
-    title    = { 0.949, 0.957, 0.976 },
-    sub      = { 0.576, 0.627, 0.722 },
-    cardFill = { 0.086, 0.102, 0.137, 0.98 },
-    cardEdge = { 0.157, 0.184, 0.243, 1.00 },
+    fill     = { 0.039, 0.049, 0.070, 0.99 },
+    edge     = { 0.460, 0.388, 0.235, 0.96 },
+    spine    = { 0.890, 0.745, 0.400, 0.98 },
+    headBg   = { 0.192, 0.157, 0.094, 0.99, to = { 0.092, 0.106, 0.145, 0.98 }, across = true },
+    rule     = { 0.890, 0.745, 0.400, 0.82, to = { 0.890, 0.745, 0.400, 0.14 }, across = true },
+    title    = { 1.000, 0.902, 0.608 },
+    sub      = { 0.765, 0.745, 0.690 },
+    cardFill = { 0.098, 0.118, 0.161, 0.98 },
+    cardEdge = { 0.192, 0.227, 0.302, 1.00 },
     icon     = "Trade_BlackSmithing",
     tag      = "Core Specialties",
   },
   secondary = {
-    fill     = { 0.059, 0.071, 0.094, 0.98 },
-    edge     = { 0.153, 0.176, 0.227, 1.00 },
-    spine    = { 0.349, 0.678, 0.878, 0.96 },
-    headBg   = { 0.082, 0.098, 0.133, 0.98 },
-    rule     = { 0.349, 0.678, 0.878, 0.42, to = { 0.349, 0.678, 0.878, 0.06 }, across = true },
-    title    = { 0.949, 0.957, 0.976 },
-    sub      = { 0.576, 0.627, 0.722 },
-    cardFill = { 0.086, 0.102, 0.137, 0.98 },
-    cardEdge = { 0.157, 0.184, 0.243, 1.00 },
+    fill     = { 0.039, 0.049, 0.070, 0.99 },
+    edge     = { 0.215, 0.485, 0.390, 0.96 },
+    spine    = { 0.310, 0.784, 0.588, 0.98 },
+    headBg   = { 0.078, 0.176, 0.145, 0.99, to = { 0.082, 0.108, 0.138, 0.98 }, across = true },
+    rule     = { 0.310, 0.784, 0.588, 0.82, to = { 0.310, 0.784, 0.588, 0.14 }, across = true },
+    title    = { 0.686, 0.965, 0.843 },
+    sub      = { 0.706, 0.820, 0.790 },
+    cardFill = { 0.098, 0.118, 0.161, 0.98 },
+    cardEdge = { 0.192, 0.227, 0.302, 1.00 },
     icon     = "Spell_Fire_Fire",
     tag      = "Camp & Survival",
   },
@@ -783,9 +775,13 @@ local function pickupProfSpell(spellName, spellId)
   end
   return false
 end
-local function text(parent, role, size, colour)
+local function text(parent, role, size, colour, extra)
   local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  BS.styleText(fs, role, { size = size })
+  local opts = { size = size }
+  if type(extra) == "table" then
+    for k, v in pairs(extra) do opts[k] = v end
+  end
+  BS.styleText(fs, role, opts)
   fs:SetJustifyH("LEFT")
   try(fs.SetWordWrap, fs, false)
   fs:SetTextColor(colour[1], colour[2], colour[3])
@@ -1202,7 +1198,7 @@ function O.refresh()
 
 
   local withClass = #sections[3].list > 0
-  local shares = withClass and { 0.43, 0.385, 0.185 } or { 0.52, 0.48, 0 }
+  local shares = withClass and { 0.425, 0.385, 0.19 } or { 0.52, 0.48, 0 }
   local n = withClass and 3 or 2
   local bayChrome = HEAD_H + BAY_GAP_TOP + BAY_PAD_BOT
   local room = INNER_H - n * bayChrome - (n - 1) * SEC_GAP
@@ -1226,8 +1222,8 @@ function O.refresh()
         ui.paint(bay.spine, st.spine)
         bay:Show()
       end
-      BS.setPointIf(head, "TOPLEFT", w.frame, "TOPLEFT", LEFT + 1, y - 1)
-      BS.setSizeIf(head, INNER_W - 2, HEAD_H)
+      BS.setPointIf(head, "TOPLEFT", w.frame, "TOPLEFT", LEFT + 5, y - 1)
+      BS.setSizeIf(head, INNER_W - 6, HEAD_H)
       ui.paint(head.bg, st.headBg)
       ui.paint(head.rule, st.rule)
       BS.setTexIf(head.icon, "Interface\\Icons\\" .. st.icon)
@@ -1347,6 +1343,10 @@ local function makeWindow()
     local bay = x.newFrame("Frame", nil, f)
     bay:SetSize(INNER_W, 80)
     try(bay.SetFrameLevel, bay, w.level + 1)
+    bay.shadow = bay:CreateTexture(nil, "BACKGROUND", nil, -2)
+    bay.shadow:SetPoint("TOPLEFT", bay, "TOPLEFT", -2, 0)
+    bay.shadow:SetPoint("BOTTOMRIGHT", bay, "BOTTOMRIGHT", 2, -4)
+    ui.paint(bay.shadow, { 0.004, 0.006, 0.012, 0.78 })
     bay.bg = bay:CreateTexture(nil, "BACKGROUND", nil, 0)
     bay.bg:SetAllPoints()
     local function mkEdge(p1, p2, wPx, hPx)
@@ -1364,29 +1364,33 @@ local function makeWindow()
       mkEdge("TOPRIGHT", "BOTTOMRIGHT", 1, nil),
     }
     bay.spine = bay:CreateTexture(nil, "ARTWORK", nil, 1)
-    bay.spine:SetWidth(3)
+    bay.spine:SetWidth(4)
     bay.spine:SetPoint("TOPLEFT", bay, "TOPLEFT", 1, -1)
     bay.spine:SetPoint("BOTTOMLEFT", bay, "BOTTOMLEFT", 1, 1)
     bay:Hide()
     w.bays[i] = bay
 
     local head = x.newFrame("Frame", nil, f)
-    head:SetSize(INNER_W - 2, HEAD_H)
+    head:SetSize(INNER_W - 6, HEAD_H)
     try(head.SetFrameLevel, head, w.level + 2)
     head.bg = head:CreateTexture(nil, "BACKGROUND", nil, 1)
     head.bg:SetAllPoints()
-    head.icon = head:CreateTexture(nil, "ARTWORK", nil, 2)
-    head.icon:SetSize(14, 14)
-    head.icon:SetPoint("LEFT", head, "LEFT", 8, 0)
-    head.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    head.label = text(head, "section", 13, C.gold)
-    head.label:SetPoint("LEFT", head.icon, "RIGHT", 6, 0)
-    head.sub = text(head, "body", 11, C.muted)
+    local topSheen = head:CreateTexture(nil, "ARTWORK", nil, 1)
+    topSheen:SetHeight(1)
+    topSheen:SetPoint("TOPLEFT", head, "TOPLEFT", 0, 0)
+    topSheen:SetPoint("TOPRIGHT", head, "TOPRIGHT", 0, 0)
+    ui.paint(topSheen, { 1.00, 1.00, 1.00, 0.08 })
+    head.topSheen = topSheen
+    head.icon = borderedIcon(head, 18, "Trade_BlackSmithing")
+    head.icon:SetPoint("LEFT", head, "LEFT", 10, 0)
+    head.label = text(head, "section", 15, C.gold, { outline = true, shadowX = 1, shadowY = -1, shadowA = 0.98 })
+    head.label:SetPoint("LEFT", head.icon, "RIGHT", 9, 0)
+    head.sub = text(head, "body", 12, C.muted, { shadowX = 1, shadowY = -1, shadowA = 0.94 })
     head.sub:SetJustifyH("RIGHT")
-    head.sub:SetPoint("RIGHT", head, "RIGHT", -10, 0)
+    head.sub:SetPoint("RIGHT", head, "RIGHT", -12, 0)
     local rule = head:CreateTexture(nil, "ARTWORK", nil, 2)
-    rule:SetHeight(1)
-    rule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 3, 0)
+    rule:SetHeight(2)
+    rule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 0, 0)
     rule:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", 0, 0)
     head.rule = rule
     head:Hide()

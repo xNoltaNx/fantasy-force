@@ -3973,6 +3973,9 @@ const allProfessions = (cls, spells, skills) => ['/ff bank', CROP + `
 SCENES['all-professions'] = allProfessions('MAGE', ['Mining', 'Smelting', 'Find Minerals', 'Enchanting', 'Disenchant', 'Cooking',
   'Basic Campfire', 'First Aid', 'Fishing'], [['Mining', 91, 150], ['Enchanting', 212, 225], ['Cooking', 63, 75], ['First Aid', 285, 300],
   ['Fishing', 140, 150]]);
+SCENES['all-professions-mage'] = allProfessions('MAGE', ['Enchanting', 'Disenchant', 'Tailoring', 'Cooking', 'Basic Campfire',
+  'First Aid', 'Fishing', 'Comprehend Scroll', 'Study'], [['Enchanting', 300, 300], ['Tailoring', 300, 300], ['Cooking', 300, 300],
+  ['First Aid', 300, 300], ['Fishing', 248, 300]]);
 SCENES['all-professions-rogue'] = allProfessions('ROGUE', ['Skinning', 'Cooking', 'Basic Campfire', 'Poisons', 'Pick Lock'],
   [['Skinning', 300, 300], ['Cooking', 63, 75], ['Poisons', 120, 150], ['Lockpicking', 88, 100]]);
 
