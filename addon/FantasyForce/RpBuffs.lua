@@ -755,9 +755,10 @@ function B.candidates(spec, spell, groupOnly)
 end
 
 -- A name as pins compare it: no realm ("Grom-Forever" is Grom), no spaces round it; "" for none or a secret one.
-local function baseName(v)
+function B.pinName(v)
   return (sstr(v):match("^%s*([^%-%s]*)"))
 end
+local baseName = B.pinName
 
 -- You and your group, in B.units' order, once each (your own raid unit is you): { unit, name ("": hidden), class, tank,
 -- healer }. A marker (the raid's or party's main tank, a group role) tells the tanks and healers, the main tanks first
@@ -1556,7 +1557,8 @@ local function saveTarget(entry, target)
   return true
 end
 
-local function pinIndex(target, name)
+-- Where name is among a target's pins; nil when it isn't.
+function B.pinIndex(target, name)
   name = baseName(name):lower()
   for i, pin in ipairs(target.pinned) do
     if pin:lower() == name then return i end
@@ -1577,7 +1579,7 @@ function B.addPinnedTarget(id, name)
   local entry, pin = targetEntry(id), baseName(name)
   if not entry or pin == "" then return false end
   local target = B.getBuffTarget(id, entry)
-  if not pinIndex(target, pin) then target.pinned[#target.pinned + 1] = (pin:gsub("^%l", string.upper)) end
+  if not B.pinIndex(target, pin) then target.pinned[#target.pinned + 1] = (pin:gsub("^%l", string.upper)) end
   target.mode = "pinned"
   return saveTarget(entry, target)
 end
@@ -1585,7 +1587,7 @@ end
 function B.removePinnedTarget(id, name)
   local entry = targetEntry(id)
   local target = entry and B.getBuffTarget(id, entry)
-  local i = target and pinIndex(target, name)
+  local i = target and B.pinIndex(target, name)
   if not i then return false end
   table.remove(target.pinned, i)
   return saveTarget(entry, target)
@@ -1594,7 +1596,7 @@ end
 function B.movePinnedTarget(id, name, dir)
   local entry = targetEntry(id)
   local target = entry and B.getBuffTarget(id, entry)
-  local i = target and pinIndex(target, name)
+  local i = target and B.pinIndex(target, name)
   if not i or (dir ~= -1 and dir ~= 1) or not target.pinned[i + dir] then return false end
   target.pinned[i], target.pinned[i + dir] = target.pinned[i + dir], target.pinned[i]
   return saveTarget(entry, target)
@@ -1617,7 +1619,7 @@ function B.pinCurrentTarget(id)
     return false, "Target a friendly player first."
   end
   B.addPinnedTarget(id, name)
-  return true, entry.label .. ": " .. name .. " is pinned #" .. pinIndex(B.getBuffTarget(id, entry), name) .. "."
+  return true, entry.label .. ": " .. name .. " is pinned #" .. B.pinIndex(B.getBuffTarget(id, entry), name) .. "."
 end
 
 -- Evaluates a single self-buff entry from B.effectiveQueue().

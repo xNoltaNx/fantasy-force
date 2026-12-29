@@ -3167,6 +3167,9 @@ rp.COMMANDS = {
   { "/rp edit", "Add, change or delete lines and situations" },
   { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },
   { "/rp buffs", "Open the Smart Buffs preferences menu (toggle buffs & reorder priority)" },
+  { "/rp fw [<name>|tanks|tanks+self|self|healers|all|pinned|clear]",
+    "Who Smart Buff's Fear Ward goes on; alone, pins the friend you target, else says who" },
+  { "/rp tt [the same]", "Who Smart Buff's Thorns goes on" },
   { "/rp ad [prof]", "Post an auto-curated Trade ad (/rp ad preview [prof] to inspect, /rp ad edit to customize)" },
   { "/rp fish", "Enter or exit Fishing Mode (tacklebox, best pole, fishing outfit, 2x right-click cast & catch)" },
   { "/rp chase", "Manage your Chase Loot wishlist for clickable [Item Link] RP callouts (/rp chase <item>, list, remove, clear)" },
@@ -3221,11 +3224,63 @@ function rp.listLine()
   return "RP lines: " .. table.concat(keys, ", ") .. ". /rp <one> says a random line, /rp <one> <n> its nth."
 end
 
+-- /rp fw and /rp tt: who Fear Ward and Thorns go on (RpBuffs' targets); /rp fearward and /rp thorns are their lines (and
+-- /rp th can be: R.find takes a key's first letters). A situation of the player's own by either word keeps it.
+local TARGET_VERBS = { fw = { "buff:Fear Ward", "Fear Ward" }, tt = { "buff:Thorns", "Thorns" } }
+local TARGET_WORDS = { tanks = "tanks", tank = "tanks", tanksself = "tanks_self", tankself = "tanks_self", self = "self",
+  healers = "healers", healer = "healers", all = "everyone", everyone = "everyone", pinned = "pinned" }
+
+-- msg's verb and what's after it, when it's one of the two; else nil.
+local function targetWords(msg)
+  local verb, rest = str(msg):match("^%s*(%S+)%s*(.-)%s*$")
+  verb = verb and verb:lower()
+  if not TARGET_VERBS[verb or ""] or R.find(rp.all(), verb) then return nil end
+  return verb, rest
+end
+
+function rp.buffTarget(verb, rest)
+  local B, id, spell = ns.rpBuffs, TARGET_VERBS[verb][1], TARGET_VERBS[verb][2]
+  if not B then return "smart buffs aren't loaded." end
+  local entry
+  for _, e in ipairs(B.menuEntries()) do if e.id == id then entry = e end end
+  if not entry then return "You don't know " .. spell .. "." end
+  local word, note = rest:lower():gsub("[%s%+_]", ""), ""
+  if word == "" then
+    B.pinCurrentTarget(id) -- no friendly player targeted: it only says who it goes on
+  elseif word == "clear" then
+    B.clearPinnedTargets(id)
+  elseif TARGET_WORDS[word] then
+    B.setBuffTargetMode(id, TARGET_WORDS[word])
+  else
+    local name = B.pinName(rest)
+    if name == "" or name:find("[%d%c%p]") then
+      return "/rp " .. verb .. " <name>, tanks, tanks+self, self, healers, all, pinned or clear."
+    end
+    B.addPinnedTarget(id, name)
+    local here = false
+    for _, who in ipairs((B.groupRoles())) do
+      if B.pinName(who.name):lower() == name:lower() then here = true end
+    end
+    if not here then note = " " .. name .. " isn't in your group now." end
+  end
+  local target = B.getBuffTarget(id)
+  local on = B.TARGET_MODE_LABELS[target.mode]
+  if target.mode == "pinned" then
+    local pins = {}
+    for i, name in ipairs(target.pinned) do pins[i] = "#" .. i .. " " .. name end
+    on = #pins > 0 and table.concat(pins, ", ") or "nobody (none pinned)"
+  end
+  if not entry.enabled then note = note .. " It's off: tick it in /rp buffs." end
+  return spell .. " goes on: " .. on .. "." .. note
+end
+
 SLASH_FANTASYFORCERP1 = "/rp"
 SLASH_FANTASYFORCERP2 = "/rplines"
 if type(SlashCmdList) == "table" then
   SlashCmdList["FANTASYFORCERP"] = function(msg)
     local ok, err = pcall(function()
+      local verb, rest = targetWords(msg)
+      if verb then return print_(rp.buffTarget(verb, rest)) end
       local p = R.parse(msg)
       local said
       if p.verb == "send" then

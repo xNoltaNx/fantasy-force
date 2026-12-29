@@ -4,7 +4,7 @@
 -- 3. Every mode for both buffs: B.up, B.pick and the badge's scan agree.
 -- 4. Fear Ward's 30s cooldown: skipped, a 1.5s global one isn't, and the hidden badge comes back when it ends.
 -- 5. The menu's pill and popover: geometry, clicks, cascade close, Escape, a fight.
--- 6. /rp fw and /rp th, with /rp fearward and /rp thorns still the RP lines.
+-- 6. /rp fw and /rp tt, with /rp fearward and /rp thorns still the RP lines.
 
 local FakeGame = assert(load(FAKEGAME_SRC, "@fakegame.lua", "t"))()
 local SOURCES = {}
@@ -462,4 +462,269 @@ do
   B.triedAt = {}
   same(BB.nextPollDelay(), BB.IDLE_RECHECK, "an unticked Fear Ward's cooldown sets no look")
   check(#c.blocked == 0 and #FakeGame.tainted(c) == 0, "nothing blocked, no taint")
+end
+
+-- ============================================================ 5. /rp fw and /rp tt ==
+do
+  local known = { ["Fear Ward"] = true, ["Power Word: Fortitude"] = true }
+  local c = mk("Anya", "PRIEST", { known = known, group = { members = { m("Wulf", "WARRIOR"), m("Grom", "ROGUE") } } })
+  local B, R, C = c.ns.rpBuffs, c.ns.RpLines, c.ns.RpClasses
+  local function slash(client, text)
+    FakeGame.runSlash(client, text, client.chatBox)
+    return client
+  end
+  local function says(client, text, want, msg)
+    slash(client, text)
+    check(FakeGame.lastPrinted(client, want), (msg or text) .. ": no \"" .. want .. "\" in " .. tostring(client.chat[#client.chat]))
+  end
+
+  -- the verbs are nobody's: no class's situation, spell of a fly-out, extra word or reserved one
+  for _, verb in ipairs({ "fw", "tt" }) do
+    for class, list in pairs(C.CLASSES) do check(R.find(list, verb) == nil, class .. " has no /rp " .. verb) end
+    check(R.find(c.ns.rp.all(), verb) == nil and not R.ALIASES[verb] and not R.RESERVED[verb], "/rp " .. verb .. " is free")
+  end
+
+  says(c, "/rp fw", "Fear Ward goes on: Tanks + Self.")
+  check(FakeGame.lastPrinted(c, "/rp buffs"), "it's unticked: says where to tick it")
+  same(c.env.FantasyForceCharDB.rpBuffPrefs, nil, "asking changes nothing")
+  B.setBuffEnabled(FW, true)
+  for word, mode in pairs({ tanks = "tanks", ["tanks+self"] = "tanks_self", ["Tanks + Self"] = "tanks_self", self = "self",
+    healers = "healers", all = "everyone", EVERYONE = "everyone", pinned = "pinned" }) do
+    says(c, "/rp fw " .. word, "Fear Ward goes on: ")
+    same(B.getBuffTarget(FW).mode, mode, "/rp fw " .. word)
+  end
+  says(c, "/rp fw grom", "#1 Grom")
+  check(not FakeGame.lastPrinted(c, "/rp buffs"), "ticked: no word of it")
+  says(c, "/rp fw Zed", "Zed isn't in your group now", "a name not here")
+  same(table.concat(B.getBuffTarget(FW).pinned, ","), "Grom,Zed", "both pinned")
+  c.targetName = "Wulf"
+  says(c, "/rp fw", "#3 Wulf", "a friend targeted")
+  c.targetHostile, c.targetName = true, "Gankz"
+  says(c, "/rp fw", "#1 Grom, #2 Zed, #3 Wulf", "an enemy targeted: who it goes on")
+  c.targetHostile, c.targetName = nil, nil
+  says(c, "/rp fw 5", "/rp fw <name>", "not a name")
+  same(#B.getBuffTarget(FW).pinned, 3, "and not pinned")
+  says(c, "/rp fw clear", "Fear Ward goes on: Tanks + Self.")
+  same(#B.getBuffTarget(FW).pinned, 0, "no pins left")
+  says(c, "/rp tt tanks", "You don't know Thorns.")
+  same(#(c.said or {}), 0, "none of it is said aloud")
+
+  -- /rp fearward is still its RP line
+  slash(c, "/rp fearward")
+  same(#(c.said or {}), 1, "/rp fearward speaks")
+  same(B.targetSummary(FW), "Tanks + Self", "and assigns nothing")
+
+  local d = mk("Oaken", "DRUID", { known = DRUID, race = { "NightElf", "NightElf" } })
+  says(d, "/rp tt", "Thorns goes on: Everyone.")
+  says(d, "/rp tt tanks", "Thorns goes on: Tanks.")
+  same(d.ns.rpBuffs.getBuffTarget(TH).mode, "tanks", "/rp tt tanks")
+  says(d, "/rp tt clear", "Thorns goes on: Everyone.")
+  same(#(d.said or {}), 0, "none of it is said aloud")
+  slash(d, "/rp thorns")
+  same(#(d.said or {}), 1, "/rp thorns speaks")
+  -- a situation of the player's own by that word keeps it
+  R.addSituation(d.env.FantasyForceDB, d.ns.rp.who(), "TT")
+  check(R.find(d.ns.rp.all(), "tt"), "their own situation")
+  slash(d, "/rp tt tanks+self")
+  same(d.ns.rpBuffs.getBuffTarget(TH).mode, "everyone", "their own /rp tt isn't taken over")
+
+  local fw, th
+  for _, row in ipairs(c.ns.rp.COMMANDS) do
+    fw, th = fw or row[1]:find("/rp fw", 1, true), th or row[1]:find("/rp tt", 1, true)
+  end
+  check(fw and th, "both in /rp help")
+  for _, x in ipairs({ c, d }) do
+    check(#x.blocked == 0 and #FakeGame.tainted(x) == 0, "nothing blocked, no taint")
+  end
+end
+
+-- ============================================================ 6. The menu's pill and popover ==
+do
+  local function rect(c, f)
+    local l, b, w, h = FakeGame.rect(c, f)
+    return l, b, l + w, b + h
+  end
+  local function within(c, f, g, what)
+    local l, b, r, t = rect(c, f)
+    local L, B_, R_, T = rect(c, g)
+    check(l >= L - 0.5 and r <= R_ + 0.5 and b >= B_ - 0.5 and t <= T + 0.5, what .. " runs out")
+  end
+  local function apart(c, f, g, what)
+    local l, b, r, t = rect(c, f)
+    local L, B_, R_, T = rect(c, g)
+    check(r <= L + 0.5 or R_ <= l + 0.5 or t <= B_ + 0.5 or T <= b + 0.5, what .. " overlap")
+  end
+  local function clear(c, parts, host, what)
+    for i, f in ipairs(parts) do
+      within(c, f, host, what .. " part " .. i)
+      for j = 1, i - 1 do apart(c, parts[j], f, what .. " parts " .. j .. " and " .. i) end
+    end
+  end
+  local function row(BM, id)
+    for _, w in ipairs(BM.widgets) do if w.entry and w.entry.id == id then return w end end
+  end
+  local function tipText(c)
+    return tostring(c.tooltip._text or "") .. "\n" .. table.concat(c.tooltip._lines or {}, "\n")
+  end
+
+  local known = { ["Fear Ward"] = true, ["Power Word: Fortitude"] = true, ["Inner Fire"] = true }
+  local wulf, grom, pia = m("Wulf", "WARRIOR"), m("Grom", "ROGUE"), m("Pia", "PRIEST")
+  local c = mk("Anya", "PRIEST", { known = known, group = { members = { wulf, grom, pia } },
+    auras = { ["Inner Fire"] = 1800, ["Power Word: Fortitude"] = 1800 } })
+  for _, x in ipairs(c.group.members) do x.auras["Power Word: Fortitude"] = 1800 end
+  local B, BB, BM = c.ns.rpBuffs, c.ns.rpBuffBadge, c.ns.rpBuffMenu
+  B.setBuffEnabled(FW, true)
+  BM.open()
+  local w, plain = row(BM, FW), row(BM, "buff:Power Word: Fortitude")
+  check(w.target:IsVisible() and not w.tag:IsVisible(), "Fear Ward's row has the pill in place of its tag")
+  check(plain.tag:IsVisible() and not (plain.target and plain.target:IsVisible()), "other rows keep their tag")
+  same(w.target.text:GetText(), "Tanks + Self", "the pill says who")
+  check(not w.target.picked, "its default isn't lit")
+  clear(c, { w.check, w.iconFrame, w.label, w.target, w.upBtn, w.downBtn }, w, "row")
+  w.target._scripts.OnEnter(w.target)
+  check(tipText(c):find("Tanks + Self", 1, true) and tipText(c):find("Click to assign targets", 1, true), "its tooltip: " .. tipText(c))
+
+  -- open, its look and geometry
+  local on = B.isBuffEnabled(FW)
+  FakeGame.click(c, w.target)
+  local pop = BM.targetPop
+  check(pop and pop:IsVisible(), "the pill opens the popover")
+  same(B.isBuffEnabled(FW), on, "without ticking its row")
+  same(pop:GetName(), "RpBuffTargetPop", "its name")
+  same(pop.title:GetText(), "Assign: Fear Ward", "its heading")
+  apart(c, pop, BM.frame, "popover and menu")
+  check(select(1, rect(c, pop)) > select(1, rect(c, BM.frame)), "on the menu's right")
+  same(#pop.presets, 6, "six presets")
+  local parts = { pop.title, pop.close, pop.pinHead, pop.pins.host, pop.pinBtn, pop.clearBtn, pop.rosterHead, pop.roster.host }
+  for _, b in ipairs(pop.presets) do parts[#parts + 1] = b end
+  clear(c, parts, pop, "popover")
+  for _, b in ipairs(pop.presets) do
+    same(b.picked, b.mode == "tanks_self", "only the current mode is lit: " .. b.mode)
+    check(b.text:GetStringWidth() <= b:GetWidth() - 4, b.mode .. " fits its button")
+  end
+
+  -- a preset applies at once: the menu, the double tap and the badge
+  for _, b in ipairs(pop.presets) do if b.mode == "healers" then FakeGame.click(c, b) end end
+  same(B.getBuffTarget(FW).mode, "healers", "a preset sets the mode")
+  same(w.target.text:GetText(), "Healers", "the pill follows")
+  check(w.target.picked, "and is lit: it's yours")
+  same(B.up(true).who, "Anya", "the double tap follows")
+  same(BB.state.nextPick.who, "Anya", "the badge follows")
+  same(BB.countText:GetText(), "2", "its count too")
+
+  -- the roster: each name once, in the class's colour, its role, a click pins and unpins
+  local function rosterRow(name)
+    for _, r in ipairs(pop.roster.rows) do
+      if r:IsShown() and r.label:GetText():find(name, 1, true) then return r end
+    end
+  end
+  check(rosterRow("Wulf").label:GetText():find("[T]", 1, true), "a warrior: [T]")
+  check(rosterRow("Pia").label:GetText():find("[H]", 1, true), "a priest: [H]")
+  check(not rosterRow("Grom").label:GetText():find("[", 1, true), "a rogue: neither")
+  check(rosterRow("Anya") and rosterRow("Grom").label:GetText():find("|cff", 1, true), "you're in it; names in colour")
+  FakeGame.click(c, rosterRow("Grom"))
+  FakeGame.click(c, rosterRow("Wulf"))
+  same(table.concat(B.getBuffTarget(FW).pinned, ","), "Grom,Wulf", "clicks pin in order")
+  same(B.targetSummary(FW), "Pin (2)", "and switch to Pinned")
+  same(w.target.text:GetText(), "Pin (2)", "on the pill")
+  same(BB.state.nextPick.who, "Grom", "and the badge")
+  same(rosterRow("Wulf").mark:GetText(), "#2", "the roster marks its place")
+  w.target._scripts.OnEnter(w.target)
+  check(tipText(c):find("#1 Grom", 1, true) and tipText(c):find("#2 Wulf", 1, true), "the pill's tooltip lists them")
+
+  -- the pinned list: its order, up, down, x
+  local p1, p2 = pop.pins.rows[1], pop.pins.rows[2]
+  same(p1.label:GetText(), "#1 Grom", "first pin")
+  clear(c, { p1.label, p1.upBtn, p1.downBtn, p1.xBtn }, p1, "pin row")
+  check(not p1.upBtn:IsEnabled() and p1.downBtn:IsEnabled() and p2.upBtn:IsEnabled() and not p2.downBtn:IsEnabled(),
+    "the ends can't go further")
+  FakeGame.click(c, p2.upBtn)
+  same(p1.label:GetText(), "#1 Wulf", "up")
+  same(B.up(true).who, "Wulf", "goes first")
+  FakeGame.click(c, p1.downBtn)
+  same(p1.label:GetText(), "#1 Grom", "down")
+  FakeGame.click(c, p1.xBtn)
+  same(table.concat(B.getBuffTarget(FW).pinned, ","), "Wulf", "x unpins")
+  same(w.target.text:GetText(), "Pin: Wulf", "one left, named")
+  FakeGame.click(c, rosterRow("Wulf"))
+  same(#B.getBuffTarget(FW).pinned, 0, "a second roster click unpins")
+
+  -- Pin Target, Clear
+  c.targetName, c.targetHostile = "Gankz", true
+  FakeGame.click(c, pop.pinBtn)
+  check(BM.status:GetText():find("friendly", 1, true) and #B.getBuffTarget(FW).pinned == 0, "Pin Target on an enemy says so")
+  c.targetName, c.targetHostile = "Pia", nil
+  FakeGame.click(c, pop.pinBtn)
+  same(p1.label:GetText(), "#1 Pia", "Pin Target pins")
+  check(BM.status:GetText():find("Pia", 1, true), "and says who")
+  c.targetName = nil
+  FakeGame.click(c, pop.clearBtn)
+  same(B.targetSummary(FW), "Tanks + Self", "Clear: back to the default")
+
+  -- more than fit: both lists scroll, nothing over the bar
+  for i = 1, 9 do B.addPinnedTarget(FW, "Ally" .. string.char(96 + i)) end
+  check(pop.pins.slider:IsShown(), "the pins scroll")
+  within(c, p1.xBtn, pop.pins.host, "a pin's x")
+  apart(c, p1.xBtn, pop.pins.slider, "a pin's x and the scroll bar")
+  pop.pins.host._scripts.OnMouseWheel(pop.pins.host, -1)
+  same(p1.label:GetText(), "#2 Allyb", "by the wheel")
+  FakeGame.click(c, p1.upBtn)
+  same(B.getBuffTarget(FW).pinned[1], "Allyb", "a scrolled row acts on its own name")
+  local was = c.group
+  c.group = { raid = true, members = {} }
+  for i = 1, 39 do c.group.members[i] = m("Raider" .. string.char(96 + i % 26), "MAGE") end
+  for i, x in ipairs(c.group.members) do x.name = "R" .. string.char(97 + math.floor(i / 26)) .. string.char(97 + i % 26) end
+  c.fire("GROUP_ROSTER_UPDATE")
+  check(pop.roster.slider:IsShown() and #pop.roster.items == 40, "a raid of 40 is listed, scrolling")
+  c.group = was
+  c.fire("GROUP_ROSTER_UPDATE")
+  same(#pop.roster.items, 4, "and the party again")
+  FakeGame.click(c, BM.resetBtn)
+  same(B.targetSummary(FW), "Tanks + Self", "Reset defaults resets it")
+  check(pop:IsShown() and not pop.pins.rows[1]:IsShown() and pop.pins.empty:IsShown(), "the popover follows")
+
+  B.setBuffEnabled(FW, true) -- the reset unticked it
+
+  -- closing: its pill, its X, Escape (it first, then the menu), and with the menu
+  FakeGame.click(c, w.target)
+  check(not pop:IsShown(), "the pill again closes it")
+  FakeGame.click(c, w.target)
+  FakeGame.click(c, pop.close)
+  check(not pop:IsShown() and BM.frame:IsShown(), "its X closes it alone")
+  FakeGame.click(c, w.target)
+  FakeGame.pressEscape(c)
+  check(not pop:IsShown() and BM.frame:IsShown(), "Escape: the popover first")
+  FakeGame.pressEscape(c)
+  check(not BM.frame:IsShown(), "then the menu")
+  same(c.keyCommand("ESCAPE"), nil, "and Escape is the game's again")
+  BM.open()
+  FakeGame.click(c, w.target)
+  FakeGame.click(c, BM.frame.CloseButton)
+  check(not pop:IsShown(), "it closes with the menu")
+  same(c.keyCommand("ESCAPE"), nil, "with no hold on Escape")
+  BM.open()
+  check(not pop:IsShown(), "and doesn't come back with it")
+
+  -- in a fight: nothing blocked, the choice kept, the badge right after
+  FakeGame.enterCombat(c)
+  FakeGame.click(c, w.target)
+  for _, b in ipairs(pop.presets) do if b.mode == "self" then FakeGame.click(c, b) end end
+  same(B.getBuffTarget(FW).mode, "self", "set in a fight")
+  FakeGame.pressEscape(c)
+  FakeGame.click(c, BM.frame.CloseButton)
+  check(not pop:IsShown(), "closed in a fight")
+  FakeGame.leaveCombat(c)
+  run(1)
+  same(BB.countText:GetText(), "1", "the badge follows once it's over")
+
+  -- near the right edge: on the menu's left
+  BM.open()
+  BM.frame:ClearAllPoints()
+  BM.frame:SetPoint("TOPRIGHT", c.env.UIParent, "TOPRIGHT", -20, -100)
+  FakeGame.click(c, w.target)
+  check(select(3, rect(c, pop)) <= select(1, rect(c, BM.frame)) + 0.5, "flips left at the screen's edge")
+  BM.close()
+
+  for _, n in ipairs(c.env.UISpecialFrames) do check(not n:find("RpBuff"), "never in UISpecialFrames") end
+  check(#c.blocked == 0 and #FakeGame.tainted(c) == 0, "nothing blocked, no taint: " .. table.concat(c.blocked, "; "))
 end

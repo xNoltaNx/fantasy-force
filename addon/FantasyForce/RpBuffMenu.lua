@@ -32,6 +32,9 @@ local BM = {
   MIN_LIST_H = 112,
   ICON = 18,
   SCROLL_W = 14,
+  POP_W = 260,
+  PIN_ROWS = 4,
+  ROSTER_ROWS = 6,
   widgets = {},
   rows = {},
   offset = 0,
@@ -244,6 +247,28 @@ function BM.widget(i)
   try(tag.SetWordWrap, tag, false)
   w.tag = tag
 
+  -- a buff you can assign (Fear Ward, Thorns): who it goes on, in the tag's place; a click opens the popover
+  local pill = ui.choiceButton(w, 20)
+  if pill then
+    pill:SetPoint("RIGHT", upBtn or w, upBtn and "LEFT" or "RIGHT", -6, 0)
+    pill:SetWidth(96)
+    pill.text:SetWidth(90)
+    try(pill.text.SetWordWrap, pill.text, false)
+    pill:SetScript("OnClick", function() if w.entry then BM.toggleTargets(w.entry.id) end end)
+    ui.tip(pill, function()
+      return w.entry and (w.entry.label .. ": " .. B.TARGET_MODE_LABELS[B.getBuffTarget(w.entry.id, w.entry).mode])
+    end, function()
+      local lines = {}
+      for i, name in ipairs(B.getBuffTarget(w.entry.id, w.entry).pinned) do lines[i] = "#" .. i .. " " .. name end
+      lines[#lines + 1] = "Click to assign targets."
+      return table.concat(lines, "\n")
+    end)
+    pill:HookScript("OnEnter", function() w.hoverFill:Show() w.hoverBar:Show() end)
+    pill:HookScript("OnLeave", function() w.hoverFill:Hide() w.hoverBar:Hide() end)
+    pill:Hide()
+  end
+  w.target = pill
+
   local label = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   label:SetPoint("LEFT", iconFrame or w, iconFrame and "RIGHT" or "LEFT", 6, 0)
   label:SetJustifyH("LEFT")
@@ -274,7 +299,10 @@ function BM.make()
   if ui and ui.addDropShadow then ui.addDropShadow(win, { pad = 22, oy = -4, alpha = 0.62 }) end
   ui.closeOnEscape(win, true)
   win:HookScript("OnShow", function() playSound("IG_MAINMENU_OPEN", 850) end)
-  win:HookScript("OnHide", function() playSound("IG_MAINMENU_CLOSE", 851) end)
+  win:HookScript("OnHide", function()
+    playSound("IG_MAINMENU_CLOSE", 851)
+    BM.closeTargets()
+  end)
 
   local pg = rp.page(win)
   BM.page = pg
@@ -430,6 +458,17 @@ function BM.draw()
       if w.tag then
         w.tag:SetText(entryTag(entry))
       end
+      if w.target then
+        if entry.targetable then
+          w.target.text:SetText(B.targetSummary(entry.id, entry))
+          ui.styleChoice(w.target, B.getBuffTarget(entry.id, entry).mode ~= entry.defaultTargetMode)
+          w.target:Show()
+          w.tag:Hide()
+        else
+          w.target:Hide()
+          w.tag:Show()
+        end
+      end
       if w.upBtn then
         if k <= 1 then try(w.upBtn.Disable, w.upBtn) else try(w.upBtn.Enable, w.upBtn) end
       end
@@ -458,14 +497,15 @@ function BM.draw()
 
   BM.refreshFooter()
   BM.drawing = false
+  BM.drawTargets()
 end
 
-local function placeWindow(win, beside)
+local function placeWindow(win, beside, width)
   win:ClearAllPoints()
   if beside and beside.IsShown and beside:IsShown() then
     local sw = num(try(UIParent.GetWidth, UIParent), 1024)
     local br = num(try(beside.GetRight, beside), 0)
-    if br > 0 and br + BM.W + 12 <= sw then
+    if br > 0 and br + (width or BM.W) + 12 <= sw then
       win:SetPoint("TOPLEFT", beside, "TOPRIGHT", 8, 0)
     else
       win:SetPoint("TOPRIGHT", beside, "TOPLEFT", -8, 0)
@@ -473,6 +513,216 @@ local function placeWindow(win, beside)
   else
     win:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
   end
+end
+
+-- ----------------------------------------------------------------- targets --
+-- The popover beside the menu, opened by a row's pill: who that buff goes on (RpBuffs' targets). Each change is live.
+
+-- A short list in the popover at y: count rows of rowH, made by makeRow(host) and filled by fillRow(row, item, place,
+-- of), scrolling by the wheel and a bar. list.draw(items) shows them.
+local function popList(pop, y, count, rowH, makeRow, fillRow)
+  local wide = BM.POP_W - 2 * BM.PAD
+  local list = { rows = {}, items = {}, offset = 0 }
+  local host = newFrame("Frame", nil, pop)
+  list.host = host
+  host:SetPoint("TOPLEFT", pop, "TOPLEFT", BM.PAD, y)
+  host:SetSize(wide, count * rowH)
+  ui.panel(host, ui.LOOK.list, 0)
+  local function scroll(o)
+    if list.drawing or o == list.offset then return end
+    list.offset = o
+    list.draw(list.items)
+  end
+  try(host.EnableMouseWheel, host, true)
+  host:SetScript("OnMouseWheel", function(_, delta) scroll(list.offset - delta) end)
+  local sl = ui.scrollBar(host, scroll)
+  sl:SetPoint("TOPRIGHT", host, "TOPRIGHT", -1, -2)
+  sl:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -1, 2)
+  list.slider = sl
+  for i = 1, count do
+    local r = makeRow(host)
+    r:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -(i - 1) * rowH)
+    r:SetHeight(rowH)
+    list.rows[i] = r
+  end
+  function list.draw(items)
+    list.items = items
+    local over = max(0, #items - count)
+    list.offset = max(0, min(over, list.offset))
+    list.drawing = true
+    sl:SetMinMaxValues(0, over)
+    sl:SetValue(list.offset)
+    list.drawing = false
+    if over > 0 then sl:Show() else sl:Hide() end
+    for i, r in ipairs(list.rows) do
+      local item = items[list.offset + i]
+      r.item = item
+      if item then
+        r:SetWidth(wide - (over > 0 and BM.SCROLL_W or 0))
+        fillRow(r, item, list.offset + i, #items)
+        r:Show()
+      else
+        r:Hide()
+      end
+    end
+  end
+  return list
+end
+
+local function smallText(parent, left, right)
+  local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  fs:SetPoint("LEFT", parent, "LEFT", left, 0)
+  fs:SetPoint("RIGHT", parent, "RIGHT", -right, 0)
+  fs:SetJustifyH("LEFT")
+  try(fs.SetWordWrap, fs, false)
+  return fs
+end
+
+local function makePinRow(host)
+  local r = newFrame("Frame", nil, host)
+  local function button(right, text, tip, act)
+    local b = ui.button(r, 0, 0, 20, text, function() if r.item then act(BM.targetId, r.item) end end, tip)
+    b:SetSize(20, 18)
+    b:ClearAllPoints()
+    b:SetPoint("RIGHT", r, "RIGHT", -right, 0)
+    return b
+  end
+  r.xBtn = button(2, "x", "Unpin.", B.removePinnedTarget)
+  r.downBtn = button(24, "v", "Later in the order.", function(id, name) B.movePinnedTarget(id, name, 1) end)
+  r.upBtn = button(46, "^", "Sooner in the order.", function(id, name) B.movePinnedTarget(id, name, -1) end)
+  r.label = smallText(r, 6, 70)
+  return r
+end
+
+local function fillPinRow(r, name, place, of)
+  r.label:SetText("#" .. place .. " " .. name)
+  if place > 1 then r.upBtn:Enable() else r.upBtn:Disable() end
+  if place < of then r.downBtn:Enable() else r.downBtn:Disable() end
+end
+
+local function makeRosterRow(host)
+  local r = newFrame("Button", nil, host)
+  local hover = r:CreateTexture(nil, "HIGHLIGHT")
+  hover:SetAllPoints()
+  ui.paint(hover, HOVER_FILL)
+  r.label = smallText(r, 6, 34)
+  r.mark = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  r.mark:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  r:SetScript("OnClick", function()
+    if not r.item then return end
+    local name = r.item.name
+    if B.removePinnedTarget(BM.targetId, name) then
+      BM.setStatus(name .. " unpinned.")
+    elseif B.addPinnedTarget(BM.targetId, name) then
+      BM.setStatus(name .. " pinned.")
+    end
+  end)
+  return r
+end
+
+local function fillRosterRow(r, who)
+  local role = who.tank and " [T]" or (who.healer and " [H]" or "")
+  r.label:SetText(ui.nameHex(who.class) .. who.name .. "|r" .. role)
+  local place = B.pinIndex(BM.target, who.name)
+  r.mark:SetText(place and "#" .. place or "")
+end
+
+local function makeTargetPop()
+  -- on UIParent, closed by the menu's OnHide: a child hidden with its parent would keep its hold on Escape
+  local pop = newFrame("Frame", "RpBuffTargetPop", UIParent)
+  if not pop then return nil end
+  BM.targetPop = pop
+  pop:Hide()
+  pop:SetFrameStrata("DIALOG")
+  pop:EnableMouse(true)
+  try(pop.SetClampedToScreen, pop, true)
+  ui.panel(pop, ui.LOOK.detail, 0)
+  ui.addDropShadow(pop, { pad = 18, oy = -4, alpha = 0.6 })
+
+  local function heading(y, text)
+    local fs = pop:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetPoint("TOPLEFT", pop, "TOPLEFT", BM.PAD, y)
+    fs:SetText(text)
+    return fs
+  end
+  pop.title = heading(-11, "")
+  pop.close = newFrame("Button", nil, pop, "UIPanelCloseButton")
+  pop.close:SetSize(20, 20)
+  pop.close:ClearAllPoints()
+  pop.close:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -5, -5)
+  pop.close:SetScript("OnClick", BM.closeTargets)
+
+  local half = (BM.POP_W - 2 * BM.PAD - 4) / 2
+  local y = -32
+  pop.presets = {}
+  for i, mode in ipairs(B.TARGET_MODES) do
+    local b = ui.choiceButton(pop, 22)
+    b.mode = mode
+    b:SetWidth(half)
+    b:SetPoint("TOPLEFT", pop, "TOPLEFT", BM.PAD + (1 - i % 2) * (half + 4), y - floor((i - 1) / 2) * 24)
+    b.text:SetText(B.TARGET_MODE_LABELS[mode])
+    b:SetScript("OnClick", function()
+      B.setBuffTargetMode(BM.targetId, mode)
+      BM.setStatus(mode == "pinned" and #BM.target.pinned == 0 and "Pin who gets it, first to last."
+        or BM.targetLabel .. " goes on: " .. B.TARGET_MODE_LABELS[mode] .. ".")
+    end)
+    pop.presets[i] = b
+  end
+
+  y = y - 3 * 24 - 8
+  pop.pinHead = heading(y, "Pinned, first to last")
+  y = y - 16
+  pop.pins = popList(pop, y, BM.PIN_ROWS, 20, makePinRow, fillPinRow)
+  pop.pins.empty = ui.quietText(smallText(pop.pins.host, 6, 6))
+  pop.pins.empty:SetText("Nobody pinned.")
+  y = y - BM.PIN_ROWS * 20 - 4
+  pop.pinBtn = ui.button(pop, BM.PAD, y, half, "Pin Target", function()
+    local _, msg = B.pinCurrentTarget(BM.targetId)
+    BM.setStatus(msg)
+  end, "Pin the friendly player you target.")
+  pop.clearBtn = ui.button(pop, BM.PAD + half + 4, y, half, "Clear", function()
+    B.clearPinnedTargets(BM.targetId)
+    BM.setStatus(BM.targetLabel .. " goes on: " .. B.targetSummary(BM.targetId) .. ".")
+  end, "Unpin everyone, back to its default.")
+  y = y - 22 - 10
+  pop.rosterHead = heading(y, "Your group: click to pin")
+  y = y - 16
+  pop.roster = popList(pop, y, BM.ROSTER_ROWS, 18, makeRosterRow, fillRosterRow)
+  pop:SetSize(BM.POP_W, -y + BM.ROSTER_ROWS * 18 + BM.PAD)
+  ui.closeOnEscape(pop, true)
+  return pop
+end
+
+function BM.drawTargets()
+  local pop = BM.targetPop
+  if not (pop and pop:IsShown()) then return end
+  local entry
+  for _, e in ipairs(BM.rows) do if e.id == BM.targetId then entry = e end end
+  if not entry then return BM.closeTargets() end
+  BM.target, BM.targetLabel = B.getBuffTarget(entry.id, entry), entry.label
+  pop.title:SetText("Assign: " .. entry.label)
+  for _, b in ipairs(pop.presets) do ui.styleChoice(b, b.mode == BM.target.mode) end
+  pop.pins.draw(BM.target.pinned)
+  if #BM.target.pinned == 0 then pop.pins.empty:Show() else pop.pins.empty:Hide() end
+  local named = {}
+  for _, who in ipairs((B.groupRoles())) do if who.name ~= "" then named[#named + 1] = who end end
+  pop.roster.draw(named)
+end
+
+function BM.closeTargets()
+  if BM.targetPop then BM.targetPop:Hide() end
+end
+
+function BM.toggleTargets(id)
+  local pop = BM.targetPop or makeTargetPop()
+  if not pop then return end
+  if pop:IsShown() and BM.targetId == id then return BM.closeTargets() end
+  BM.targetId = id
+  pop.pins.offset, pop.roster.offset = 0, 0
+  placeWindow(pop, BM.frame, BM.POP_W)
+  pop:Show()
+  try(pop.Raise, pop)
+  BM.drawTargets()
 end
 
 function BM.open(beside)
@@ -507,10 +757,14 @@ rp.toggleBuffMenu = BM.toggle
 
 local ev = newFrame("Frame")
 if ev then
-  for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "PLAYER_SPECIALIZATION_CHANGED" }) do
+  for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "PLAYER_SPECIALIZATION_CHANGED", "GROUP_ROSTER_UPDATE" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
-  ev:SetScript("OnEvent", function()
+  ev:SetScript("OnEvent", function(_, event)
+    if event == "GROUP_ROSTER_UPDATE" then
+      pcall(BM.drawTargets)
+      return
+    end
     if BM.frame and BM.frame:IsShown() then
       pcall(BM.draw)
     end
