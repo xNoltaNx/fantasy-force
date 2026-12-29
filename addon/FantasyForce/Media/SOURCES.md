@@ -513,3 +513,26 @@ All 22 visual TGAs (32-bit uncompressed RGBA, `imgType=2`, `bpp=32`) and 6 Vorbi
 - `JuiceClearcast.ogg`: v5-overdrive-r4 (`clearcast-close/A-original-D-exact.wav`) — Clearcasting crystalline chime.
 - `JuiceStopcastSnap.ogg`: v5-audio-r2 (`05-stopcast-pivot-snap.wav`) — `/stopcasting` macro pivot snap cue.
 - `JuiceOverdrive.ogg`: v5-mb-rift-r6 (`overdrive/B-inferno-roar-belch.wav`) — Arcane Power + Berserking Overdrive cue (`JuiceArcanePower.ogg` kept intact for solo Arcane Power).
+
+## Tavern Liar's Dice Art & Audio Suite (28 Dec 2026)
+
+### Visual TGAs (6 uncompressed 32-bit RGBA bottom-left TGAs, `imgType=2`, `bpp=32`, `desc=0x08`)
+
+Generated via Proofer's `try_models` (`gemini_plan_image`, Nano Banana on the Gemini plan, `$0`; anchored on shipped `RpDr*.tga` brushwork; original work, ours to ship) and chroma-keyed/composited with `borderMaxAlpha=0` on all transparent sprites:
+
+- `RpLdTableStage.tga` (`1024x512` opaque): Hand-painted Classic Warcraft deep emerald-pine tavern tabletop with dark-oak rails, stitched leather inner trim, gilded corner filigree, brass corner brackets, and dead-center inlaid antique-brass circular medallion.
+- `RpLdTopSign.tga` (`512x256`): Arched carved dark-oak topper shelf with brass straps, stitched leather dice cup spilling skull/bone dice, melting beeswax tavern candle in brass saucer, gold coins, and antique brass bell.
+- `RpLdCrest.tga` (`128x128`): Circular riveted antique-brass medallion over deep emerald velvet with stitched leather dice cup, coins, and faceted obsidian-gold skull die.
+- `RpLdCup.tga` & `RpLdCupLifted.tga` (`256x256`): Matching inverted and 35-degree lifted stitched dark-leather & riveted-brass dice shaker cups.
+- `RpLdDiceSheet.tga` (`512x256`, 4x2 grid of `128x128` cells): `(0,0)` obsidian & molten-gold Wild 1 skull die, `(1,0)..(1,1)` carved aged-ivory bone faces 2–6 with 4x supersampled deeply recessed dark-bronze pips, `(2,1)` shattered/cracked ivory die with crimson fracture glow, `(3,1)` hidden riveted obsidian mystery die.
+
+### Audio Cues (21 Vorbis OGGs, 44.1 kHz stereo, `-q:a 6`, `tools/make-liarsdice-sound.mjs`)
+
+Rendered offline via `tools/make-liarsdice-sound.mjs` + `tools/sound-kit.mjs` in Key of G matching approved Deathroll v2 tavern instrumentation (warm plucked/marcato Cello & Contrabass, Timpani, Djembe, Male Choir layered strictly inside composite studio foley — Sonniss GDC dice/bone crack + Kenney CC0 casino/RPG/impact foley; zero brass horns, zero raw NI exports):
+
+- `RpLdCupShake1..3.ogg` (3-take cup rattle), `RpLdCupSlam.ogg` (synchronized table slam), `RpLdCupPeek.ogg` (private cup lift)
+- `RpLdBidLow.ogg`, `RpLdBidMid.ogg`, `RpLdBidHigh.ogg` (3-tier escalating bid placement)
+- `RpLdCallLiar.ogg` (gavel slam + dark tritone shock), `RpLdCallExact.ogg` (brass tavern bell + open-fifth swell)
+- `RpLdCupLift.ogg` (showdown clockwise cup reveal), `RpLdCount1..6.ogg` (6-step ascending Key-of-G pip-count ladder)
+- `RpLdDieShatter.ogg` (bone/wood crack + tragic bass drop), `RpLdDieGain.ogg` (Spot On clutch die recovery)
+- `RpLdTensionBeat.ogg` (final-5s candle fuse & Sudden Death pulse), `RpLdSuddenDeath.ogg` (Final Two showdown banner)
