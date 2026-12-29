@@ -1702,8 +1702,8 @@ function rp.sendGamble(rest, shift, alt, opts)
     if args.cmd == "social" then
       if ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggleSocial) == "function" then
         local on = ns.rpDeathrollUI.toggleSocial()
-        return on and "[Deathroll] Social table auto-open: ON (nearby group matches open automatically)."
-          or "[Deathroll] Social table auto-open: OFF (only direct offers to you auto-open)."
+        return on and "[Deathroll] Social watch badge: ON (nearby group matches show a clickable dice icon)."
+          or "[Deathroll] Social watch badge: OFF (nearby group badges hidden; direct offers still open)."
       end
       return "Deathroll Table UI isn't loaded here."
     end

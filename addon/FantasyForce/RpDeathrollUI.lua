@@ -2238,9 +2238,9 @@ local function syncSocialButton()
   applyBtnStyle(UI.socialBtn, on and STYLE.chipActive or STYLE.btnBronze, true)
   local ui = deps()
   if ui and ui.tip then
-    ui.tip(UI.socialBtn, on and "Social Table: On" or "Social Table: Off",
-      on and "Nearby group Deathrolls auto-open so you can watch or join. Click to turn off."
-        or "Nearby group Deathrolls stay hidden until you open /rp gamble. Direct offers to you still open.")
+    ui.tip(UI.socialBtn, on and "Social Badge: On" or "Social Badge: Off",
+      on and "Show a clickable Tavern Dice badge when a group Deathroll is nearby. Click to turn off."
+        or "Hide nearby group Deathroll badges. Direct offers to you still open.")
   end
 end
 
@@ -2248,8 +2248,11 @@ function UI.toggleSocial()
   local nextOn = not UI.isSocialEnabled()
   UI.setSocialEnabled(nextOn)
   syncSocialButton()
-  UI.setStatus(nextOn and "Social table ON: nearby group Deathrolls will auto-open."
-    or "Social table OFF: only direct offers to you will auto-open.")
+  if not nextOn and UI.watchBadge and UI.watchBadge:IsShown() and not UI.watchBadge._directOffer then
+    UI.hideWatchBadge()
+  end
+  UI.setStatus(nextOn and "Social badge ON: nearby group Deathrolls show a clickable dice icon."
+    or "Social badge OFF: nearby group badges hidden (direct offers still open).")
   return UI.isSocialEnabled()
 end
 
@@ -2949,7 +2952,7 @@ function UI.make()
 
   -- Header Social Toggle Button (top-left, symmetrically clear of top-left crest & title)
   local socialBtn = makeBtn(headerWrap, 36, -6, 50, 18, "Social", STYLE.chipActive, UI.toggleSocial,
-    "Social Table: On", "Nearby group Deathrolls auto-open so you can watch or join. Click to turn off.", "pill", false)
+    "Social Badge: On", "Show a clickable Tavern Dice badge when a group Deathroll is nearby. Click to turn off.", "pill", false)
   if socialBtn and socialBtn.SetFrameLevel then safeCall(socialBtn.SetFrameLevel, socialBtn, baseLvl + 7) end
   UI.socialBtn = socialBtn
 
@@ -3609,6 +3612,7 @@ function UI.make()
   win:HookScript("OnShow", function()
     safeCall(tgtEv.RegisterEvent, tgtEv, "PLAYER_TARGET_CHANGED")
     UI._dismissedRemoteId = nil
+    UI.hideWatchBadge()
     UI.closeStakesDrawer()
     playDrSound("open", {})
     UI._anim.open = { t = 0, dur = UI.OPEN_DUR }
@@ -3648,6 +3652,7 @@ function UI.open()
   if not win:IsShown() then
     win:Show()
   else
+    UI.hideWatchBadge()
     UI.refresh()
   end
   return true
@@ -3669,11 +3674,161 @@ function UI.toggle()
   return UI.open()
 end
 
+-- ------------------------------------------- floating nearby watch badge --
+
+local function makeWatchBadge()
+  if UI.watchBadge ~= nil then return UI.watchBadge or nil end
+  local ui, x = deps()
+  local parent = UIParent
+  local b = x and x.newFrame("Button", "FantasyForceDeathrollBadge", parent)
+    or CreateFrame("Button", "FantasyForceDeathrollBadge", parent)
+  UI.watchBadge = b or false
+  if not b then return nil end
+  b:SetSize(164, 44)
+  if b.SetFrameStrata then safeCall(b.SetFrameStrata, b, "MEDIUM") end
+  if b.SetMovable then safeCall(b.SetMovable, b, true) end
+  if b.SetClampedToScreen then safeCall(b.SetClampedToScreen, b, true) end
+  if b.EnableMouse then safeCall(b.EnableMouse, b, true) end
+  if b.RegisterForClicks then safeCall(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp") end
+  if b.RegisterForDrag then safeCall(b.RegisterForDrag, b, "LeftButton") end
+
+  local pos = type(FantasyForceCharDB) == "table" and FantasyForceCharDB.rpDeathrollBadgePos or nil
+  if type(pos) == "table" and type(pos.point) == "string" and type(pos.x) == "number" and type(pos.y) == "number" then
+    b:SetPoint(pos.point, parent, pos.point, pos.x, pos.y)
+  else
+    b:SetPoint("TOP", parent, "TOP", 0, -110)
+  end
+
+  b.bg, b.edges = paintPlate(b, { 0.10, 0.058, 0.034, 0.94 }, { 0.86, 0.66, 0.28, 0.96 }, -4)
+  b.pips = addCornerPips(b, { 0.96, 0.78, 0.34, 0.96 }, 3)
+
+  local glow = b:CreateTexture(nil, "BACKGROUND", nil, -2)
+  glow:SetSize(52, 52)
+  glow:SetPoint("LEFT", b, "LEFT", -3, 0)
+  safeCall(glow.SetTexture, glow, UI.MEDIA_BASE .. "FavorGlow.tga")
+  safeCall(glow.SetBlendMode, glow, "ADD")
+  safeCall(glow.SetVertexColor, glow, 1.00, 0.82, 0.30, 1)
+  safeCall(glow.SetAlpha, glow, 0.34)
+  b.glowTex = glow
+
+  local icon = b:CreateTexture(nil, "ARTWORK", nil, 1)
+  icon:SetSize(34, 34)
+  icon:SetPoint("LEFT", b, "LEFT", 6, 0)
+  icon:SetTexture(UI.CREST_TEX)
+  b.iconTex = icon
+
+  local title = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  title:SetPoint("TOPLEFT", b, "TOPLEFT", 44, -7)
+  title:SetSize(114, 14)
+  title:SetJustifyH("LEFT")
+  safeCall(title.SetWordWrap, title, false)
+  title:SetTextColor(STYLE.goldText[1], STYLE.goldText[2], STYLE.goldText[3])
+  title:SetText("Tavern Deathroll")
+  b.titleText = title
+
+  local sub = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  sub:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 44, 7)
+  sub:SetSize(114, 14)
+  sub:SetJustifyH("LEFT")
+  safeCall(sub.SetWordWrap, sub, false)
+  sub:SetTextColor(0.94, 0.88, 0.76)
+  sub:SetText("Click to watch")
+  b.subText = sub
+
+  b:SetScript("OnDragStart", function(self)
+    self._dragging = true
+    safeCall(self.StartMoving, self)
+  end)
+  b:SetScript("OnDragStop", function(self)
+    safeCall(self.StopMovingOrSizing, self)
+    self._dragging = false
+    if type(FantasyForceCharDB) == "table" and type(self.GetPoint) == "function" then
+      local ok, pt, _, _, ox, oy = pcall(self.GetPoint, self, 1)
+      if ok and type(pt) == "string" and type(ox) == "number" and type(oy) == "number" then
+        FantasyForceCharDB.rpDeathrollBadgePos = { point = pt, x = ox, y = oy }
+      end
+    end
+  end)
+  b:SetScript("OnClick", function(self, button)
+    if self._dragging then return end
+    if button == "RightButton" then
+      local _, _, _, DR = deps()
+      local id = self._remoteId or (DR and type(DR.remoteTable) == "table" and DR.remoteTable.id) or nil
+      if id then UI._dismissedRemoteId = id end
+      UI.hideWatchBadge()
+      return
+    end
+    UI._dismissedRemoteId = nil
+    UI.hideWatchBadge()
+    UI.open()
+  end)
+  hookOrSet(b, "OnEnter", function(self)
+    if self.glowTex then safeCall(self.glowTex.SetAlpha, self.glowTex, 0.62) end
+    if self.edges then paintEdges(self.edges, { 1.00, 0.90, 0.44, 1.00 }) end
+  end)
+  hookOrSet(b, "OnLeave", function(self)
+    if self.glowTex then safeCall(self.glowTex.SetAlpha, self.glowTex, 0.34) end
+    if self.edges then paintEdges(self.edges, { 0.86, 0.66, 0.28, 0.96 }) end
+  end)
+  if ui and ui.tip then
+    ui.tip(b, "Tavern Deathroll Nearby", "Left-click: Open table | Right-click: Dismiss | Drag: Move")
+  end
+  b:Hide()
+  return b
+end
+
+function UI.hideWatchBadge()
+  if UI.watchBadge and UI.watchBadge.Hide then
+    UI.watchBadge._remoteId = nil
+    UI.watchBadge._directOffer = false
+    UI.watchBadge:Hide()
+  end
+end
+
+function UI.showWatchBadge(rt, isDirectOffer)
+  if type(rt) ~= "table" then return false end
+  if UI.frame and UI.frame:IsShown() then
+    UI.hideWatchBadge()
+    return false
+  end
+  local b = makeWatchBadge()
+  if not b then return false end
+  local title
+  if isDirectOffer then
+    title = "Offer: " .. tostring(rt.starter or "Player")
+  elseif rt.opponent then
+    title = tostring(rt.starter or "Player") .. " vs " .. tostring(rt.opponent)
+  else
+    title = "Open: " .. tostring(rt.starter or "Player")
+  end
+  local stakeShort = rt.wager or (rt.friendly and "Friendly" or "Open")
+  local sub
+  if rt.lastRoll then
+    if rt.state == "ended" then
+      sub = "OUT! | " .. stakeShort
+    else
+      sub = "1-" .. ("%.0f"):format(tonumber(rt.cap) or tonumber(rt.startMax) or UI.DEFAULT_CAP) .. " | " .. stakeShort
+    end
+  else
+    sub = stakeShort .. " | 1-" .. ("%.0f"):format(tonumber(rt.startMax) or UI.DEFAULT_CAP)
+  end
+  b._remoteId = rt.id
+  b._directOffer = isDirectOffer and true or false
+  b.titleText:SetText(title)
+  b.subText:SetText(sub)
+  local ui = deps()
+  if ui and ui.tip then
+    ui.tip(b, title .. " (" .. sub .. ")", "Left-click: Open Tavern Deathroll | Right-click: Dismiss | Drag: Move")
+  end
+  b:Show()
+  return true
+end
+
 local function isGroupChannel(dist)
   return dist == "PARTY" or dist == "RAID" or dist == "INSTANCE_CHAT"
 end
 
-local function shouldAutoOpenSocial(DR, rt, dist)
+local function shouldShowSocialBadge(DR, rt, dist)
   if type(rt) ~= "table" or DR.current() then return false end
   if not UI.isSocialEnabled() or inCombat() then return false end
   if not isGroupChannel(dist or rt.dist) then return false end
@@ -3706,11 +3861,10 @@ do
           return -- never hijack your own match or its result
         end
         if not (UI.frame and UI.frame:IsShown()) then
-          if shouldAutoOpenSocial(DR, payload.remote, payload.dist) then
-            UI.open()
-          else
-            return -- never play spectator SFX while closed
+          if shouldShowSocialBadge(DR, payload.remote, payload.dist) then
+            UI.showWatchBadge(payload.remote, false)
           end
+          return -- never play spectator SFX or force-open full window while closed
         end
         UI.animateRoll(payload.val, payload.cap, payload.roller, payload.isLoss, payload.isWin, true, true, payload.isMe)
         if not UI.animating then
@@ -3722,6 +3876,9 @@ do
           stopAllAnimations(false)
         end
         if event == "reset" or event == "start" then resetPotHolderPose() end
+        if event == "reset" or event == "start" or event == "peer_reset" or event == "peer_expired" then
+          UI.hideWatchBadge()
+        end
         if event == "peer_offer" and type(payload) == "table" and type(payload.remote) == "table" then
           local inv = DR.invite()
           if payload.toMe and inv == payload.remote then
@@ -3729,20 +3886,25 @@ do
             if inCombat() then
               printLocal("[Deathroll] " .. tostring(payload.starter) .. " offered you " .. stakeWords(payload.remote)
                 .. " (1-" .. ("%.0f"):format(payload.startMax or UI.DEFAULT_CAP) .. "). Type /rp gamble when out of combat.")
+              UI.showWatchBadge(payload.remote, true)
             else
               local wasShown = UI.frame and UI.frame:IsShown()
+              UI.hideWatchBadge()
               UI.open()
               if not DR.current() then setBoxes(payload.remote) end
               if wasShown then
                 playDrSound("offer", { opponent = payload.starter, wager = payload.wager, cap = payload.startMax })
               end
             end
-          elseif shouldAutoOpenSocial(DR, payload.remote, payload.dist) then
-            UI.open()
-            if inv == payload.remote then setBoxes(payload.remote) end
+          elseif not (UI.frame and UI.frame:IsShown()) and shouldShowSocialBadge(DR, payload.remote, payload.dist) then
+            UI.showWatchBadge(payload.remote, false)
           elseif not DR.current() and inv == payload.remote then
             setBoxes(payload.remote)
           end
+        end
+        if (event == "peer_join" or event == "peer_stake" or event == "peer_seat")
+          and UI.watchBadge and UI.watchBadge:IsShown() and type(DR.remoteTable) == "table" then
+          UI.showWatchBadge(DR.remoteTable, UI.watchBadge._directOffer)
         end
         if event == "start" and type(payload) == "table" and payload.accepted then setBoxes(payload.game) end
         if event == "stake" and type(payload) == "table" and payload.game == DR.current() then setBoxes(payload.game) end
