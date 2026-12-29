@@ -2170,11 +2170,11 @@ local function setQty(w, val)
   if w.cookOneBtn and w.cookOneBtn.labelText then
     local sel = w.selected
     if isCampfireKit(sel) then
-      ns.btnSkin.setTextIf(w.cookOneBtn.labelText, q == 1 and "Make 1" or ("Make " .. tostring(q)))
+      if COOK.atCooking and not (ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()) then ns.btnSkin.setTextIf(w.cookOneBtn.labelText, q == 1 and "Make 1" or ("Make " .. tostring(q))) end
     elseif isCampfireRecipe(sel) then
-      ns.btnSkin.setTextIf(w.cookOneBtn.labelText, q == 1 and "Light Campfire" or ("Light " .. tostring(q)))
+      if COOK.atCooking and not (ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()) then ns.btnSkin.setTextIf(w.cookOneBtn.labelText, q == 1 and "Light Campfire" or ("Light " .. tostring(q))) end
     else
-      ns.btnSkin.setTextIf(w.cookOneBtn.labelText, q == 1 and "Cook 1" or ("Cook " .. tostring(q)))
+      if COOK.atCooking and not (ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()) then ns.btnSkin.setTextIf(w.cookOneBtn.labelText, q == 1 and "Cook 1" or ("Cook " .. tostring(q))) end
     end
   end
 end
@@ -3102,6 +3102,30 @@ function COOK.makeWindow()
     return "Crafts the chosen number of this dish."
   end, true)
   w.cookOneBtn:SetPoint("TOPLEFT", detail, "TOPLEFT", 12, COOK.BTN_Y)
+  if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+    ns.btnSkin.attachSecureOverlay(f, w.cookOneBtn, "FantasyForceCookOpenOne", {
+      clicks = "AnyUp",
+      attrs = { type = "macro", macrotext = "/cast Cooking" },
+      preClick = function()
+        if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
+        if ns.btnSkin and ns.btnSkin.releaseProfessions then ns.btnSkin.releaseProfessions() end
+        if ns.btnSkin and ns.btnSkin.clearBlizzardWanted then ns.btnSkin.clearBlizzardWanted() end
+        COOK.blizzardFallback = false
+      end,
+      postClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end,
+      shouldShow = function()
+        local isDead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+        return (not COOK.atCooking) and (not isDead) and (not inCombat()) and w.cookOneBtn:IsShown() and not (w.openPrompt and w.openPrompt:IsShown())
+      end,
+      onCombatClick = function()
+        local isDead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+        if (not COOK.atCooking) and (not isDead) and inCombat() and ns.print then
+          ns.print("Open Cooking waits until combat ends.")
+        end
+      end,
+      dragHandles = { drag, signWrap },
+    })
+  end
 
   w.cookAllBtn = makeCraftBtn(detail, btnW, 38, "Cook All", STYLE.btnEmerald, function()
     if w.selected and (w.selected.numAvailable or 0) > 0 then
@@ -3303,6 +3327,7 @@ function COOK.makeWindow()
         attrs = { type = "macro", macrotext = "/cast Cooking" },
         preClick = function()
           if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
+          if ns.btnSkin and ns.btnSkin.releaseProfessions then ns.btnSkin.releaseProfessions() end
           if ns.btnSkin and ns.btnSkin.clearBlizzardWanted then ns.btnSkin.clearBlizzardWanted() end
           COOK.blizzardFallback = false
         end,
@@ -3975,7 +4000,20 @@ function COOK.drawWindow(opts)
       ns.btnSkin.setTextIf(w.cookOneBtn.labelText, "Open Cooking")
     end
   end
-  setButtonEnabled(w.cookOneBtn, canCook)
+  local canOpen = (not live) and (not dead) and (not inCombat())
+  if canOpen and w.cookOneBtn and ns.btnSkin and ns.btnSkin.aimSecure and ns.btnSkin.profClick then
+    local spec = ns.btnSkin.profTabSpec and ns.btnSkin.profTabSpec("cooking") or nil
+    local spName = (spec and ns.btnSkin.knownSpell and ns.btnSkin.knownSpell(spec)) or "Cooking"
+    ns.btnSkin.aimSecure(w.cookOneBtn, ns.btnSkin.profClick("cooking", spName))
+  end
+  setButtonEnabled(w.cookOneBtn, canCook or canOpen)
+  local cookOpenMode = canOpen and "open" or (live and "live" or "off")
+  if w._lastCookOpenMode ~= cookOpenMode then
+    w._lastCookOpenMode = cookOpenMode
+    if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+      ns.btnSkin.syncSecureOverlays(w.frame)
+    end
+  end
   setButtonEnabled(w.cookAllBtn, canCook)
   setButtonEnabled(w.qtyMinusBtn, canCook)
   setButtonEnabled(w.qtyPlusBtn, canCook)
@@ -4118,10 +4156,14 @@ local function watchBlizzardFrame(frame)
         COOK.hideBlizzard(self, true)
         local fromPie = ns.btnSkin.isFromPie()
         local gen = ns.btnSkin.profGen and ns.btnSkin.profGen() or 0
+        after(0.15, function()
+          if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+          if shouldOverride() then COOK.hideBlizzard(self, true) end
+        end)
         after(0, function()
           if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
           if shouldOverride() then
-            COOK.hideBlizzard(self)
+            COOK.hideBlizzard(self, true)
             if not COOK.isOpen() then COOK.open(fromPie) end
           end
         end)
@@ -4130,12 +4172,12 @@ local function watchBlizzardFrame(frame)
   end)
 end
 
-local function enforceOverride()
+local function enforceOverride(force)
   if not shouldOverride() then return false end
   local any = false
   for _, bf in ipairs(activeBlizzardFrames()) do
     watchBlizzardFrame(bf)
-    if COOK.hideBlizzard(bf) then any = true end
+    if COOK.hideBlizzard(bf, force) then any = true end
   end
   return any
 end
@@ -4146,7 +4188,7 @@ function COOK.setReplacesCooking(on)
   if COOK.atCooking then
     if COOK.replacesCooking() and not inCombat() then
       COOK.blizzardFallback = false
-      enforceOverride()
+      enforceOverride(true)
       COOK.open()
     else
       for _, bf in ipairs(activeBlizzardFrames()) do COOK.restoreBlizzard(bf) end
@@ -4381,17 +4423,21 @@ local function onTradeSkillShow()
     local wasOpen = COOK.isOpen()
     local fromPie = ns.btnSkin.isFromPie()
     local gen = ns.btnSkin.profGen and ns.btnSkin.profGen() or 0
+    after(0.15, function()
+      if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+      enforceOverride(true)
+    end)
     enforceOverride()
     after(0, function()
       if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
       if shouldOverride() then
-        enforceOverride()
+        enforceOverride(true)
         if not COOK.isOpen() then COOK.open(fromPie) elseif wasOpen then COOK.drawWindow() end
       end
     end)
     after(0.05, function()
       if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
-      enforceOverride()
+      enforceOverride(true)
     end)
   else
     COOK.placeReopenIcon()
@@ -4457,7 +4503,7 @@ if evFrame then
     "PLAYER_LOGIN", "ADDON_LOADED",
     "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE",
     -- a skill-up: Forever says so with these, and not always TRADE_SKILL_UPDATE
-    "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
+    "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED",
     "BAG_UPDATE_DELAYED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED",
     "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
@@ -4473,10 +4519,12 @@ if evFrame then
       elseif event == "ADDON_LOADED" then
         if arg1 == "Blizzard_TradeSkillUI" or arg1 == "Blizzard_Professions" then
           for _, bf in ipairs(activeBlizzardFrames()) do watchBlizzardFrame(bf) end
-          enforceOverride()
+          enforceOverride(true)
         end
       elseif event == "TRADE_SKILL_SHOW" then
         onTradeSkillShow()
+      elseif event == "NEW_RECIPE_LEARNED" then
+        if COOK.isOpen() and COOK.atCooking then refreshSoon("full") end
       elseif event == "SKILL_LINES_CHANGED" or event == "CHAT_MSG_SKILL" then
         if COOK.isOpen() then refreshSoon("skill") end
       elseif event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
@@ -4486,8 +4534,8 @@ if evFrame then
           onTradeSkillShow() -- another profession in the game's window, or data arrived after TRADE_SKILL_SHOW
         elseif COOK.isCookingOpen() then
           COOK.atCooking = true
-          if shouldOverride() then enforceOverride() end
-          if COOK.isOpen() then refreshSoon() end
+          if shouldOverride() then enforceOverride(event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") end
+          if COOK.isOpen() then refreshSoon((event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or nil) end
         end
       elseif event == "TRADE_SKILL_CLOSE" then
         onTradeSkillClose()

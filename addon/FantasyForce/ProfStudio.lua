@@ -479,7 +479,7 @@ local function watchBlizzardFrame(frame, apiKind)
         after(0, function()
           if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
           if shouldOverride(k) then
-            PS.hideBlizzard(self)
+            PS.hideBlizzard(self, true)
             if not PS.isOpen(k) then PS.open(k, fromPie) elseif PS.windows[k] and #(PS.windows[k].allRecipes or {}) == 0 then PS.refresh(k) end
           end
         end)
@@ -488,23 +488,23 @@ local function watchBlizzardFrame(frame, apiKind)
   end)
 end
 
-local function enforceOverride(key)
+local function enforceOverride(key, force)
   local k = normKey(key) or PS.session.key
   if not shouldOverride(k) then return false end
   local any = false
   if PS.session.api == "craft" then
     if type(CraftFrame) == "table" then
       watchBlizzardFrame(CraftFrame, "craft")
-      if PS.hideBlizzard(CraftFrame) then any = true end
+      if PS.hideBlizzard(CraftFrame, force) then any = true end
     end
   else
     if type(TradeSkillFrame) == "table" then
       watchBlizzardFrame(TradeSkillFrame, "tradeskill")
-      if PS.hideBlizzard(TradeSkillFrame) then any = true end
+      if PS.hideBlizzard(TradeSkillFrame, force) then any = true end
     end
     if type(ProfessionsFrame) == "table" then
       watchBlizzardFrame(ProfessionsFrame, "tradeskill")
-      if PS.hideBlizzard(ProfessionsFrame) then any = true end
+      if PS.hideBlizzard(ProfessionsFrame, force) then any = true end
     end
   end
   return any
@@ -3440,6 +3440,7 @@ function TGT.buildPicker(w, ctrlBox, baseLvl, drag, signWrap)
     try(catcher.SetFrameStrata, catcher, "MEDIUM")
     try(catcher.SetFrameLevel, catcher, baseLvl + 38)
     catcher:EnableMouse(true)
+    try(catcher.RegisterForClicks, catcher, "AnyUp")
     catcher:SetScript("OnClick", function() TGT.closeMenu(w) end)
     catcher:Hide()
     w.targetCatcher = catcher
@@ -3556,7 +3557,9 @@ local function setCraftQty(w, n, fromInput)
   local batch = PS.isBatchRecipe(w, sel)
   if not batch then
     w.craftQty = 1
-    if w.craftOneBtn and w.craftOneBtn.labelText then
+    local isLive = PS.session.open and PS.session.key == w.theme.key
+    local isDead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+    if isLive and not isDead and w.craftOneBtn and w.craftOneBtn.labelText then
       local verb = (sel and safeStr(sel.alternateVerb) ~= "" and sel.alternateVerb)
         or (w.theme.singleCraft and w.theme.verb)
         or "Enchant"
@@ -3579,7 +3582,9 @@ local function setCraftQty(w, n, fromInput)
       w.syncingQty = false
     end
   end
-  if w.craftOneBtn and w.craftOneBtn.labelText then
+  local isLive = PS.session.open and PS.session.key == w.theme.key
+  local isDead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+  if isLive and not isDead and w.craftOneBtn and w.craftOneBtn.labelText then
     local verb = w.theme.singleCraft and "Craft" or w.theme.verb
     ns.btnSkin.setTextIf(w.craftOneBtn.labelText, verb .. " " .. tostring(q))
   end
@@ -4834,6 +4839,32 @@ function PS.makeWindow(key)
     PS.craft(w.selectedRecipe, w.craftQty or 1, theme.key)
   end, theme.verb, theme.verb .. " the selected " .. theme.spell .. " recipe.", nil, nil, true)
   w.craftOneBtn:SetPoint("BOTTOMLEFT", ctrlBox, "BOTTOMLEFT", 0, 0)
+  if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+    ns.btnSkin.attachSecureOverlay(f, w.craftOneBtn, "FantasyForceProfCraftOpen_" .. theme.key, {
+      clicks = "AnyUp",
+      attrs = { type = "spell", spell = theme.spell },
+      preClick = function()
+        if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
+        if ns.btnSkin and ns.btnSkin.releaseProfessions then ns.btnSkin.releaseProfessions() end
+        if ns.btnSkin and ns.btnSkin.clearBlizzardWanted then ns.btnSkin.clearBlizzardWanted() end
+        PS.session.blizzardFallback = false
+      end,
+      postClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end,
+      shouldShow = function()
+        local isLive = PS.session.open and PS.session.key == theme.key
+        local isDead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+        return (not isLive) and (not isDead) and (not inCombat()) and ctrlBox:IsShown() and w.craftOneBtn:IsShown()
+      end,
+      onCombatClick = function()
+        local isLive = PS.session.open and PS.session.key == theme.key
+        local isDead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+        if not isLive and not isDead and inCombat() and print_ then
+          print_("Open " .. theme.spell .. " waits until combat ends.")
+        end
+      end,
+      dragHandles = { drag, signWrap },
+    })
+  end
 
   w.craftAllBtn = makeCraftBtn(ctrlBox, halfW, 38, "Craft All", st.btnEmerald, function()
     local r = w.selectedRecipe
@@ -4907,6 +4938,7 @@ function PS.makeWindow(key)
       attrs = { type = "spell", spell = theme.spell },
       preClick = function()
         if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
+        if ns.btnSkin and ns.btnSkin.releaseProfessions then ns.btnSkin.releaseProfessions() end
         if ns.btnSkin and ns.btnSkin.clearBlizzardWanted then ns.btnSkin.clearBlizzardWanted() end
         PS.session.blizzardFallback = false
       end,
@@ -5692,6 +5724,12 @@ function PS.drawWindow(key, scrollOnly)
 
     local toolsMet = not (sel.tools and sel.tools.allMet == false)
     local canCraft = canCraftLive and (sel.numAvailable > 0) and toolsMet
+    local canOpen = (not live) and (not dead) and (not inCombat())
+    if canOpen and w.craftOneBtn and ns.btnSkin and ns.btnSkin.aimSecure and ns.btnSkin.profClick then
+      local spec = ns.btnSkin.profTabSpec and ns.btnSkin.profTabSpec(w.theme.key) or nil
+      local spName = (spec and ns.btnSkin.knownSpell and ns.btnSkin.knownSpell(spec)) or w.theme.spell
+      ns.btnSkin.aimSecure(w.craftOneBtn, ns.btnSkin.profClick(w.theme.key, spName))
+    end
     if not batch then
       w.qtyRow:Hide()
       w.craftAllBtn:Hide()
@@ -5703,7 +5741,7 @@ function PS.drawWindow(key, scrollOnly)
         local lbl = dead and ("Resurrect to " .. verb) or (not live and ("Open " .. w.theme.spell) or verb)
         ns.btnSkin.setTextIf(w.craftOneBtn.labelText, lbl)
       end
-      setBtnEnabled(w.craftOneBtn, canCraft, st.btnDisabled)
+      setBtnEnabled(w.craftOneBtn, canCraft or canOpen, st.btnDisabled)
     else
       w.qtyRow:Show()
       w.craftAllBtn:Show()
@@ -5712,7 +5750,7 @@ function PS.drawWindow(key, scrollOnly)
       setBtnEnabled(w.qtyMinusBtn, canCraft and (w.craftQty or 1) > 1, st.btnDisabled)
       setBtnEnabled(w.qtyPlusBtn, canCraft and (w.craftQty or 1) < sel.numAvailable, st.btnDisabled)
       setBtnEnabled(w.qtyMaxBtn, canCraft, st.btnDisabled)
-      setBtnEnabled(w.craftOneBtn, canCraft, st.btnDisabled)
+      setBtnEnabled(w.craftOneBtn, canCraft or canOpen, st.btnDisabled)
       setBtnEnabled(w.craftAllBtn, canCraft, st.btnDisabled)
       if w.craftOneBtn and w.craftOneBtn.labelText then
         local verb = w.theme.singleCraft and "Craft" or w.theme.verb
@@ -5732,8 +5770,8 @@ function PS.drawWindow(key, scrollOnly)
     ns.btnSkin.setHeightIf(w.reagentBox, PS.REAGENT_BOX_H)
     ns.btnSkin.setPointIf(w.ctrlBox, "TOPLEFT", w.rightWell, "TOPLEFT", 12, -226)
     ns.btnSkin.setSizeIf(w.ctrlBox, w.rightW - 24, 74)
-    w.qtyRow:ClearAllPoints()
-    w.qtyRow:SetPoint("TOPLEFT", w.ctrlBox, "TOPLEFT", 0, 0)
+    -- Keep qtyRow anchor in sync with BS.setPointIf cache so stacked Target+Quantity never overlaps on return!
+    ns.btnSkin.setPointIf(w.qtyRow, "TOPLEFT", w.ctrlBox, "TOPLEFT", 0, 0)
     setTexIfChanged(w.heroIconWrap.tex, w.theme.icon)
     if w.heroFavBtn then w.heroFavBtn:Hide() end
     ns.btnSkin.setTextIf(w.heroName, "No recipe selected")
@@ -5751,7 +5789,16 @@ function PS.drawWindow(key, scrollOnly)
     setBtnEnabled(w.qtyMinusBtn, false, st.btnDisabled)
     setBtnEnabled(w.qtyPlusBtn, false, st.btnDisabled)
     setBtnEnabled(w.qtyMaxBtn, false, st.btnDisabled)
-    setBtnEnabled(w.craftOneBtn, false, st.btnDisabled)
+    local canOpen = (not live) and (not dead) and (not inCombat())
+    if canOpen and w.craftOneBtn and ns.btnSkin and ns.btnSkin.aimSecure and ns.btnSkin.profClick then
+      local spec = ns.btnSkin.profTabSpec and ns.btnSkin.profTabSpec(w.theme.key) or nil
+      local spName = (spec and ns.btnSkin.knownSpell and ns.btnSkin.knownSpell(spec)) or w.theme.spell
+      ns.btnSkin.aimSecure(w.craftOneBtn, ns.btnSkin.profClick(w.theme.key, spName))
+    end
+    if not live and not dead and w.craftOneBtn and w.craftOneBtn.labelText then
+      ns.btnSkin.setTextIf(w.craftOneBtn.labelText, "Open " .. w.theme.spell)
+    end
+    setBtnEnabled(w.craftOneBtn, canOpen, st.btnDisabled)
     setBtnEnabled(w.craftAllBtn, false, st.btnDisabled)
   end
 
@@ -6206,7 +6253,8 @@ function PS.closeSession(key)
     if wasOpen then
       if type(CloseTradeSkill) == "function" then
         try(CloseTradeSkill)
-      elseif type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.CloseTradeSkill) == "function" then
+      end
+      if type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.CloseTradeSkill) == "function" then
         try(C_TradeSkillUI.CloseTradeSkill)
       end
     end
@@ -6362,13 +6410,17 @@ local function onProfessionShow(fromCraft)
         after(0, function()
           if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
           if shouldOverride(tk) then
-            enforceOverride(tk)
+            enforceOverride(tk, true)
             if not PS.isOpen(tk) then PS.open(tk, fromPie) elseif PS.windows[tk] then PS.windows[tk]._cdCacheAt = nil; PS.refresh(tk) end
           end
         end)
         after(0.05, function()
           if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
-          enforceOverride(tk)
+          enforceOverride(tk, true)
+          after(0.15, function()
+            if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+            enforceOverride(tk, true)
+          end)
         end)
       else
         enforceOverride(theme.key)
@@ -6482,6 +6534,10 @@ local function syncActionButtonsCombat(combatOn)
         TGT.syncApply(w)
       end
     end
+    if w.craftOneBtn and not (PS.session.open and PS.session.key == w.theme.key) then
+      local isDead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+      setBtnEnabled(w.craftOneBtn, (not combatOn) and (not isDead), w.theme.style.btnDisabled)
+    end
     if ns.btnSkin and ns.btnSkin.syncSecureOverlays and w.frame then
       ns.btnSkin.syncSecureOverlays(w.frame)
     end
@@ -6496,7 +6552,7 @@ if evFrame then
     "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE",
     "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE",
     -- a skill-up: Forever says so with these, and not always TRADE_SKILL_UPDATE
-    "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
+    "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED",
     "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "CURRENT_SPELL_CAST_CHANGED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
@@ -6523,6 +6579,10 @@ if evFrame then
         end
       elseif event == "TRADE_SKILL_SHOW" then
         onProfessionShow(false)
+      elseif event == "NEW_RECIPE_LEARNED" then
+        for _, win in pairs(PS.windows) do win._forceFullRefresh = true end
+        local ak = PS.activeKey()
+        if ak and PS.session.open and PS.session.key == ak then PS.refreshSoon(ak, "full") end
       elseif event == "SKILL_LINES_CHANGED" or event == "CHAT_MSG_SKILL" then
         local ak = PS.activeKey()
         if ak then PS.refreshSoon(ak, "skill") end
@@ -6534,8 +6594,8 @@ if evFrame then
         if t and (not PS.session.open or PS.session.key ~= t.key) and tradeFrameShown then
           onProfessionShow(false) -- profession opened or switched in the game's window (or data arrived after TRADE_SKILL_SHOW)
         elseif t then
-          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key) end
-          if PS.isOpen(t.key) then PS.refreshSoon(t.key) end
+          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key, event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") end
+          if PS.isOpen(t.key) then PS.refreshSoon(t.key, (event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or nil) end
         elseif PS.session.open and PS.session.api ~= "craft" and prof then
           onProfessionShow(false)
         end
@@ -6551,8 +6611,8 @@ if evFrame then
         if t and (not PS.session.open or PS.session.key ~= t.key) and craftFrameShown then
           onProfessionShow(true)
         elseif t then
-          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key) end
-          if PS.isOpen(t.key) then PS.refreshSoon(t.key) end
+          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key, event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") end
+          if PS.isOpen(t.key) then PS.refreshSoon(t.key, (event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or nil) end
         elseif PS.session.open and PS.session.api == "craft" and prof then
           onProfessionShow(true)
         end

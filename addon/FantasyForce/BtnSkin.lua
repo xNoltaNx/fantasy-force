@@ -3869,7 +3869,7 @@ end
 -- reload. Its scale: the game lays its crafting page out by its effective scale, so at almost none the bottom bar came
 -- back wider than the screen. The Director, 23 Dec, both.) Never in a fight. who: the module; only the last one to put
 -- a frame away brings it back, so one closing can't bring it up over another's window.
-local AWAY_DEPTH = 12
+local AWAY_DEPTH = 20
 local away = {} -- [frame] = { who, alpha, kids = { [frame or one in it] = { mouse, clicks, motion, wheel } } }
 
 local function flag(f, method)
@@ -3891,10 +3891,10 @@ local function mouseOff(f, kids, seen, depth)
     kids[f] = { mouse = flag(f, "IsMouseEnabled"), clicks = flag(f, "IsMouseClickEnabled"),
       motion = flag(f, "IsMouseMotionEnabled"), wheel = flag(f, "IsMouseWheelEnabled") }
   end
-  try(f.EnableMouse, f, false)
-  try(f.SetMouseClickEnabled, f, false)
-  try(f.SetMouseMotionEnabled, f, false)
-  try(f.EnableMouseWheel, f, false)
+  if type(f.IsMouseEnabled) ~= "function" or try(f.IsMouseEnabled, f) ~= false then try(f.EnableMouse, f, false) end
+  if type(f.IsMouseClickEnabled) ~= "function" or try(f.IsMouseClickEnabled, f) ~= false then try(f.SetMouseClickEnabled, f, false) end
+  if type(f.IsMouseMotionEnabled) ~= "function" or try(f.IsMouseMotionEnabled, f) ~= false then try(f.SetMouseMotionEnabled, f, false) end
+  if type(f.IsMouseWheelEnabled) ~= "function" or try(f.IsMouseWheelEnabled, f) ~= false then try(f.EnableMouseWheel, f, false) end
   if depth >= AWAY_DEPTH or type(f.GetChildren) ~= "function" then return end
   local inside = { pcall(f.GetChildren, f) } -- (try gives back eleven at most)
   if not inside[1] then return end
@@ -5976,7 +5976,7 @@ function BS.makeTradeAdBadge(parent, size)
   local f = x.newFrame("Frame", nil, parent)
   if not f then return nil end
   f:SetSize(sz, sz)
-  try(f.EnableMouse, f, false)
+  if type(f.IsMouseEnabled) ~= "function" or try(f.IsMouseEnabled, f) ~= false then try(f.EnableMouse, f, false) end
   local bg = f:CreateTexture(nil, "BACKGROUND")
   bg:SetAllPoints()
   f.bg = bg
@@ -6011,6 +6011,7 @@ end
 -- ------------------------------------------------ K: remember last opened crafting menu --
 -- Classic/Forever skillLineIDs used by C_TradeSkillUI.OpenTradeSkill when K re-opens the last panel.
 BS.PROF_SKILL_LINES = {
+  poisons        = 40,
   blacksmithing  = 164,
   leatherworking = 165,
   alchemy        = 171,

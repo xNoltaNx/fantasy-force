@@ -342,7 +342,7 @@ local function watchBlizzardFrame(frame)
       after(0, function()
         if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
         if shouldOverride() then
-          FA.hideBlizzard(self)
+          FA.hideBlizzard(self, true)
           if not FA.isOpen() then FA.open(fromPie) end
         end
       end)
@@ -350,12 +350,12 @@ local function watchBlizzardFrame(frame)
   end)
 end
 
-local function enforceOverride()
+local function enforceOverride(force)
   if not shouldOverride() then return false end
   local any = false
   for _, bf in ipairs(activeBlizzardFrames()) do
     watchBlizzardFrame(bf)
-    if FA.hideBlizzard(bf) then any = true end
+    if FA.hideBlizzard(bf, force) then any = true end
   end
   return any
 end
@@ -1330,7 +1330,7 @@ local function setCraftQty(w, n, fromInput)
     w.qtyInput:SetText(sq)
     w.syncingQty = false
   end
-  if w.craftOneBtn and w.craftOneBtn.labelText then
+  if w.craftOneBtn and w.craftOneBtn.labelText and FA.atFirstAid and not (ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()) then
     ns.btnSkin.setTextIf(w.craftOneBtn.labelText, "Craft " .. sq)
   end
 end
@@ -2370,6 +2370,30 @@ function FA.makeWindow()
     FA.craft(w.selectedRecipe, w.craftQty or 1)
   end, "Craft", "Craft the selected quantity of this bandage or remedy.", nil, true)
   w.craftOneBtn:SetPoint("BOTTOMLEFT", ctrlBox, "BOTTOMLEFT", 0, 0)
+  if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
+    ns.btnSkin.attachSecureOverlay(f, w.craftOneBtn, "FantasyForceFirstAidOpenOne", {
+      clicks = "AnyUp",
+      attrs = { type = "spell", spell = "First Aid" },
+      preClick = function()
+        if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
+        if ns.btnSkin and ns.btnSkin.releaseProfessions then ns.btnSkin.releaseProfessions() end
+        if ns.btnSkin and ns.btnSkin.clearBlizzardWanted then ns.btnSkin.clearBlizzardWanted() end
+        FA.blizzardFallback = false
+      end,
+      postClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end,
+      shouldShow = function()
+        local isDead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+        return (not FA.atFirstAid) and (not isDead) and (not inCombat()) and ctrlBox:IsShown() and w.craftOneBtn:IsShown()
+      end,
+      onCombatClick = function()
+        local isDead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+        if (not FA.atFirstAid) and (not isDead) and inCombat() and print_ then
+          print_("Open First Aid waits until combat ends.")
+        end
+      end,
+      dragHandles = { drag, signWrap },
+    })
+  end
 
   w.craftAllBtn = makeCraftBtn(ctrlBox, halfW, 38, "Craft All", STYLE.btnEmerald, function()
     local r = w.selectedRecipe
@@ -2403,6 +2427,7 @@ function FA.makeWindow()
       attrs = { type = "spell", spell = "First Aid" },
       preClick = function()
         if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
+        if ns.btnSkin and ns.btnSkin.releaseProfessions then ns.btnSkin.releaseProfessions() end
         if ns.btnSkin and ns.btnSkin.clearBlizzardWanted then ns.btnSkin.clearBlizzardWanted() end
         FA.blizzardFallback = false
       end,
@@ -3003,7 +3028,20 @@ function FA.drawWindow(scrollOnly)
     setBtnEnabled(w.qtyMinusBtn, canCraft and (w.craftQty or 1) > 1)
     setBtnEnabled(w.qtyPlusBtn, canCraft and (w.craftQty or 1) < sel.numAvailable)
     setBtnEnabled(w.qtyMaxBtn, canCraft and sel.numAvailable > 1)
-    setBtnEnabled(w.craftOneBtn, canCraft)
+    local canOpen = (not live) and (not dead) and (not inCombat())
+    if canOpen and w.craftOneBtn and ns.btnSkin and ns.btnSkin.aimSecure and ns.btnSkin.profClick then
+      local spec = ns.btnSkin.profTabSpec and ns.btnSkin.profTabSpec("firstaid") or nil
+      local spName = (spec and ns.btnSkin.knownSpell and ns.btnSkin.knownSpell(spec)) or "First Aid"
+      ns.btnSkin.aimSecure(w.craftOneBtn, ns.btnSkin.profClick("firstaid", spName))
+    end
+    setBtnEnabled(w.craftOneBtn, canCraft or canOpen)
+    local openMode = canOpen and "open" or (live and "live" or "off")
+    if w._lastFaOpenMode ~= openMode then
+      w._lastFaOpenMode = openMode
+      if ns.btnSkin and ns.btnSkin.syncSecureOverlays then
+        ns.btnSkin.syncSecureOverlays(w.frame)
+      end
+    end
     setBtnEnabled(w.craftAllBtn, canCraft)
     if w.craftOneBtn and w.craftOneBtn.labelText then
       if dead then
@@ -3023,18 +3061,18 @@ function FA.drawWindow(scrollOnly)
     w.ctrlBox:Show()
     w.heroIconWrap.tex:SetTexture(FA.ICON)
     if w.heroFavBtn then w.heroFavBtn:Hide() end
-    w.heroName:SetText("No recipe selected")
+    ns.btnSkin.setTextIf(w.heroName, "No recipe selected")
     setBadge(w.diffBadge, "Empty", STYLE.diff.trivial, 48, 70)
     w.diffBadge:Show()
     w.availBadge:Hide()
     if w.tradeAdBtn then w.tradeAdBtn:Hide() end
     if w.reqStrip then w.reqStrip:Hide() end
-    w.heroSummary:SetText("Adjust your filter or search to select a recipe.")
+    ns.btnSkin.setTextIf(w.heroSummary, "Adjust your filter or search to select a recipe.")
     w.reagentScroll = 0
-    if w.reagentTitle then w.reagentTitle:SetText("Reagents") end
+    if w.reagentTitle then ns.btnSkin.setTextIf(w.reagentTitle, "Reagents") end
     if w.reagentScrollTrack then w.reagentScrollTrack:Hide() end
     for i = 1, FA.MAX_REAGENTS do w.reagentRows[i]:Hide() end
-    w.reagentStatus:SetText("")
+    ns.btnSkin.setTextIf(w.reagentStatus, "")
     setBtnEnabled(w.qtyMinusBtn, false)
     setBtnEnabled(w.qtyPlusBtn, false)
     setBtnEnabled(w.qtyMaxBtn, false)
@@ -3373,7 +3411,8 @@ function FA.closeSession()
   if wasOpen then
     if type(CloseTradeSkill) == "function" then
       try(CloseTradeSkill)
-    elseif type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.CloseTradeSkill) == "function" then
+    end
+    if type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.CloseTradeSkill) == "function" then
       try(C_TradeSkillUI.CloseTradeSkill)
     end
   end
@@ -3486,13 +3525,17 @@ local function onTradeSkillShow()
       after(0, function()
         if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
         if shouldOverride() then
-          enforceOverride()
+          enforceOverride(true)
           if not FA.isOpen() then FA.open(fromPie) elseif wasOpen or (FA.window and #(FA.window.allRecipes or {}) == 0) then FA.refresh() end
         end
       end)
       after(0.05, function()
         if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
-        enforceOverride()
+        enforceOverride(true)
+        after(0.15, function()
+          if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+          enforceOverride(true)
+        end)
       end)
     end
   else
@@ -3553,7 +3596,7 @@ if evFrame then
     "PLAYER_LOGIN", "ADDON_LOADED",
     "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE",
     -- a skill-up: Forever says so with these, and not always TRADE_SKILL_UPDATE
-    "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
+    "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED",
     "BAG_UPDATE_DELAYED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
@@ -3569,13 +3612,15 @@ if evFrame then
       elseif event == "ADDON_LOADED" then
         if arg1 == "Blizzard_TradeSkillUI" then
           watchBlizzardFrame(TradeSkillFrame)
-          enforceOverride()
+          enforceOverride(true)
         elseif arg1 == "Blizzard_Professions" then
           watchBlizzardFrame(ProfessionsFrame)
-          enforceOverride()
+          enforceOverride(true)
         end
       elseif event == "TRADE_SKILL_SHOW" then
         onTradeSkillShow()
+      elseif event == "NEW_RECIPE_LEARNED" then
+        if FA.isOpen() and FA.atFirstAid then FA.refreshSoon("full") end
       elseif event == "SKILL_LINES_CHANGED" or event == "CHAT_MSG_SKILL" then
         if FA.isOpen() then FA.refreshSoon("skill") end
       elseif event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
@@ -3584,8 +3629,8 @@ if evFrame then
         if FA.isFirstAidOpen() and not FA.atFirstAid and tradeFrameShown then
           onTradeSkillShow() -- another profession in the game's window, or data arrived after TRADE_SKILL_SHOW
         elseif FA.isFirstAidOpen() then
-          if FA.atFirstAid and not FA.blizzardFallback then enforceOverride() end
-          if FA.isOpen() then FA.refreshSoon("update") end
+          if FA.atFirstAid and not FA.blizzardFallback then enforceOverride(event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") end
+          if FA.isOpen() then FA.refreshSoon((event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or "update") end
         elseif FA.atFirstAid and FA.currentProfession() then
           onTradeSkillShow()
         end
