@@ -2,7 +2,7 @@
 -- Tracks recent /roll (CHAT_MSG_SYSTEM) and dungeon Need/Greed loot rolls (CHAT_MSG_LOOT)
 -- in a rolling 30-second window, classifies dramatic roll-offs (tie, close, clutch, contrast,
 -- win, self_win, tragic), and speaks 13-voice hand-crafted commentary on untargeted Grats,
--- untargeted Laugh / Comfort, or /rp roll (/rp rolls, /rp dice).
+-- untargeted Laugh / Comfort, or /rp roll (/rp rolls).
 --
 -- Plain Lua 5.1 with zero Blizzard frame/global mutations and zero auto-chat.
 -- Race accenting runs BEFORE player-name, roll-number, and clickable item-hyperlink

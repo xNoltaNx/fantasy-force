@@ -3,7 +3,7 @@
 -- rapid re-roll deduplication (>12s batch gap / RR.consume), 7-outcome analyzer,
 -- 7-voice reaction pools (ASCII, gender-neutral, valid R.ANIMS, <= 253B),
 -- name & clickable hyperlink safety (accent-before-substitute + plain [Item] fallback),
--- untargeted Grats / Laugh / Comfort + /rp roll (/rp rolls, /rp dice) wiring,
+-- untargeted Grats / Laugh / Comfort + /rp roll (/rp rolls) wiring,
 -- strictly <= 1 SendChatMessage per click, secret-value safety, and zero taint.
 -- Run by kos.test.ts.
 
@@ -89,7 +89,7 @@ do
   check(type(RR.clear) == "function", "RR.clear exported")
   check(type(RR.render) == "function", "RR.render exported")
   check(type(RR.pick) == "function", "RR.pick exported")
-  check(R.ALIASES.rolls == "roll" and R.ALIASES.dice == "roll", "R.ALIASES maps rolls & dice to roll")
+  check(R.ALIASES.rolls == "roll" and R.ALIASES.dice == nil, "R.ALIASES maps rolls to roll (/rp dice is Liar's Dice)")
 end
 
 -- ================================================================ PART 2 ==
@@ -590,7 +590,7 @@ do
   check(printed(C, "No recent rolls to comment on yet.", chatBefore + 1),
     "/rp roll prints empty notice when no recent rolls")
 
-  -- /rp rolls and /rp dice aliases work identically + respect Shift (group) & Alt (emote)
+  -- the /rp rolls alias works identically + respects Shift (group) & Alt (emote)
   C.env.IsInGroup = function() return true end
   CRR.clear()
   C.fire("CHAT_MSG_SYSTEM", "Mira rolls 99 (1-100)")
@@ -606,11 +606,11 @@ do
   C.fire("CHAT_MSG_SYSTEM", "Kettle rolls 4 (1-100)")
   C.alt = true
   n = #(C.said or {})
-  slash(C, "/rp dice")
+  slash(C, "/rp rolls")
   C.alt = false
   local outDice = sent(C, n)
   check(#outDice == 1 and outDice[1]:find("^EMOTE: ") and outDice[1]:find("Kettle", 1, true),
-    "/rp dice with Alt sends 1 EMOTE message: " .. tostring(outDice[1]))
+    "/rp rolls with Alt sends 1 EMOTE message: " .. tostring(outDice[1]))
   C.env.IsInGroup = nil
   C.targetName = nil
 
