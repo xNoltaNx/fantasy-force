@@ -172,9 +172,9 @@ local SLOTS = {
       spell("Last Stand", { off = true }),
       spell("Cannibalize", { off = true, racial = true }),
       item("Major Healing Draught", 17348, "potion", { bg = true }),
-      item("Combat Healing Potion", 18839, "potion", { bg = true }),
       item("Superior Healing Draught", 17349, "potion", { bg = true }),
       item("Major Healing Potion", 13446, "potion", { core = true }),
+      item("Combat Healing Potion", 18839, "potion"),
       item("Superior Healing Potion", 3928, "potion"),
       item("Greater Healing Potion", 1710, "potion"),
       item("Wildvine Potion", 9144, "potion"),
@@ -198,9 +198,9 @@ local SLOTS = {
       item("Dark Rune", 20520, "conjured", { core = true }),
       item("Night Dragon's Breath", 11952, "conjured", { off = true }),
       item("Major Mana Draught", 17351, "potion", { bg = true }),
-      item("Combat Mana Potion", 18841, "potion", { bg = true }),
       item("Superior Mana Draught", 17352, "potion", { bg = true }),
       item("Major Mana Potion", 13444, "potion", { core = true }),
+      item("Combat Mana Potion", 18841, "potion"),
       item("Superior Mana Potion", 13443, "potion"),
       item("Greater Mana Potion", 6149, "potion"),
       item("Mana Potion", 3827, "potion"),
@@ -930,11 +930,17 @@ local function clockText(sec)
   return "CD " .. floor(s / 60) .. ":" .. string.format("%02d", s % 60)
 end
 
-local function iconOf(def)
+local function iconOf(def, entry)
   if def.spell then return A.bookSpellTexture(def.spell) end
-  local tex = x.itemIcon(def.ids[1])
-  if tex == nil or hidden(tex) then return x.QUESTION_ICON end
-  return tex
+  if type(entry) == "table" and type(entry.steps) == "table" and entry.steps[1] and entry.steps[1].id then
+    local carried = x.itemIcon(entry.steps[1].id)
+    if carried ~= nil and not hidden(carried) then return carried end
+  end
+  for _, id in ipairs(def.ids or NONE) do
+    local tex = x.itemIcon(id)
+    if tex ~= nil and not hidden(tex) then return tex end
+  end
+  return x.QUESTION_ICON
 end
 
 local function text(parent, font, look)
@@ -1143,7 +1149,7 @@ local function setBar(sl, offset, most)
 end
 
 local function makePicker()
-  local p = newFrame("Frame", "FantasyForceAutoPotsBagPicker", AP.frame)
+  local p = newFrame("Frame", "FantasyForceAutoPotsBagPicker", UIParent)
   p:Hide()
   p:SetFrameStrata("DIALOG")
   p:SetSize(PICK_W, 100)
@@ -1399,7 +1405,7 @@ local function drawRow(w, e, at, wide)
   ui.markRow(w, at % 2 == 0, false)
   w.check:SetChecked(e.enabled)
   local lit = e.enabled and e.available
-  setIcon(w.iconFrame, iconOf(e.def), lit)
+  setIcon(w.iconFrame, iconOf(e.def, e), lit)
   w.label:SetText(e.name)
   ui.textIn(w.label, lit and WHITE or DIM)
   local tag, color = rowTag(e)

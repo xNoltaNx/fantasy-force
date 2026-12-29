@@ -284,15 +284,15 @@ do
   same(body(M2, "FF Mana"):match("^[^\n]+"), "#showtooltip [mod:shift] item:8007; item:13444", "the potion is ready sooner")
   M2.itemCooldowns[8007], M2.itemCooldowns[5513], M2.itemCooldowns[13444] = nil, nil, nil
 
-  -- battleground potions
+  -- battleground draughts (BG-only) vs Combat Mana Potion (usable everywhere, after Major)
   setBags(M2, { 13444, 5 }, { 18841, 5 }, { 17351, 5 })
-  same(joined(press(body(M2, "FF Mana"), {})), "item:13444", "outside, battleground potions are left alone")
+  same(joined(press(body(M2, "FF Mana"), {})), "item:13444 item:18841", "outside, BG draughts stay out while Combat Mana works")
   M2.instanceType = "pvp"
   M2.fire("ZONE_CHANGED_NEW_AREA")
-  same(joined(press(body(M2, "FF Mana"), {})), "item:17351 item:18841 item:13444", "in a battleground they go first")
+  same(joined(press(body(M2, "FF Mana"), {})), "item:17351 item:13444 item:18841", "in a battleground the draught goes first")
   M2.instanceType = "raid"
   M2.fire("ZONE_CHANGED_NEW_AREA")
-  same(joined(press(body(M2, "FF Mana"), {})), "item:13444", "a raid isn't a battleground")
+  same(joined(press(body(M2, "FF Mana"), {})), "item:13444 item:18841", "a raid isn't a battleground")
   M2.instanceType = nil
 
   -- the other modifiers
@@ -719,8 +719,28 @@ do
   run(1)
   within(U, AP.macroText, AP.macroBox, "a long macro in its box")
 
-  -- closing it: the X, Escape, and never through the game's own list
+  -- multi-ID Healthstone row icon: carrying base 9421 resolves 9421's real icon even when 19013 has none cached
+  local origItemIcon = U.ns.ffx.itemIcon
+  U.ns.ffx.itemIcon = function(id)
+    if id == 19013 or id == 19012 then return nil end
+    if id == 9421 then return "Interface\\Icons\\INV_Stone_04" end
+    return origItemIcon(id)
+  end
+  setBags(U, 9421, { 13446, 2 })
+  FakeGame.click(U, AP.tabs.heal)
+  local hsRow = rowOf("Major Healthstone")
+  check(hsRow and hsRow.iconFrame.icon:GetTexture() == "Interface\\Icons\\INV_Stone_04",
+    "base Major Healthstone row uses carried 9421 icon: " .. tostring(hsRow and hsRow.iconFrame.icon:GetTexture()))
+  U.ns.ffx.itemIcon = origItemIcon
+
+  -- closing it: the X, Escape (including cascade-closing the bag picker without holding Escape), and never UISpecialFrames
   AP.closePanel()
+  AP.openPanel()
+  FakeGame.click(U, AP.addBtn)
+  check(shown(AP.picker), "picker open before panel close")
+  FakeGame.click(U, AP.frame.CloseButton)
+  check(not shown(AP.frame) and not shown(AP.picker), "closing panel closes picker too")
+  same(U.keyCommand("ESCAPE"), nil, "Escape released cleanly after closing panel with picker open")
   AP.openPanel()
   FakeGame.pressEscape(U)
   check(not shown(AP.frame), "Escape closes it")
