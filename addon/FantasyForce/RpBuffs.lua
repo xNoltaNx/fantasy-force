@@ -1515,8 +1515,8 @@ function B.resetBuffPrefs()
 end
 
 -- ----------------------------------------------------------------- targets --
--- Who a targetable buff goes on (Fear Ward, Thorns), per character: rpBuffPrefs.targets[id] = { mode, pinned = { names,
--- the first first } }, there only once changed. In the menu's order.
+-- Who a targetable buff goes on (Fear Ward, Thorns), per character: rpBuffPrefs.targets[id] = { mode, pinned = { names in
+-- priority order } }, there only once changed. The modes in the menu's order.
 B.TARGET_MODES = { "tanks_self", "tanks", "self", "healers", "everyone", "pinned" }
 B.TARGET_MODE_LABELS = { tanks_self = "Tanks + Self", tanks = "Tanks", self = "Self", healers = "Healers",
   everyone = "Everyone", pinned = "Pinned" }
