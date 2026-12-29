@@ -1187,8 +1187,10 @@ local function makeDock()
     "There are exactly that many. Right: you win a die back (with all five, the bidder loses one). Wrong: you lose one.", "none")
   for _, b in ipairs({ UI.liarBtn, UI.exactBtn }) do kit.setFont(b.labelText, 15) end
 
-  UI.tickerText = newText(pg, 11, 270, 16, "LEFT", STYLE.mutedText)
-  UI.tickerText:SetPoint("TOPLEFT", pg, "TOPLEFT", 20, -503)
+  UI.tickerText = newText(pg, 11, 270, 32, "LEFT", STYLE.mutedText) -- two lines, for the longer news
+  UI.tickerText:SetPoint("TOPLEFT", pg, "TOPLEFT", 20, -495)
+  safeCall(UI.tickerText.SetWordWrap, UI.tickerText, true)
+  safeCall(UI.tickerText.SetJustifyV, UI.tickerText, "MIDDLE")
   UI.speakBtn = button(pg, 296, -500, 72, 22, "Speak RP", STYLE.btnGold, UI.speak, "Speak up",
     "Says one line for this moment, in your voice. Shift: your group. Alt: an emote.")
   UI.nudgeBtn = button(pg, 372, -500, 62, 22, "Bell", STYLE.btnBronze, function() did(LD.nudge()) end, "Ring the bell",
@@ -1406,7 +1408,7 @@ function UI.make()
   makeFelt()
   makeDock()
   makeDrawer()
-  UI.say("Esc closes the window. Your seat stays yours.")
+  UI.say("Esc closes. Your seat stays yours.")
 
   win:HookScript("OnShow", function()
     UI.hideWatchBadge()

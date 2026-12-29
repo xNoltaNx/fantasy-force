@@ -203,6 +203,12 @@ do
     check(dock[i]:IsVisible() and inside(rect(dock[i]), rect(UI.frame)), "dock piece " .. i .. " is in the window")
     check(apart(rect(dock[i]), rect(UI.stage)), "dock piece " .. i .. " is under the table")
     for j = i + 1, #dock do check(apart(rect(dock[i]), rect(dock[j])), "dock pieces " .. i .. " and " .. j .. " are apart") end
+    check(apart(rect(dock[i]), rect(UI.tickerText)), "dock piece " .. i .. " is clear of the news")
+  end
+  for _, words in ipairs({ "Leaving ends your match. Click again to go.",
+    "It takes two to play. Add a regular, or wait for a friend.", "Give Barkeep Grim a moment. Ring the bell first." }) do
+    UI.say(words)
+    check(not UI.tickerText:IsTruncated(), "all of it is there to read: " .. words)
   end
   noErrors("layout")
 end
