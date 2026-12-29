@@ -570,6 +570,13 @@ do
   check(not b:IsShown(), "social off hides it")
   hear((thorgar:gsub("ab12cd34", "ffff0001")))
   check(not b:IsShown(), "and keeps it hidden")
+  -- direct whisper invite still shows a badge even with Social off and outside a party
+  Z.fire("CHAT_MSG_ADDON", "FFLD", "HOST|d15e0001|wd|10000|0|0|0|5|Mira Dawnfeather", "WHISPER", "Mira Dawnfeather-Forever")
+  run(2)
+  check(b:IsShown(), "direct whisper invite shows badge even with social off")
+  eq(b.titleText:GetText(), "Invite: Mira", "direct invite badge names host")
+  Z.fire("CHAT_MSG_ADDON", "FFLD", "CLOSE|d15e0001", "WHISPER", "Mira Dawnfeather-Forever")
+  run(2)
   LD.setSocial(true)
   -- never in a fight
   Z.combat = true

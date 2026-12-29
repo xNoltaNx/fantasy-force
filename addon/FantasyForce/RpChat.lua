@@ -2405,9 +2405,11 @@ function rp.togglePicker(sit, anchor, place, onSaid)
     end
     return false
   end
-  if type(sit) == "table" and sit.isLiarsDice then
+  if type(sit) == "table" and (sit.isLiarsDice or sit.key == "liarsdice") then
     if onSaid then pcall(onSaid) end
-    ns.rpLiarsDiceUI.toggle()
+    if ns.rpLiarsDiceUI and type(ns.rpLiarsDiceUI.toggle) == "function" then
+      ns.rpLiarsDiceUI.toggle()
+    end
     return false
   end
   local f = rp.makePicker()

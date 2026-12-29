@@ -1338,7 +1338,7 @@ local function makeFelt()
   kit.setAdditiveTex(UI.stampGlow, "FavorGlow.tga")
   UI.stampTex = newTex(st, "RpDrOutcomeStamp.tga", "ARTWORK")
   UI.stampTex:SetAllPoints(st)
-  UI.stampText = newText(st, 15, 168, 24, "CENTER")
+  UI.stampText = newText(st, 15, 196, 24, "CENTER")
   UI.stampText:SetPoint("CENTER", st, "CENTER", 0, -2)
   st:Hide()
   UI.stamp = st
@@ -1463,7 +1463,9 @@ local function badgeTable()
   if shown() or kit.inCombat() then return nil end
   local mine, rt = LD.game, LD.remoteTable
   if mine then return LD.myTurn() and UI._dismissed ~= mine.id and mine or nil end
-  if not rt or rt.state == "over" or UI._dismissed == rt.id or not LD.isSocial() or not GROUP_CHAT[rt.dist] then return nil end
+  if not rt or rt.state == "over" or UI._dismissed == rt.id then return nil end
+  if rt.direct or rt.dist == "WHISPER" then return rt end
+  if not LD.isSocial() or not GROUP_CHAT[rt.dist] then return nil end
   return LD.isNearby(rt) and rt or nil
 end
 
@@ -1494,7 +1496,8 @@ function UI.updateBadge()
     b.titleText:SetText("Your turn!")
     b.subText:SetText(tbl.bid and tbl.seats[tbl.bid.seat].name .. ": " .. LD.bidText(tbl.bid) or "Open the bidding")
   else
-    b.titleText:SetText("Liar's Dice: " .. tostring(DR.short(tbl.host)))
+    local prefix = (tbl.direct or tbl.dist == "WHISPER") and "Invite: " or "Liar's Dice: "
+    b.titleText:SetText(prefix .. tostring(DR.short(tbl.host)))
     b.subText:SetText((tbl.state == "lobby" and #tbl.seats .. "/" .. LD.MAX_SEATS or "Round " .. tbl.round) .. " \194\183 " .. stake)
   end
   b:Show()
