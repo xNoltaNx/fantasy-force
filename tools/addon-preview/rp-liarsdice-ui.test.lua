@@ -115,17 +115,45 @@ do
   UI.toggle() UI.toggle()
   check(not UI.frame:IsShown(), "toggles shut")
   UI.open()
+  step(0.3)
+  check(not ticking(), "settled after reopen")
   local M = "Interface\\AddOns\\FantasyForce\\Media\\"
   for _, t in ipairs({ { UI.stageTex[1], "RpLdTableStage" }, { UI.crestTex, "RpLdCrest" }, { UI.signTex, "RpLdTopSign" },
     { UI.dangleTex, "RpDrDangle" }, { UI.bgTex[1], "RpDrBg" }, { UI.heroBtn.artTex, "RpDrRollBtn" }, { UI.stampTex, "RpDrOutcomeStamp" } }) do
     check(tostring(t[1]:GetTexture()):find(M .. t[2], 1, true) == 1, t[2] .. " is on the window")
   end
-  -- the utility bar, clear of each other
-  local bar = { UI.rulesBtn, UI.socialBtn, UI.muteBtn, UI.closeBtn }
+  -- the utility bar, clear of each other (Setup, Social, Rules, SFX, X)
+  local bar = { UI.rulesBtn, UI.socialBtn, UI.guideBtn, UI.muteBtn, UI.closeBtn }
+  eq(UI.rulesBtn.labelText:GetText(), "Setup", "drawer button reads Setup")
+  eq(UI.guideBtn.labelText:GetText(), "Rules", "guide button reads Rules")
   for i = 1, #bar do
     for j = i + 1, #bar do check(apart(rect(bar[i]), rect(bar[j])), "utility buttons " .. i .. " and " .. j .. " are apart") end
     check(inside(rect(bar[i]), rect(UI.frame)), "utility button " .. i .. " is in the window")
   end
+  -- Illustrated Rules page: opens cleanly, 4 non-overlapping visual cards with custom TGAs, Back closes
+  check(not UI.isGuideOpen() and not UI.guideFrame:IsShown(), "Rules page starts hidden")
+  click(UI.guideBtn)
+  check(UI.isGuideOpen() and UI.guideFrame:IsShown(), "Rules button opens illustrated Rules page")
+  check(inside(rect(UI.guideFrame), rect(UI.frame)), "Rules page fits inside window")
+  eq(#UI.guideFrame.cards, 4, "Liar's Dice Rules has 4 illustrated cards")
+  for i = 1, #UI.guideFrame.cards do
+    local ci = UI.guideFrame.cards[i]
+    check(inside(rect(ci), rect(UI.guideFrame)), "Rules card " .. i .. " fits inside Rules folio")
+    for j = i + 1, #UI.guideFrame.cards do
+      check(apart(rect(ci), rect(UI.guideFrame.cards[j])), "Rules cards " .. i .. " and " .. j .. " do not overlap")
+    end
+  end
+  check(tostring(UI.guideFrame.cards[1].picTex:GetTexture()):find(M .. "RpLdRulePeek", 1, true) == 1, "Card 1 uses RpLdRulePeek.tga")
+  check(tostring(UI.guideFrame.cards[3].picTex:GetTexture()):find(M .. "RpLdRuleShowdown", 1, true) == 1, "Card 3 uses RpLdRuleShowdown.tga")
+  if type(HOST_readMedia) == "function" then
+    for _, tga in ipairs({ "RpLdRulePeek.tga", "RpLdRuleShowdown.tga" }) do
+      local raw = HOST_readMedia(tga)
+      check(type(raw) == "string" and #raw > 1024, "Liar's Dice Rules TGA exists: " .. tga)
+    end
+  end
+  click(UI.guideFrame.backBtn)
+  check(not UI.isGuideOpen() and not UI.guideFrame:IsShown(), "Back button closes Rules page")
+  check(not ticking(), "Rules page leaves zero idle OnUpdate")
   click(UI.muteBtn)
   eq(Z.ns.RpLiarsDiceAudio.isMuted(), true, "the sound button mutes")
   click(UI.muteBtn)
@@ -689,6 +717,20 @@ do
   FakeGame.keyUp(Z, "T")
   check(UI.frame:IsShown() and not W.shown(), "so does a flick")
   eq(#Z.said, said, "neither says a word")
+end
+
+-- Singular "1 die" vs plural "N dice" on the center medallion
+do
+  table_(2, { { 4 }, { 2 } })
+  LD.game.seats[1].dice, LD.game.seats[2].dice = 1, 0
+  LD.game.state = "over"
+  UI.refresh()
+  eq(UI.diceLeftText:GetText(), "1 die", "1 remaining die reads '1 die' (singular)")
+  LD.game.seats[1].dice, LD.game.seats[2].dice = 1, 1
+  UI.refresh()
+  eq(UI.diceLeftText:GetText(), "2 dice", "2 remaining dice reads '2 dice' (plural)")
+  LD.reset({ clearRemote = true })
+  UI.close()
 end
 
 for _, nm in ipairs(Z.env.UISpecialFrames) do check(not tostring(nm):find("LiarsDice"), "not in UISpecialFrames: " .. tostring(nm)) end

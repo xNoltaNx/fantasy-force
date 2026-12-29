@@ -49,6 +49,8 @@ UI.STATUS_RIBBON_TEX = UI.MEDIA_BASE .. "RpDrStatusRibbon"
 UI.BOUNTY_PLAQUE_TEX = UI.MEDIA_BASE .. "RpDrBountyPlaque"
 UI.OUTCOME_STAMP_TEX = UI.MEDIA_BASE .. "RpDrOutcomeStamp"
 UI.COIN_SPRITE_TEX = UI.MEDIA_BASE .. "RpDrCoinSprite"
+UI.RULE_ROLL_TEX = UI.MEDIA_BASE .. "RpDrRuleRoll.tga"
+UI.RULE_BUST_TEX = UI.MEDIA_BASE .. "RpDrRuleBust.tga"
 UI.TILE_FONT = UI.MEDIA_BASE .. "CharHeading.ttf"
 
 UI.PRESETS = {
@@ -2177,8 +2179,48 @@ function UI.isStakesDrawerOpen()
   return (UI.setupCard and UI.setupCard:IsShown()) and true or false
 end
 
+local function syncGuideButton()
+  if not UI.guideBtn then return end
+  local open = (UI.guideFrame and UI.guideFrame:IsShown()) and true or false
+  applyBtnStyle(UI.guideBtn, open and STYLE.chipActive or STYLE.chipIdle, true)
+  local ui = deps()
+  if ui and ui.tip then
+    ui.tip(UI.guideBtn, open and "Hide Rules" or "How to Play",
+      open and "Return to the Deathroll table." or "Open illustrated Deathroll rules with roll examples.")
+  end
+end
+
+function UI.isGuideOpen()
+  return (UI.guideFrame and UI.guideFrame:IsShown()) and true or false
+end
+
+function UI.closeGuide()
+  if not UI.guideFrame then return false end
+  UI.guideFrame:Hide()
+  if UI.rollBtn then UI.rollBtn:Show() end
+  syncGuideButton()
+  return true
+end
+
+function UI.openGuide()
+  if not UI.guideFrame then return false end
+  UI.closeStakesDrawer()
+  UI.guideFrame:Show()
+  if UI.rollBtn then UI.rollBtn:Hide() end
+  syncGuideButton()
+  return true
+end
+
+function UI.toggleGuide()
+  if UI.isGuideOpen() then
+    return UI.closeGuide()
+  end
+  return UI.openGuide()
+end
+
 function UI.openStakesDrawer()
   if not UI.setupCard then return false end
+  if UI.isGuideOpen() then UI.closeGuide() end
   UI.setupCard:Show()
   syncWagerHint()
   syncStakesButton()
@@ -2759,6 +2801,7 @@ function UI.refresh(animateSlide, keepTiles)
   highlightPresets()
   syncMuteButton()
   syncSocialButton()
+  syncGuideButton()
   syncStakesButton()
 
   -- Preserve suspense while obsidian spinners are mid-tumble (never spoil outcome or chain!)
@@ -2852,6 +2895,231 @@ function UI.refresh(animateSlide, keepTiles)
   UI.resetBtn.labelText:SetText(asking and "Sure?" or "Reset")
   setBtnEnabled(UI.resetBtn, true, (asking or (g and g.stalled)) and STYLE.btnGold or STYLE.btnBronze)
   ensureUpdate()
+end
+
+-- ---------------------------------------------- illustrated tavern rules folio --
+-- Shared by Tavern Deathroll and Tavern Liar's Dice (via UI.kit) so both games
+-- present crisp, illustrated How-to-Play cards with real dice/tile examples.
+
+local GUIDE_SHEET = { [0] = { 3, 1 }, { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 0 }, { 0, 1 }, { 1, 1 }, { 2, 1 } }
+
+local function setGuideDieFace(tex, face)
+  local c = GUIDE_SHEET[face] or GUIDE_SHEET[1]
+  tex:SetTexCoord(c[1] * 0.25, (c[1] + 1) * 0.25, c[2] * 0.5, (c[2] + 1) * 0.5)
+end
+
+local function guideText(parent, xPos, yPos, w, h, text, size, color, justify, wrap)
+  local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  setTileFont(fs, size or 11)
+  fs:SetPoint("TOPLEFT", parent, "TOPLEFT", xPos, yPos)
+  fs:SetSize(w, h)
+  fs:SetJustifyH(justify or "LEFT")
+  safeCall(fs.SetJustifyV, fs, wrap and "TOP" or "MIDDLE")
+  safeCall(fs.SetWordWrap, fs, wrap and true or false)
+  safeCall(fs.SetShadowOffset, fs, 1, -1)
+  safeCall(fs.SetShadowColor, fs, 0, 0, 0, 0.96)
+  local c = color or STYLE.ivoryText
+  fs:SetTextColor(c[1], c[2], c[3])
+  fs:SetText(text or "")
+  return fs
+end
+
+local function makeGuideOverlay(parent, lvl, xPos, yPos, w, h, title, onClose, playFn)
+  local _, x = deps()
+  local f = x and x.newFrame("Frame", nil, parent) or CreateFrame("Frame", nil, parent)
+  f:SetSize(w, h)
+  f:SetPoint("TOPLEFT", parent, "TOPLEFT", xPos, yPos)
+  if f.SetFrameLevel then safeCall(f.SetFrameLevel, f, lvl) end
+  if f.EnableMouse then f:EnableMouse(true) end
+  local drop = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+  drop:SetPoint("TOPLEFT", f, "TOPLEFT", -2, 2)
+  drop:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 2, -3)
+  paintTex(drop, { 0.02, 0.01, 0.005, 0.88 })
+  paintPlate(f, { 0.085, 0.052, 0.032, 0.985 }, { 0.68, 0.50, 0.22, 0.98 }, -6)
+  local headBand = f:CreateTexture(nil, "BACKGROUND", nil, -5)
+  headBand:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -2)
+  headBand:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
+  headBand:SetHeight(26)
+  paintTex(headBand, { 0.20, 0.115, 0.058, 0.86 })
+  local inlay = x and x.newFrame("Frame", nil, f) or CreateFrame("Frame", nil, f)
+  inlay:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3)
+  inlay:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
+  if inlay.EnableMouse then inlay:EnableMouse(false) end
+  paintPlate(inlay, { 0, 0, 0, 0 }, { 0.82, 0.64, 0.30, 0.56 }, -4)
+  addCornerPips(f, { 0.90, 0.72, 0.34, 0.98 }, 4)
+  local rule = f:CreateTexture(nil, "ARTWORK")
+  rule:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -28)
+  rule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -28)
+  rule:SetHeight(1)
+  paintTex(rule, { 0.74, 0.56, 0.24, 0.82 })
+  f.titleText = guideText(f, 12, -7, w - 78, 16, title, 13, STYLE.goldText, "LEFT", false)
+  local back = makeBtn(f, w - 58, -5, 48, 20, "Back", STYLE.btnGold, onClose,
+    "Back to Table", "Close the rules page and return to the table.", "pill", false)
+  if back and playFn then back._play = playFn end
+  f.backBtn = back
+  f.cards = {}
+  f:Hide()
+  return f
+end
+
+local function addGuideCard(overlay, cx, cy, cw, ch, heading, imgPath, imgSize, feltAccent)
+  local _, x = deps()
+  local card = x and x.newFrame("Frame", nil, overlay) or CreateFrame("Frame", nil, overlay)
+  card:SetSize(cw, ch)
+  card:SetPoint("TOPLEFT", overlay, "TOPLEFT", cx, cy)
+  if card.EnableMouse then card:EnableMouse(false) end
+  local fill = feltAccent and { 0.032, 0.072, 0.048, 0.94 } or { 0.055, 0.034, 0.021, 0.94 }
+  local edge = feltAccent and { 0.58, 0.45, 0.20, 0.86 } or { 0.54, 0.39, 0.18, 0.84 }
+  paintPlate(card, fill, edge, -5)
+  local tx, tw = 10, cw - 20
+  if imgPath then
+    local sz = imgSize or 84
+    local py = -floor((ch - sz) * 0.5)
+    local pic = x and x.newFrame("Frame", nil, card) or CreateFrame("Frame", nil, card)
+    pic:SetSize(sz, sz)
+    pic:SetPoint("TOPLEFT", card, "TOPLEFT", 8, py)
+    if pic.EnableMouse then pic:EnableMouse(false) end
+    paintPlate(pic, { 0.02, 0.014, 0.010, 1 }, { 0.86, 0.68, 0.30, 0.96 }, -3)
+    local tex = pic:CreateTexture(nil, "ARTWORK")
+    tex:SetPoint("TOPLEFT", pic, "TOPLEFT", 1, -1)
+    tex:SetPoint("BOTTOMRIGHT", pic, "BOTTOMRIGHT", -1, 1)
+    tex:SetTexture(imgPath)
+    card.picFrame, card.picTex = pic, tex
+    tx = 8 + sz + 9
+    tw = cw - tx - 8
+  end
+  if heading and heading ~= "" then
+    card.headingText = guideText(card, tx, -6, tw, 15, heading, 12, STYLE.goldText, "LEFT", false)
+  end
+  overlay.cards[#overlay.cards + 1] = card
+  return card, tx, tw
+end
+
+local function addGuideStrip(parent, xPos, yPos, w, h, feltAccent)
+  local _, x = deps()
+  local s = x and x.newFrame("Frame", nil, parent) or CreateFrame("Frame", nil, parent)
+  s:SetSize(w, h)
+  s:SetPoint("TOPLEFT", parent, "TOPLEFT", xPos, yPos)
+  if s.EnableMouse then s:EnableMouse(false) end
+  local fill = feltAccent and { 0.022, 0.095, 0.058, 0.96 } or { 0.036, 0.022, 0.014, 0.95 }
+  local edge = { 0.64, 0.48, 0.22, 0.84 }
+  paintPlate(s, fill, edge, -3)
+  return s
+end
+
+local function addGuideDie(parent, xPos, yPos, size, face, glowColor, alpha)
+  local _, x = deps()
+  local d = x and x.newFrame("Frame", nil, parent) or CreateFrame("Frame", nil, parent)
+  d:SetSize(size, size)
+  d:SetPoint("TOPLEFT", parent, "TOPLEFT", xPos, yPos)
+  if d.EnableMouse then d:EnableMouse(false) end
+  if glowColor then
+    local g = d:CreateTexture(nil, "BACKGROUND", nil, -1)
+    g:SetSize(size * 1.75, size * 1.75)
+    g:SetPoint("CENTER", d, "CENTER", 0, 0)
+    setAdditiveTex(g, "FavorGlow.tga")
+    safeCall(g.SetVertexColor, g, glowColor[1], glowColor[2], glowColor[3], 1)
+    safeCall(g.SetAlpha, g, 0.78)
+    g:Show()
+    d.glow = g
+  end
+  local tex = d:CreateTexture(nil, "ARTWORK")
+  tex:SetAllPoints(d)
+  tex:SetTexture(UI.MEDIA_BASE .. "RpLdDiceSheet.tga")
+  setGuideDieFace(tex, face)
+  if alpha and alpha < 1 then safeCall(d.SetAlpha, d, alpha) end
+  d.tex, d.face = tex, face
+  return d
+end
+
+local function addGuideTile(parent, xPos, yPos, w, h, numText, textColor, glowColor)
+  local _, x = deps()
+  local t = x and x.newFrame("Frame", nil, parent) or CreateFrame("Frame", nil, parent)
+  t:SetSize(w, h)
+  t:SetPoint("TOPLEFT", parent, "TOPLEFT", xPos, yPos)
+  if t.EnableMouse then t:EnableMouse(false) end
+  if glowColor then
+    local g = t:CreateTexture(nil, "BACKGROUND", nil, -1)
+    g:SetSize(w + 26, h + 24)
+    g:SetPoint("CENTER", t, "CENTER", 0, 0)
+    setAdditiveTex(g, "FavorGlow.tga")
+    safeCall(g.SetVertexColor, g, glowColor[1], glowColor[2], glowColor[3], 1)
+    safeCall(g.SetAlpha, g, 0.80)
+    g:Show()
+    t.glow = g
+  end
+  local art = t:CreateTexture(nil, "ARTWORK")
+  art:SetAllPoints(t)
+  art:SetTexture(UI.TILE_TEX)
+  local txt = tostring(numText or "")
+  local fs = t:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  setTileFont(fs, #txt >= 3 and 14 or 16)
+  fs:SetPoint("CENTER", t, "CENTER", 0, 0)
+  fs:SetSize(w - 4, h - 4)
+  fs:SetJustifyH("CENTER")
+  safeCall(fs.SetJustifyV, fs, "MIDDLE")
+  safeCall(fs.SetShadowOffset, fs, 1, -1)
+  safeCall(fs.SetShadowColor, fs, 0, 0, 0, 0.98)
+  local c = textColor or STYLE.goldText
+  fs:SetTextColor(c[1], c[2], c[3])
+  fs:SetText(txt)
+  t.art, t.text = art, fs
+  return t
+end
+
+local function makeDeathrollGuide(win, baseLvl)
+  local ov = makeGuideOverlay(win, baseLvl + 16, 10, -48, 368, 410, "How to Play: Deathroll", UI.closeGuide)
+
+  -- Card 1: Set Stakes & Open Roll
+  local c1, tx1, tw1 = addGuideCard(ov, 8, -34, 352, 110, "1. Set Stakes & Open Roll", UI.RULE_ROLL_TEX, 86, false)
+  guideText(c1, tx1, -24, tw1, 28, "Pick a wager and starting cap (e.g. 1-1000). Player 1 casts the opening roll.", 10, STYLE.ivoryText, "LEFT", true)
+  local s1 = addGuideStrip(c1, tx1, -58, tw1, 44, false)
+  local pot1 = s1:CreateTexture(nil, "ARTWORK")
+  pot1:SetSize(34, 34)
+  pot1:SetPoint("TOPLEFT", s1, "TOPLEFT", 5, -5)
+  pot1:SetTexture(UI.MEDIA_BASE .. "RpDrPotGold10.tga")
+  guideText(s1, 42, -7, 74, 14, "10g Pot", 11, STYLE.goldText, "LEFT", false)
+  guideText(s1, 42, -23, 74, 14, "/roll 1000", 10, STYLE.mutedText, "LEFT", false)
+  guideText(s1, 112, -13, 18, 18, ">", 15, STYLE.goldText, "CENTER", false)
+  addGuideTile(s1, 130, -4, 46, 36, "418", STYLE.goldText)
+  guideText(s1, 180, -14, 56, 16, "New cap!", 10, STYLE.emeraldText, "LEFT", false)
+
+  -- Card 2: Match the Last Roll (4-step visual shrinking roll ladder!)
+  local c2, tx2, tw2 = addGuideCard(ov, 8, -150, 352, 114, "2. Match the Last Roll", nil, nil, false)
+  guideText(c2, tx2, -23, tw2, 16, "Take turns rolling 1 to the last number rolled -- the cap shrinks fast!", 10, STYLE.ivoryText, "LEFT", false)
+  local s2 = addGuideStrip(c2, tx2, -44, tw2, 62, false)
+  local ladder = {
+    { who = "You 1-1000", val = "418", col = STYLE.goldText },
+    { who = "Foe 1-418",  val = "92",  col = STYLE.goldText },
+    { who = "You 1-92",   val = "17",  col = STYLE.amberText },
+    { who = "Foe 1-17",   val = "2",   col = STYLE.coinText, glow = STYLE.coinText },
+  }
+  for i, step in ipairs(ladder) do
+    local bx = 18 + (i - 1) * 82
+    guideText(s2, bx - 10, -4, 70, 14, step.who, 9, STYLE.mutedText, "CENTER", false)
+    addGuideTile(s2, bx, -19, 50, 38, step.val, step.col, step.glow)
+    if i < #ladder then
+      guideText(s2, bx + 54, -29, 24, 18, ">", 15, STYLE.goldText, "CENTER", false)
+    end
+  end
+
+  -- Card 3: First to Roll 1 Busts!
+  local c3, tx3, tw3 = addGuideCard(ov, 8, -270, 352, 112, "3. First to Roll 1 Busts!", UI.RULE_BUST_TEX, 86, false)
+  guideText(c3, tx3, -24, tw3, 28, "Hit a 1 and you lose! Your opponent wins the pot. Hit Rematch to run it back.", 10, STYLE.ivoryText, "LEFT", true)
+  local s3 = addGuideStrip(c3, tx3, -58, tw3, 44, false)
+  guideText(s3, 6, -14, 50, 16, "You 1-2", 10, STYLE.mutedText, "LEFT", false)
+  guideText(s3, 55, -13, 16, 18, ">", 15, STYLE.goldText, "CENTER", false)
+  addGuideTile(s3, 74, -4, 36, 36, "1", STYLE.crimsonText, { 1.00, 0.22, 0.14 })
+  guideText(s3, 118, -7, 72, 15, "BUST!", 12, STYLE.crimsonText, "LEFT", false)
+  guideText(s3, 118, -23, 72, 14, "Foe wins!", 10, STYLE.emeraldText, "LEFT", false)
+  local pot3 = s3:CreateTexture(nil, "ARTWORK")
+  pot3:SetSize(34, 34)
+  pot3:SetPoint("TOPRIGHT", s3, "TOPRIGHT", -6, -5)
+  pot3:SetTexture(UI.MEDIA_BASE .. "RpDrPotGold10.tga")
+
+  guideText(ov, 10, -388, 348, 16, "Honor bets: no gold moves automatically -- settle up by trade.", 9, STYLE.mutedText, "CENTER", false)
+  UI.guideFrame = ov
+  return ov
 end
 
 -- ------------------------------------------------------------ build window --
@@ -2956,6 +3224,12 @@ function UI.make()
     "Social Badge: On", "Show a clickable Tavern Dice badge when a group Deathroll is nearby. Click to turn off.", "pill", false)
   if socialBtn and socialBtn.SetFrameLevel then safeCall(socialBtn.SetFrameLevel, socialBtn, baseLvl + 7) end
   UI.socialBtn = socialBtn
+
+  -- Header Rules Button (right beside Social, cleanly clear of center brass clasp!)
+  local guideBtn = makeBtn(headerWrap, 90, -6, 48, 18, "Rules", STYLE.chipIdle, UI.toggleGuide,
+    "How to Play", "Open illustrated Deathroll rules with roll examples.", "pill", false)
+  if guideBtn and guideBtn.SetFrameLevel then safeCall(guideBtn.SetFrameLevel, guideBtn, baseLvl + 7) end
+  UI.guideBtn = guideBtn
 
   -- Header Mute Toggle Button (cleanly to the left of Close button, clear of clasp & title)
   local muteBtn = makeBtn(headerWrap, UI.W - 80, -6, 44, 18, "SFX", STYLE.chipActive, UI.toggleMute,
@@ -3605,6 +3879,9 @@ function UI.make()
     UI.capPresetBtns[i] = { key = spec.key, spec = spec, btn = chip }
   end
 
+  -- 5. ILLUSTRATED HOW-TO-PLAY RULES FOLIO (hidden by default; opened via header Rules button!)
+  makeDeathrollGuide(win, baseLvl)
+
   -- Lightweight target refresh ONLY while window is shown; audio hooks & clean OnUpdate teardown
   local tgtEv = x and x.newFrame("Frame", nil, win) or CreateFrame("Frame", nil, win)
   tgtEv:SetScript("OnEvent", function()
@@ -3615,6 +3892,7 @@ function UI.make()
     UI._dismissedRemoteId = nil
     UI.hideWatchBadge()
     UI.closeStakesDrawer()
+    UI.closeGuide()
     playDrSound("open", {})
     UI._anim.open = { t = 0, dur = UI.OPEN_DUR }
     safeCall(win.SetAlpha, win, 0)
@@ -3627,6 +3905,7 @@ function UI.make()
   end)
   win:HookScript("OnHide", function()
     UI.closeStakesDrawer()
+    UI.closeGuide()
     stopAllAnimations(false)
     safeCall(tgtEv.UnregisterEvent, tgtEv, "PLAYER_TARGET_CHANGED")
     local _, _, _, DR = deps()
@@ -3798,7 +4077,9 @@ UI.kit = {
   easeOutCubic = easeOutCubic, easeOutBack = easeOutBack, paintTex = paintTex, paintEdges = paintEdges,
   paintPlate = paintPlate, addCornerPips = addCornerPips, setAdditiveTex = setAdditiveTex, setFont = setTileFont,
   isBtnEnabled = isBtnEnabled, setBtnEnabled = setBtnEnabled, heroVisual = applyHeroHoverVisual, hookOrSet = hookOrSet,
-  makeBtn = makeBtn, makeBadge = makeBadge,
+  makeBtn = makeBtn, makeBadge = makeBadge, setGuideDieFace = setGuideDieFace, guideText = guideText,
+  makeGuideOverlay = makeGuideOverlay, addGuideCard = addGuideCard, addGuideStrip = addGuideStrip,
+  addGuideDie = addGuideDie, addGuideTile = addGuideTile,
 }
 
 function UI.hideWatchBadge()

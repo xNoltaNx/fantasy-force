@@ -337,11 +337,41 @@ do
     "R2 Director Addition: pooled RpDrCoinSprite textures wired")
   check(UI.loseEmbers and #UI.loseEmbers >= 10, "R2 Director Addition: pooled crimson bust embers wired")
   if type(HOST_readMedia) == "function" then
-    for _, tga in ipairs({ "RpDrStatusRibbon.tga", "RpDrBountyPlaque.tga", "RpDrOutcomeStamp.tga", "RpDrCoinSprite.tga" }) do
+    for _, tga in ipairs({ "RpDrStatusRibbon.tga", "RpDrBountyPlaque.tga", "RpDrOutcomeStamp.tga", "RpDrCoinSprite.tga",
+      "RpDrRuleRoll.tga", "RpDrRuleBust.tga" }) do
       local raw = HOST_readMedia(tga)
       check(type(raw) == "string" and #raw > 1024, "new TGA asset exists: " .. tga)
     end
   end
+  -- Illustrated Rules page: header Rules button clear of Social/title/SFX, opens 3 visual cards, hides rollBtn, Back closes cleanly
+  check(UI.guideBtn ~= nil and UI.guideBtn.labelText:GetText() == "Rules", "Deathroll header Rules button created")
+  check(not rectsOverlap(rectOf(Z, UI.guideBtn), rectOf(Z, UI.socialBtn)), "Rules button clear of Social")
+  check(not rectsOverlap(rectOf(Z, UI.guideBtn), rectOf(Z, UI.titleText)), "Rules button clear of title")
+  check(not rectsOverlap(rectOf(Z, UI.guideBtn), rectOf(Z, UI.muteBtn)), "Rules button clear of SFX")
+  check(not UI.isGuideOpen() and not UI.guideFrame:IsShown(), "Deathroll Rules page starts hidden")
+  FakeGame.click(Z, UI.guideBtn)
+  check(UI.isGuideOpen() and UI.guideFrame:IsShown(), "clicking Rules opens Deathroll illustrated Rules page")
+  check(not UI.rollBtn:IsShown(), "hero rollBtn hides cleanly while Rules folio is open")
+  local guideR = rectOf(Z, UI.guideFrame)
+  local drWinR = rectOf(Z, UI.frame)
+  check(guideR.l >= drWinR.l and guideR.r <= drWinR.r and guideR.b >= drWinR.b and guideR.t <= drWinR.t,
+    "Deathroll Rules folio fits inside window bounds")
+  check(#UI.guideFrame.cards == 3, "Deathroll Rules folio has 3 illustrated cards")
+  for i = 1, #UI.guideFrame.cards do
+    local ci = rectOf(Z, UI.guideFrame.cards[i])
+    check(ci.l >= guideR.l and ci.r <= guideR.r and ci.b >= guideR.b and ci.t <= guideR.t,
+      "Deathroll Rules card " .. i .. " fits inside folio")
+    for j = i + 1, #UI.guideFrame.cards do
+      check(not rectsOverlap(ci, rectOf(Z, UI.guideFrame.cards[j])),
+        "Deathroll Rules cards " .. i .. " and " .. j .. " do not overlap")
+    end
+  end
+  check(UI.guideFrame.cards[1].picTex:GetTexture() == UI.RULE_ROLL_TEX, "Deathroll Card 1 wires RpDrRuleRoll.tga")
+  check(UI.guideFrame.cards[3].picTex:GetTexture() == UI.RULE_BUST_TEX, "Deathroll Card 3 wires RpDrRuleBust.tga")
+  FakeGame.click(Z, UI.guideFrame.backBtn)
+  check(not UI.isGuideOpen() and not UI.guideFrame:IsShown(), "Back button closes Deathroll Rules folio")
+  check(UI.rollBtn:IsShown(), "hero rollBtn restores cleanly when Rules folio closes")
+  check(UI.animHost:GetScript("OnUpdate") == nil, "Deathroll Rules page leaves 0 idle CPU")
   check(rectOf(Z, UI.potPlaque).w <= 204, "R2 Note 4: sculpted potPlaque stays clear of tabletop corner scrollwork")
 
   -- Note 2: Collapsible Wager & Starting Cap Drawer starts hidden by default!

@@ -438,7 +438,7 @@ local function drawCenter(tbl)
 
   local total = 0
   for i in ipairs(tbl.seats) do total = total + UI.shownDice(i) end
-  UI.diceLeftText:SetText(total .. " dice")
+  UI.diceLeftText:SetText(total == 1 and "1 die" or (total .. " dice"))
   local s, bid = UI.show, tbl.bid
   if s then
     if s.call and s.bid then
@@ -591,7 +591,7 @@ local function drawDock(tbl)
     UI.hintText:SetShown(false)
     local say = "Bid on every die at the table. Skulls are wild. When a bid smells, call it."
     if tbl and tbl == LD.game and tbl.state == "lobby" and #tbl.seats < 2 then
-      say = "Wait for friends to sit in, or open Rules and add a regular to spar with."
+      say = "Wait for friends to sit in, or open Setup and add a regular to spar with."
     elseif tbl and tbl == LD.game and tbl.state == "over" then
       say = tbl.champion and verb(tbl, tbl.champion, "take the table.", "takes the table.") or ""
     end
@@ -627,6 +627,31 @@ local function drawDrawer(tbl)
   kit.setBtnEnabled(UI.clearBotsBtn, own and bots > 0, STYLE.btnBronze)
 end
 
+function UI.isGuideOpen() return (UI.guideFrame and UI.guideFrame:IsShown()) and true or false end
+
+function UI.closeGuide()
+  UI.guideOpen = false
+  if UI.guideFrame then UI.guideFrame:Hide() end
+  if UI.guideBtn then kit.setBtnEnabled(UI.guideBtn, true, STYLE.chipIdle) end
+  return true
+end
+
+function UI.openGuide()
+  if not UI.guideFrame then return false end
+  UI.drawerOpen = false
+  if UI.drawer then UI.drawer:Hide() end
+  UI.guideOpen = true
+  UI.guideFrame:Show()
+  if UI.guideBtn then kit.setBtnEnabled(UI.guideBtn, true, STYLE.chipActive) end
+  if UI.rulesBtn then kit.setBtnEnabled(UI.rulesBtn, true, STYLE.chipIdle) end
+  return true
+end
+
+function UI.toggleGuide()
+  if UI.isGuideOpen() then return UI.closeGuide() end
+  return UI.openGuide()
+end
+
 function UI.say(text) UI.news = text if UI.tickerText then UI.tickerText:SetText(text or "") end end
 
 function UI.refresh()
@@ -637,6 +662,8 @@ function UI.refresh()
   drawDrawer(tbl)
   drawDock(tbl)
   drawFuse()
+  if UI.guideFrame then UI.guideFrame:SetShown(UI.guideOpen and true or false) end
+  if UI.guideBtn then kit.setBtnEnabled(UI.guideBtn, true, UI.guideOpen and STYLE.chipActive or STYLE.chipIdle) end
   kit.setBtnEnabled(UI.muteBtn, true, LDA.isMuted() and STYLE.chipIdle or STYLE.chipActive)
   kit.setBtnEnabled(UI.socialBtn, true, LD.isSocial() and STYLE.chipActive or STYLE.chipIdle)
   if (fuseLeft() or 0) > 0 then wake() end
@@ -1237,6 +1264,87 @@ local function makeDrawer()
   d:Hide()
 end
 
+local function makeGuide()
+  local ov = kit.makeGuideOverlay(UI.frame, UI.level + 15, 12, -52, 492, 488, "How to Play: Liar's Dice", UI.closeGuide, play)
+
+  -- Card 1: Secret Roll & Wild Skulls
+  local c1, tx1, tw1 = kit.addGuideCard(ov, 8, -34, 476, 106, "1. Secret Roll & Wild Skulls", MEDIA .. "RpLdRulePeek.tga", 88, true)
+  kit.guideText(c1, tx1, -22, tw1, 28, "Roll 5 secret dice under your cup. Skulls (1s) are wild and count as ANY face!", 10, STYLE.ivoryText, "LEFT", true)
+  local s1 = kit.addGuideStrip(c1, tx1, -55, tw1, 44, true)
+  local hand1 = {
+    { f = 1, glow = STYLE.goldText, a = 1 },
+    { f = 2, glow = nil, a = 0.55 },
+    { f = 4, glow = STYLE.goldText, a = 1 },
+    { f = 4, glow = STYLE.goldText, a = 1 },
+    { f = 6, glow = nil, a = 0.55 },
+  }
+  for i, d in ipairs(hand1) do
+    kit.addGuideDie(s1, 8 + (i - 1) * 36, -6, 32, d.f, d.glow, d.a)
+  end
+  kit.guideText(s1, 190, -13, 18, 18, "=", 15, STYLE.goldText, "CENTER", false)
+  kit.guideText(s1, 212, -6, 144, 16, "3x 4s!", 13, STYLE.emeraldText, "LEFT", false)
+  kit.guideText(s1, 212, -23, 144, 14, "(1 Skull + two 4s)", 10, STYLE.mutedText, "LEFT", false)
+
+  -- Card 2: Raise the Bid (All Cups Combined)
+  local c2, tx2, tw2 = kit.addGuideCard(ov, 8, -145, 476, 108, "2. Raise the Bid (All Cups Combined)", nil, nil, true)
+  kit.guideText(c2, tx2, -22, tw2, 16, "Guess how many of one face sit under ALL cups. Beat the last bid 3 ways:", 10, STYLE.ivoryText, "LEFT", false)
+  local s2 = kit.addGuideStrip(c2, tx2, -41, tw2, 60, true)
+  local curBox = kit.addGuideStrip(s2, 8, -4, 90, 52, false)
+  kit.guideText(curBox, 0, -3, 90, 13, "Last Bid", 9, STYLE.mutedText, "CENTER", false)
+  kit.guideText(curBox, 12, -20, 32, 22, "4x", 15, STYLE.goldText, "RIGHT", false)
+  kit.addGuideDie(curBox, 48, -19, 24, 4, nil, 1)
+  kit.guideText(s2, 100, -20, 18, 20, ">", 16, STYLE.goldText, "CENTER", false)
+  local ways = {
+    { x = 120, title = "Higher Face", qty = "4x", face = 5, note = "(same count)", col = STYLE.mutedText },
+    { x = 232, title = "More Dice",   qty = "5x", face = 2, note = "(any face)",   col = STYLE.mutedText },
+    { x = 344, title = "Bid Skulls",  qty = "2x", face = 1, note = "(half count!)", col = STYLE.emeraldText, glow = STYLE.goldText },
+  }
+  for _, w in ipairs(ways) do
+    local b = kit.addGuideStrip(s2, w.x, -4, 106, 52, false)
+    kit.guideText(b, 0, -3, 106, 13, w.title, 9, STYLE.goldText, "CENTER", false)
+    kit.guideText(b, 18, -17, 30, 20, w.qty, 14, STYLE.ivoryText, "RIGHT", false)
+    kit.addGuideDie(b, 54, -16, 22, w.face, w.glow, 1)
+    kit.guideText(b, 0, -38, 106, 12, w.note, 9, w.col, "CENTER", false)
+  end
+
+  -- Card 3: Call LIAR! -- Cups Up
+  local c3, tx3, tw3 = kit.addGuideCard(ov, 8, -258, 476, 106, "3. Call LIAR! -- Cups Up", MEDIA .. "RpLdRuleShowdown.tga", 88, true)
+  kit.guideText(c3, tx3, -22, tw3, 28, "Think a bid is too high? Call LIAR! Cups lift and all matching dice + Skulls count.", 10, STYLE.ivoryText, "LEFT", true)
+  local s3 = kit.addGuideStrip(c3, tx3, -55, tw3, 44, true)
+  kit.guideText(s3, 4, -4, 48, 12, "Bid", 9, STYLE.mutedText, "CENTER", false)
+  kit.guideText(s3, 4, -19, 24, 18, "6x", 12, STYLE.goldText, "RIGHT", false)
+  kit.addGuideDie(s3, 30, -18, 20, 4, nil, 1)
+  local div3 = s3:CreateTexture(nil, "ARTWORK")
+  div3:SetSize(1, 32)
+  div3:SetPoint("TOPLEFT", s3, "TOPLEFT", 55, -6)
+  kit.paintTex(div3, { 0.68, 0.52, 0.24, 0.72 })
+  local found3 = { 1, 4, 4, 4, 4 }
+  for i, f in ipairs(found3) do
+    kit.addGuideDie(s3, 62 + (i - 1) * 24, -10, 23, f, STYLE.goldText, 1)
+  end
+  kit.guideText(s3, 191, -6, 68, 15, "= 5 / 6", 12, STYLE.crimsonText, "LEFT", false)
+  kit.guideText(s3, 191, -23, 68, 14, "CAUGHT!", 10, STYLE.crimsonText, "LEFT", false)
+  kit.addGuideDie(s3, 264, -9, 26, UI.CRACKED, { 1.00, 0.22, 0.14 }, 1)
+  kit.guideText(s3, 296, -6, 62, 14, "Bidder", 10, STYLE.ivoryText, "LEFT", false)
+  kit.guideText(s3, 296, -22, 62, 14, "-1 die", 11, STYLE.crimsonText, "LEFT", false)
+
+  -- Card 4: SPOT ON! & Win the Pot
+  local c4, tx4, tw4 = kit.addGuideCard(ov, 8, -369, 476, 88, "4. SPOT ON! & Win the Pot", MEDIA .. "RpDrPotGold25.tga", 68, true)
+  kit.guideText(c4, tx4, -22, tw4, 16, "Call SPOT ON! for an exact match to WIN +1 die (miss: you lose 1).", 10, STYLE.ivoryText, "LEFT", false)
+  local s4 = kit.addGuideStrip(c4, tx4, -43, tw4, 38, true)
+  kit.guideText(s4, 4, -10, 48, 18, "Bid 6x", 11, STYLE.goldText, "RIGHT", false)
+  kit.addGuideDie(s4, 56, -8, 22, 4, nil, 1)
+  kit.guideText(s4, 82, -10, 14, 18, ">", 14, STYLE.goldText, "CENTER", false)
+  kit.guideText(s4, 98, -10, 82, 18, "Found 6 / 6", 12, STYLE.emeraldText, "CENTER", false)
+  kit.guideText(s4, 182, -10, 14, 18, ">", 14, STYLE.goldText, "CENTER", false)
+  kit.guideText(s4, 200, -10, 74, 18, "SPOT ON!", 12, STYLE.emeraldText, "LEFT", false)
+  kit.addGuideDie(s4, 276, -7, 24, 4, STYLE.goldText, 1)
+  kit.guideText(s4, 306, -10, 68, 18, "+1 Die!", 12, STYLE.goldText, "LEFT", false)
+
+  kit.guideText(ov, 10, -464, 472, 16, "Last cup with dice wins the pot! Click your cup to peek. Honor bets settle by trade.", 9, STYLE.mutedText, "CENTER", false)
+  UI.guideFrame = ov
+end
+
 local function makeFelt()
   local stage = newFrame("Frame", UI.page, 4)
   stage:SetSize(STAGE_W, STAGE_H)
@@ -1388,12 +1496,17 @@ function UI.make()
   title:SetPoint("TOP", head, "TOP", 0, -32)
   title:SetText("Tavern Liar's Dice")
 
-  UI.rulesBtn = button(head, 38, -8, 52, 19, "Rules", STYLE.chipIdle, function()
+  UI.rulesBtn = button(head, 38, -8, 50, 19, "Setup", STYLE.chipIdle, function()
+    UI.guideOpen = false
     UI.drawerOpen = not UI.drawerOpen
     UI.refresh()
-  end, "House rules", "Buy-in, wild 1s, the shot clock, and regulars to spar with.")
-  UI.socialBtn = button(head, 94, -8, 52, 19, "Social", STYLE.chipActive, function() LD.setSocial(not LD.isSocial()) end,
+  end, "Table setup", "Buy-in, wild 1s, the shot clock, and regulars to spar with.")
+  UI.socialBtn = button(head, 92, -8, 52, 19, "Social", STYLE.chipActive, function() LD.setSocial(not LD.isSocial()) end,
     "Watch badge", "Shows a badge when somebody near you has a table going.")
+  UI.guideBtn = button(head, UI.W - 134, -8, 48, 19, "Rules", STYLE.chipIdle, function()
+    UI.toggleGuide()
+    UI.refresh()
+  end, "How to Play", "Open illustrated Liar's Dice rules with dice examples.")
   UI.muteBtn = button(head, UI.W - 82, -8, 44, 19, "SFX", STYLE.chipActive, function()
     LDA.setMuted(not LDA.isMuted())
     play("ui_click")
@@ -1408,11 +1521,13 @@ function UI.make()
   makeFelt()
   makeDock()
   makeDrawer()
+  makeGuide()
   UI.say("Esc closes. Your seat stays yours.")
 
   win:HookScript("OnShow", function()
     UI.hideWatchBadge()
     UI._dismissed = nil
+    UI.guideOpen = false
     stopMoving()
     local tbl = LD.current()
     UI.show = tbl and (tbl.state == "showdown" or tbl.state == "over") and finishedShow(tbl) or nil
@@ -1426,7 +1541,8 @@ function UI.make()
   end)
   win:HookScript("OnHide", function()
     stopMoving()
-    UI.drawerOpen, UI.sureAt = false, nil
+    UI.drawerOpen, UI.guideOpen, UI.sureAt = false, false, nil
+    if UI.guideFrame then UI.guideFrame:Hide() end
     -- a table you were only looking at doesn't follow you out with a badge
     if LD.remoteTable and LD.current() == LD.remoteTable then UI._dismissed = LD.remoteTable.id end
     play("close")
