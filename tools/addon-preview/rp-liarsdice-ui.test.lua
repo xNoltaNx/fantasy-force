@@ -140,8 +140,10 @@ local function layoutClear(where)
   if UI.tray:IsVisible() then list[#list + 1] = { "your dice", UI.tray } end
   if UI.plaque:IsVisible() then list[#list + 1] = { "plaque", UI.plaque } end
   if UI.fuse:IsVisible() then list[#list + 1] = { "fuse", UI.fuse } end
+  local s = rect(UI.stage) -- the green felt inside its painted gold line, measured on the drawn window
+  local felt = { l = s.l + 41, r = s.l + 450, t = s.t - 36, b = s.t - 285 }
   for i = 1, #list do
-    check(inside(rect(list[i][2]), rect(UI.stage)), where .. ": " .. list[i][1] .. " is on the table")
+    check(inside(rect(list[i][2]), felt), where .. ": " .. list[i][1] .. " is on the felt")
     for j = i + 1, #list do
       check(apart(rect(list[i][2]), rect(list[j][2])), where .. ": " .. list[i][1] .. " and " .. list[j][1] .. " are apart")
     end
@@ -178,6 +180,20 @@ do
   step(1)
   eq(layoutClear("watching six"), 8, "six seats, the medallion and the plaque")
   check(not UI.tray:IsVisible(), "no dice of yours")
+  for _, st in ipairs(UI.stations) do
+    if st:IsVisible() then
+      check(apart(rect(st.cup), rect(st.nameText)) and apart(rect(st.cup), rect(st.dice[1])), "each cup clear of its name and dice")
+      for k = 1, 5 do check(inside(rect(st.dice[k]), rect(st)), "watched dice stay in their place") end
+    end
+  end
+  -- the painting is squeezed to fit, never cut: its light has no steps in it
+  local edge = 0
+  for _, t in ipairs(UI.stageTex) do
+    local a, b = t._texCoord[1], t._texCoord[2]
+    check(math.abs(a - edge) < 1e-6, "the painting has no piece missing at " .. edge)
+    edge = b
+  end
+  eq(edge, 1, "to its far end")
   -- the action dock's rows
   table_(3)
   click(UI.heroBtn) step(2)
@@ -205,6 +221,7 @@ do
   check(not UI.drawer:IsVisible(), "the house rules are folded away")
   click(UI.rulesBtn)
   check(UI.drawer:IsVisible(), "and open")
+  check(not UI.lobbyText:IsVisible() and not UI.hintText:IsVisible(), "with no words showing through them")
   check(apart(rect(UI.drawer), rect(UI.stage)), "under the table, which stays in view")
   check(apart(rect(UI.drawer), rect(UI.heroBtn)), "clear of the start button")
   local inDrawer = { UI.wildBtn, UI.addBotBtn, UI.clearBotsBtn }
@@ -352,6 +369,7 @@ do
   step(0.1)
   eq(heard(mark):match("RpLd%S+"), "RpLdCallLiar", "the call lands first")
   check(UI.stamp:IsVisible() and UI.stampText:GetText() == "LIAR!", "in big letters")
+  eq(UI.tickerText:GetText(), "You call it: liar!", "and the news says who called")
   for k = 1, 5 do eq(st[3].dice[k].face, 0, "nobody's dice yet") end
   eq(UI.shownDice(3), 5, "and nobody has lost one yet")
   step(0.4)
@@ -374,6 +392,8 @@ do
   eq(select(2, s:gsub("RpLdCupLift", "")), 3, "three cups")
   step(0.5)
   eq(UI.stampText:GetText(), "CAUGHT LYING!", "the verdict")
+  check(rect(UI.stamp).b >= rect(UI.trayDice[1]).t - 4, "clear of your popped dice")
+  check(rect(UI.stamp).t <= rect(UI.diceLeftText).b + 0.5 and rect(UI.stamp).t <= rect(UI.centerText).b + 0.5, "and of the count")
   step(0.5)
   check(heard(mark):find("RpLdDieShatter"), "their die breaks")
   local cracked = 0
@@ -449,6 +469,24 @@ do
   step(0.5)
   eq(LD.game.state, "lobby", "the same table, set again")
   check(not UI.stamp:IsVisible(), "the stamp goes")
+  -- a regular takes it: the pot goes to their side of the table
+  table_(2, { { 3, 3, 3, 3, 3 }, { 4, 4, 4, 4, 4 } }, { buyIn = 10000 })
+  click(UI.heroBtn) step(2)
+  LD.game.seats[1].dice, LD.game.seats[2].dice, LD.game.state, LD.game.first = 1, 1, "showdown", 1
+  deal({ 3 }, { 4 })
+  LD.start(now)
+  step(3)
+  click(UI.faceBtns[3])
+  click(UI.plusBtn)
+  click(UI.heroBtn)
+  local top, landed
+  for _ = 1, 700 do
+    step(1 / 60)
+    if UI.coins[1]:IsVisible() then landed = rect(UI.coins[1]) end
+  end
+  eq(LD.game.champion, 2, "they win it")
+  for _, st in ipairs(UI.stations) do if st:IsVisible() and st.seat == 2 then top = st end end
+  check(landed and landed.t > rect(top).b and landed.b < rect(top).t, "the coins end up at their place")
   noErrors("champion")
 end
 

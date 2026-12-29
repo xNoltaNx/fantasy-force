@@ -42,9 +42,9 @@ UI.AWAY_SEC = 45 -- how long a player has sat on their turn before the host may 
 UI.HIDDEN, UI.CRACKED = 0, 7
 
 local GREEN = { 0.46, 0.94, 0.60 }
-local SEATS_AT = {
-  front = { 190, 238 }, top = { 190, 28 }, lt = { 36, 28 }, rt = { 344, 28 }, lb = { 22, 128 }, rb = { 358, 128 },
-  lm = { 22, 82 }, rm = { 358, 82 },
+local SEATS_AT = { -- each on the green, inside the painted gold line
+  wait = { 168, 238 }, front = { 146, 238 }, top = { 190, 37 }, lt = { 50, 37 }, rt = { 330, 37 }, lb = { 42, 128 }, rb = { 338, 128 },
+  lm = { 42, 82 }, rm = { 338, 82 },
 }
 -- the others' places, clockwise from your left, by how many there are
 local RIM = { { "top" }, { "lt", "rt" }, { "lm", "top", "rm" }, { "lb", "lt", "rt", "rb" }, { "lb", "lt", "top", "rt", "rb" } }
@@ -342,6 +342,27 @@ local function drawTray(tbl, i)
   end
 end
 
+-- A seat's pieces: round the rim the cup is between the name and the dice; the front one is low and wide, its cup beside
+-- them, as your own dice lie ("wait": the same in the lobby, with no dice yet).
+local function arrangeSeat(st, place)
+  local at, wait = SEATS_AT[place], place == "wait"
+  local front = wait or place == "front"
+  local w, h, x = wait and SEAT_W + 44 or front and SEAT_W + 88 or SEAT_W, front and 44 or SEAT_H, front and 44 or 0
+  st:SetPoint("TOPLEFT", UI.stage, "TOPLEFT", at[1], -at[2])
+  st.rimX, st.rimY = at[1] + w / 2, at[2] + h / 2
+  if st.place == place then return end
+  st.place = place
+  st:SetSize(w, h)
+  st.plate:SetPoint("TOPLEFT", st, "TOPLEFT", x, wait and -15 or 0)
+  st.cup:SetPoint("TOPLEFT", st, "TOPLEFT", front and 0 or (SEAT_W - 40) / 2, front and -2 or -16)
+  st.bidText:SetPoint("TOPLEFT", st, "TOPLEFT", front and 154 or 66, front and -22 or -30)
+  st.bidDie:SetPoint("TOPLEFT", st, "TOPLEFT", front and 182 or 94, front and -22 or -30)
+  for k, d in ipairs(st.dice) do
+    d.x, d.y = x + 5 + (k - 1) * 21, front and -22 or -57
+    placeDie(d, d.lift)
+  end
+end
+
 local function drawSeats(tbl)
   for _, st in ipairs(UI.stations) do st.used = false end
   local tray = false
@@ -351,14 +372,14 @@ local function drawSeats(tbl)
     tray = mine and tbl.state ~= "lobby" and UI.shownDice(front) > 0
     for step = 0, n - 1 do
       local i = (front + step - 1) % n + 1
-      local place = step == 0 and "front" or RIM[n - 1][step]
+      local place = step > 0 and RIM[n - 1][step] or tbl.state == "lobby" and "wait" or "front"
       if step == 0 and tray then
         drawTray(tbl, i)
       else
         local st = UI.stations[k]
         k = k + 1
         st.used = true
-        st:SetPoint("TOPLEFT", UI.stage, "TOPLEFT", SEATS_AT[place][1], -SEATS_AT[place][2])
+        arrangeSeat(st, place)
         drawSeat(st, tbl, i)
       end
     end
@@ -530,7 +551,7 @@ local function drawDock(tbl)
   for _, b in ipairs(UI.bidRow) do b:SetShown(playing) end
   UI.liarBtn:SetShown(playing)
   UI.exactBtn:SetShown(playing)
-  UI.lobbyText:SetShown(not playing)
+  UI.lobbyText:SetShown(not playing and not UI.drawerOpen)
   UI.heroBtn:SetPoint("TOPLEFT", UI.page, "TOPLEFT", playing and 14 or 154, -440)
   if playing then
     local total = LD.totalDice(tbl)
@@ -565,7 +586,7 @@ local function drawDock(tbl)
       hint = "Waiting for " .. nameOf(tbl, tbl.turn)
     end
     UI.hintText:SetText(hint)
-    UI.hintText:SetShown(true)
+    UI.hintText:SetShown(not UI.drawerOpen)
   else
     UI.hintText:SetShown(false)
     local say = "Bid on every die at the table. Skulls are wild. When a bid smells, call it."
@@ -648,7 +669,7 @@ end
 local function placeOf(tbl, i)
   if tbl == LD.game and i == LD.mySeat(tbl) then return MID_X, 258 end
   for _, st in ipairs(UI.stations) do
-    if st.seat == i and st.rimX then return st.rimX, st.rimY end
+    if st.seat == i then return st.rimX, st.rimY end
   end
   return MID_X, 258
 end
@@ -869,6 +890,7 @@ local function tellCall(tbl)
   local liar = tbl.call.kind == "liar"
   UI.show.news = verb(tbl, tbl.call.seat, "call it", "calls it")
   play(liar and "call_liar" or "call_exact")
+  UI.say(UI.show.news .. (liar and ": liar!" or ": spot on!"))
   stamp(liar and "LIAR!" or "SPOT ON!", liar and "lose" or "win")
   shakeStage(5, UI.FREEZE_SEC)
   local s = UI.show
@@ -1060,7 +1082,7 @@ local function makeStation(k)
   kit.setAdditiveTex(st.glow, "FavorGlow.tga")
   local plate = newFrame("Frame", st)
   plate:SetSize(SEAT_W, 15)
-  plate:SetPoint("TOPLEFT", st, "TOPLEFT", 0, 0)
+  st.plate = plate
   safeCall(plate.EnableMouse, plate, false)
   kit.paintPlate(plate, { 0.05, 0.030, 0.018, 0.82 }, { 0.62, 0.46, 0.20, 0.85 }, -4)
   st.nameText = newText(plate, 10, 74, 13, "LEFT")
@@ -1069,17 +1091,15 @@ local function makeStation(k)
   st.countText:SetPoint("RIGHT", plate, "RIGHT", -5, 0)
   st.cup = newFrame("Frame", st)
   st.cup:SetSize(40, 40)
-  st.cup:SetPoint("TOPLEFT", st, "TOPLEFT", (SEAT_W - 40) / 2, -16)
   st.cupTex = newTex(st.cup, "RpLdCup.tga", "ARTWORK")
   st.cupTex:SetSize(42, 42)
   st.cupTex:SetPoint("CENTER", st.cup, "CENTER", 0, 0)
   st.bidText = newText(st, 12, 26, 14, "RIGHT", STYLE.goldText)
-  st.bidText:SetPoint("TOPLEFT", st, "TOPLEFT", 66, -30)
   st.bidDie = newTex(st, "RpLdDiceSheet.tga", "OVERLAY")
   st.bidDie:SetSize(15, 15)
-  st.bidDie:SetPoint("TOPLEFT", st, "TOPLEFT", 94, -30)
   st.dice = {}
-  for d = 1, LD.START_DICE do st.dice[d] = newDie(st, 18, 5 + (d - 1) * 21, -57) placeDie(st.dice[d], 0) end
+  for d = 1, LD.START_DICE do st.dice[d] = newDie(st, 18, 0, 0) end
+  arrangeSeat(st, "top")
   local ui = kit.deps()
   ui.tip(st, function()
     local tbl = LD.current()
@@ -1200,7 +1220,7 @@ local function makeDrawer()
     if tbl then did(LD.setRules({ wildOnes = not tbl.wildOnes })) end
   end, "Wild 1s", "Skulls count as every face. Going to Skulls takes half the dice; coming back takes twice as many and one.")
   local clockLabel = newText(d, 11, 38, 14, "LEFT", STYLE.goldText)
-  clockLabel:SetPoint("TOPLEFT", d, "TOPLEFT", 114, -38)
+  clockLabel:SetPoint("TOPLEFT", d, "TOPLEFT", 109, -38)
   clockLabel:SetText("Clock")
   UI.clockBtns = {}
   for i, sec in ipairs(LD.CLOCKS) do
@@ -1220,8 +1240,10 @@ local function makeFelt()
   stage:SetSize(STAGE_W, STAGE_H)
   stage:SetPoint("TOPLEFT", UI.page, "TOPLEFT", STAGE_X, STAGE_Y)
   UI.stage = stage
-  -- the painting is twice as wide as it's high; two strips of plain felt are left out so its round things stay round
-  UI.stageTex = slices(stage, "RpLdTableStage.tga", STAGE_H, { { 0, 250 / 1024, 154 }, { 363 / 1024, 661 / 1024, 184 }, { 774 / 1024, 1, 154 } })
+  -- the painting is twice as wide as it's high: the plain felt either side of the middle is squeezed, so its corners and
+  -- its medallion keep their shape and its light runs on unbroken
+  UI.stageTex = slices(stage, "RpLdTableStage.tga", STAGE_H, { { 0, 210 / 1024, 129.5 }, { 210 / 1024, 402 / 1024, 48.5 },
+    { 402 / 1024, 622 / 1024, 136 }, { 622 / 1024, 814 / 1024, 48.5 }, { 814 / 1024, 1, 129.5 } })
 
   local m = newFrame("Frame", stage, 5)
   m:SetSize(100, 90)
@@ -1241,7 +1263,7 @@ local function makeFelt()
   UI.centerDie = newTex(m, "RpLdDiceSheet.tga", "ARTWORK", 2)
   UI.centerDie:SetSize(34, 34)
   UI.centerDie:SetPoint("CENTER", m, "CENTER", 21, 5)
-  UI.diceLeftText = newText(m, 10, 60, 12, "CENTER", STYLE.mutedText)
+  UI.diceLeftText = newText(m, 10, 60, 12, "CENTER", STYLE.ivoryText)
   UI.diceLeftText:SetPoint("CENTER", m, "CENTER", 0, -21)
 
   local pl = newFrame("Frame", stage, 6)
@@ -1306,7 +1328,7 @@ local function makeFelt()
 
   local st = newFrame("Frame", stage, 11)
   st:SetSize(224, 54)
-  st:SetPoint("CENTER", stage, "TOPLEFT", MID_X, -222)
+  st:SetPoint("CENTER", stage, "TOPLEFT", MID_X, -213) -- between the count and your popped dice
   safeCall(st.EnableMouse, st, false)
   UI.stampGlow = st:CreateTexture(nil, "BACKGROUND", nil, -4)
   UI.stampGlow:SetSize(290, 118)
@@ -1349,7 +1371,7 @@ function UI.make()
   bg:SetPoint("TOPLEFT", win, "TOPLEFT", -14, 24)
   safeCall(bg.EnableMouse, bg, false)
   UI.bgTex = slices(bg, "RpDrBg.tga", UI.H + 38, { { 0, 64 / 512, 52 }, { 64 / 512, 448 / 512, UI.W + 28 - 104 }, { 448 / 512, 1, 52 } })
-  UI.signTex = wrap(248, 124, "RpLdTopSign.tga", 7, "BOTTOM", "TOP", 0, 10)
+  UI.signTex = wrap(248, 124, "RpLdTopSign.tga", 7, "BOTTOM", "TOP", 0, 3)
   UI.crestTex = wrap(60, 60, "RpLdCrest.tga", 8, "TOPLEFT", "TOPLEFT", -27, 33)
   UI.dangleTex = wrap(72, 72, "RpDrDangle.tga", 14, "TOPLEFT", "BOTTOMRIGHT", -26, 34)
 
