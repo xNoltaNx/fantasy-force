@@ -651,7 +651,8 @@ if type(ns.secret) ~= "function" then
   ns.secret = function(v) return type(issecretvalue) == "function" and issecretvalue(v) and true or false end
 end
 
--- Recent /roll and dungeon Need/Greed tracker (RpRollReact.lua) + Deathroll live sync ("FFDR"): read-only addon frame, zero auto-chat.
+-- Recent /roll and dungeon Need/Greed tracker (RpRollReact.lua) + Deathroll ("FFDR") and Liar's Dice ("FFLD") live sync:
+-- read-only addon frame, zero auto-chat.
 do
   local rollEv = newFrame("Frame")
   if rollEv and (type(ns.RpRollReact) == "table" or type(ns.RpDeathroll) == "table") then
@@ -661,9 +662,13 @@ do
     if type(ns.RpDeathroll) == "table" then
       pcall(rollEv.RegisterEvent, rollEv, "CHAT_MSG_ADDON")
       if type(ns.RpDeathroll.registerPrefix) == "function" then pcall(ns.RpDeathroll.registerPrefix) end
+      if type(ns.RpLiarsDice) == "table" and ns.RpLiarsDice.registerPrefix then pcall(ns.RpLiarsDice.registerPrefix) end
     end
     rollEv:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
       if event == "CHAT_MSG_ADDON" then
+        if type(ns.RpLiarsDice) == "table" and ns.RpLiarsDice.onAddonMessage then
+          pcall(ns.RpLiarsDice.onAddonMessage, arg1, arg2, arg3, arg4, now())
+        end
         if type(ns.RpDeathroll) == "table" and type(ns.RpDeathroll.onAddonMessage) == "function" then
           local okMsg, _, hint = pcall(ns.RpDeathroll.onAddonMessage, arg1, arg2, arg3, arg4, now())
           if okMsg and type(hint) == "string" and hint ~= "" then print_(hint) end
@@ -1822,6 +1827,44 @@ function rp.sendGamble(rest, shift, alt, opts)
   return nil
 end
 
+-- /rp dice [ui|host [buy-in]|sit|say|watch|leave|status] (also /rp liarsdice, /rp ld): the Tavern Liar's Dice table.
+function rp.sendLiarsDice(rest, shift, alt)
+  local LD, UI = ns.RpLiarsDice, ns.rpLiarsDiceUI
+  if type(LD) ~= "table" or not LD.parseArgs then return "Liar's Dice isn't loaded here." end
+  local args, t = LD.parseArgs(rest), now()
+  if args.cmd == "bad" then return "[Liar's Dice] " .. args.why end
+  if args.cmd == "status" then return LD.statusText() end
+  if args.cmd == "say" then return rp.speakLiarsDice(shift, alt) end
+  if args.cmd == "social" then
+    return LD.setSocial(not LD.isSocial()) and "[Liar's Dice] Watch badge: ON (a table near you shows a badge to click)."
+      or "[Liar's Dice] Watch badge: OFF."
+  end
+  if args.cmd == "leave" then
+    return LD.leave(t) and "[Liar's Dice] You leave the table." or "[Liar's Dice] You aren't at a table."
+  end
+  if args.cmd == "host" then
+    local tbl, why = LD.host({ buyIn = args.buyIn, invite = ns.RpDeathroll.friendlyTarget() }, t)
+    if not tbl then return "[Liar's Dice] " .. why end
+  elseif args.cmd == "sit" then
+    local ok, why = LD.sit(t)
+    if not ok then return "[Liar's Dice] " .. why end
+  end
+  if type(UI) ~= "table" or not UI.toggle then return LD.statusText() end
+  if args.cmd == "ui" then UI.toggle() else UI.open() end
+  return nil
+end
+
+-- One Liar's Dice line for the moment at the table, in your voice: only ever from a click (Speak RP) or a typed command.
+function rp.speakLiarsDice(shift, alt)
+  local LD = ns.RpLiarsDice
+  local note = rp.combatNote()
+  if note then return note end
+  local line, all = LD.pickLine(LD.lineKind(), nil, rp.who(), initDB(), nil, { preferEmote = alt and true or false })
+  if not line then return "Liar's Dice has no lines for this voice." end
+  local sit = { key = "liarsdice", label = "Liar's Dice", lines = all }
+  return rp.say(line, rp.channel(shift, sit), alt, sit, false)
+end
+
 -- Whether sit's ability is trained (true for non-spell situations, items, or when no spell API exists).
 local function abilityTrained(sit)
   local A = ns.rpActions
@@ -1915,6 +1958,7 @@ function rp.send(key, n, shift, alt, cast)
     end
     return rp.sendGamble("", shift, alt)
   end
+  if wKey == "liarsdice" then return rp.sendLiarsDice("", shift, alt) end
   local who = rp.who()
   -- every situation: a spell taken off the wheel still answers its /rp and its macro on a bar
   local list = rp.all()
@@ -2358,6 +2402,13 @@ function rp.togglePicker(sit, anchor, place, onSaid)
     if onSaid then pcall(onSaid) end
     if ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
       ns.rpDeathrollUI.toggle()
+    end
+    return false
+  end
+  if type(sit) == "table" and (sit.isLiarsDice or sit.key == "liarsdice") then
+    if onSaid then pcall(onSaid) end
+    if ns.rpLiarsDiceUI and type(ns.rpLiarsDiceUI.toggle) == "function" then
+      ns.rpLiarsDiceUI.toggle()
     end
     return false
   end
@@ -3181,8 +3232,9 @@ rp.COMMANDS = {
   { "/rp <situation> <n>", "That situation's nth line" },
   { "/rp guild", "Praise or call out your targeted player's guild (also /rp praise, /rp banner)" },
   { "/rp guildrun [on|off]", "Guild-run camaraderie & guest welcomes on demand, or toggle auto-blending (also /rp squad, /rp ffrun)" },
-  { "/rp roll", "Comment on recent /roll or dungeon Need/Greed rolls (also /rp rolls, /rp dice)" },
+  { "/rp roll", "Comment on recent /roll or dungeon Need/Greed rolls (also /rp rolls)" },
   { "/rp gamble [ui|wager|accept|reset|status]", "Tavern Deathroll Table UI & interactive gambling RP (also /rp deathroll, /rp dr, /rp bet)" },
+  { "/rp dice [host <buy-in>|sit|say|watch|leave|status]", "Tavern Liar's Dice table for 2-6 (also /rp liarsdice, /rp ld)" },
   { "/rp list", "Your situations' commands, in chat" },
   { "/rp edit", "Add, change or delete lines and situations" },
   { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },
@@ -3345,6 +3397,8 @@ if type(SlashCmdList) == "table" then
         else said = "Guild-run banter isn't loaded here." end
       elseif p.verb == "gamble" then
         said = rp.sendGamble(p.rest, rp.shift(), rp.alt())
+      elseif p.verb == "liarsdice" then
+        said = rp.sendLiarsDice(p.rest, rp.shift(), rp.alt())
       elseif p.verb == "restore" then
         if ui.confirmTyped("rprestore", "Put back the built-in lines? Your own lines and situations go.", function()
           R.restore(initDB(), rp.who())

@@ -31,10 +31,11 @@ local type, ipairs, pcall = type, ipairs, pcall
 -- dark square; the gossip choice's white one is 16 across, a blur at a slice's size), CROP of each edge trimmed so its
 -- square's grey frame stays out of the slice's round one.
 local T = { ICON = "Interface\\AddOns\\FantasyForce\\Media\\RpTalk.tga", CROP = 0.02, LABEL = "Talk", KEY = "talk",
-  GAMBLE_ICON = "Interface\\AddOns\\FantasyForce\\Media\\RpDrCrest.tga" }
+  GAMBLE_ICON = "Interface\\AddOns\\FantasyForce\\Media\\RpDrCrest.tga",
+  LIARSDICE_ICON = "Interface\\AddOns\\FantasyForce\\Media\\RpLdCrest.tga" }
 ns.rpPieTalk = T
 
--- Five compact single-ring Talk buckets (each opening a 2nd-level nested bubble of 4-6 items), keeping every Talk
+-- Five compact single-ring Talk buckets (each opening a 2nd-level nested bubble of 4-7 items), keeping every Talk
 -- level tiny and fast. Key order within each bucket is preserved; World & Lore includes Setting, Vibe, Experience &
 -- Lore, and the character's speaks-only class callout; any custom/unrecognized Talk situation stays directly on the
 -- Talk ring.
@@ -122,6 +123,27 @@ function T.gambleItem()
   return { key = "gamble", label = "Gamble", icon = T.GAMBLE_ICON, isGamble = true, sit = sit }
 end
 
+-- Liar's Dice, beside Gamble: opens its table. It says nothing and casts nothing, so the pie treats it as Gamble's kind
+-- of item (isTable), and either is opened by T.openTable.
+function T.liarsDiceTip(tt, s)
+  try(tt.SetText, tt, (s and s.label) or "Liar's Dice")
+  try(tt.AddLine, tt, "Bluffing dice for 2-6 at the tavern table (/rp dice).", 1, 1, 1, true)
+  try(tt.AddLine, tt, "Click or flick: open or close the table.", 1, 0.82, 0, true)
+  try(tt.Show, tt)
+end
+
+function T.liarsDiceItem()
+  local sit = { key = "liarsdice", label = "Liar's Dice", isLiarsDice = true, tip = T.liarsDiceTip, lines = {} }
+  return { key = "liarsdice", label = "Liar's Dice", icon = T.LIARSDICE_ICON, isLiarsDice = true, sit = sit }
+end
+
+-- Whether an item opens a tavern table rather than speaking; and opening (or closing) it.
+function T.isTable(item) return type(item) == "table" and (item.isGamble or item.isLiarsDice) and true or false end
+function T.openTable(item)
+  local win = item.isLiarsDice and ns.rpLiarsDiceUI or item.isGamble and ns.rpDeathrollUI
+  if type(win) == "table" and type(win.toggle) == "function" then pcall(win.toggle) end
+end
+
 -- A Talk bucket's tooltip: its name and a crisp 1-line summary of the situations inside.
 function T.bucketTip(tt, s)
   try(tt.SetText, tt, s.label)
@@ -193,7 +215,10 @@ function T.bucketItems(talkSits)
         end
         sub[#sub + 1] = { label = subLabel, icon = R.iconOf(s), sit = s }
       end
-      if b.key == "pace" then sub[#sub + 1] = T.gambleItem() end
+      if b.key == "pace" then
+        sub[#sub + 1] = T.gambleItem()
+        sub[#sub + 1] = T.liarsDiceItem()
+      end
       out[#out + 1] = {
         label = b.label,
         icon = b.icon,
@@ -275,12 +300,7 @@ T.KIND = G.kind({
       end
       return
     end
-    if item.isGamble then
-      if ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
-        pcall(ns.rpDeathrollUI.toggle)
-      end
-      return
-    end
+    if T.isTable(item) then return T.openTable(item) end
     if not item.sit then return end
     if item._preSpoke then
       item._preSpoke = nil
@@ -296,12 +316,9 @@ T.KIND = G.kind({
   clicked = function(rb, mouse)
     if not wheel.isOpen then return end
     local it = rb and rb.item
-    if it and it.isGamble then
+    if T.isTable(it) then
       wheel.close()
-      if ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggle) == "function" then
-        pcall(ns.rpDeathrollUI.toggle)
-      end
-      return
+      return T.openTable(it)
     end
     if it and it.isTalkBucket then
       if mouse == "RightButton" then return end

@@ -166,6 +166,9 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpDeathrollAudio.lua"] = true
   ADDON_FILES["@RpDeathroll.lua"] = true
   ADDON_FILES["@RpDeathrollUI.lua"] = true
+  ADDON_FILES["@RpLiarsDiceAudio.lua"] = true
+  ADDON_FILES["@RpLiarsDice.lua"] = true
+  ADDON_FILES["@RpLiarsDiceUI.lua"] = true
   ADDON_FILES["@RpSound.lua"] = true
   ADDON_FILES["@RpWheel.lua"] = true
   ADDON_FILES["@RpVoices.lua"] = true
@@ -2187,7 +2190,7 @@ function FakeGame.newClient(o)
       -- not once that click or key was spent (an override binding changed or a line sent in it); the game names neither
       -- ("Interface action failed because of an AddOn", ADDON_ACTION_BLOCKED's UNKNOWN(), as the Director saw). Emotes,
       -- party, raid and guild go any time out of a fight.
-      -- In a fight (InCombatLockdown) or 12.0 chat messaging lockdown (PvP match, encounter, M+ — even out of combat),
+      -- In a fight (InCombatLockdown) or 12.0 chat messaging lockdown (PvP match, encounter, M+ - even out of combat),
       -- the game takes no chat line from an addon at all, whatever its chat and even from a click or key.
       local locked = client.combat or client.chatLockdown
         or restrictionActive("Chat") or restrictionActive("PvPMatch")

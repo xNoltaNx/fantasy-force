@@ -598,7 +598,7 @@ do
     local br = rectOf(C, rb)
     mouse(C, br.cx, br.cy)
     rb._scripts.OnEnter(rb)
-    tick(C, 0.25)
+    tick(C, 0.45) -- the nested buttons at rest: seven of them are still springing a few pixels past it at 0.25
     check(pill:IsShown() and pill.text:GetText() == rb.item.label,
       "ring layout hover shows '" .. rb.item.label .. "'")
     local checkList = { talk }

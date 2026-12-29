@@ -2599,12 +2599,6 @@ end
 -- CRITICAL: runs V.make BEFORE raw substitution of {opponent}, {cap}, {wager}, {rules}
 -- so player names, numbers, wagers, and rules are NEVER mangled by race accents!
 function DR.linesFor(who, poolKey, ctx)
-  local byVoice = DR.POOLS[poolKey]
-  if type(byVoice) ~= "table" then return {} end
-  local w, voiceKey, R, V = resolveVoiceAndWho(who, byVoice)
-  local list = byVoice[voiceKey] or byVoice[V and V.DEFAULT or "jovial"]
-  if type(list) ~= "table" then return {} end
-
   local g = type(ctx) == "table" and ctx or (type(DR.game) == "table" and DR.game or {})
   local opp = (type(g.opponent) == "string" and g.opponent ~= "") and g.opponent or "challenger"
   local capVal = tonumber(g.cap) or tonumber(g.startMax) or DR.DEFAULT_MAX
@@ -2612,12 +2606,21 @@ function DR.linesFor(who, poolKey, ctx)
   local wagerStr = (type(g.wager) == "string" and g.wager ~= "") and g.wager or "friendly stakes"
   local rulesStr = (type(g.rules) == "string" and g.rules ~= "") and g.rules
     or ("Roll 1-" .. capStr .. ", match the last roll, first to 1 loses!")
-  local map = {
+  return DR.renderPool(DR.POOLS[poolKey], who, poolKey, {
     opponent = opp,
     cap = capStr,
     wager = wagerStr,
     rules = rulesStr,
-  }
+  })
+end
+
+-- who's lines of a game's pool ({ voice = { { kind, text, anim }, ... } }): accented, then map's words put in. Every
+-- tavern game's lines go through here (Liar's Dice's too, RpLiarsDice.lua).
+function DR.renderPool(byVoice, who, poolKey, map)
+  if type(byVoice) ~= "table" then return {} end
+  local w, voiceKey, R, V = resolveVoiceAndWho(who, byVoice)
+  local list = byVoice[voiceKey] or byVoice[V and V.DEFAULT or "jovial"]
+  if type(list) ~= "table" then return {} end
   local limit = (R and R.LIMIT) or DR.LIMIT
   local out = {}
   for i, e in ipairs(list) do
@@ -2634,7 +2637,11 @@ end
 
 -- Picks one non-repeating rendered line from poolKey using R.next's shuffle bag (@deathroll:<poolKey>).
 function DR.pick(who, poolKey, ctx, db, rng, opts)
-  local lines = DR.linesFor(who, poolKey, ctx)
+  return DR.pickLine(DR.linesFor(who, poolKey, ctx), DR.POOLS[poolKey], who, "@deathroll:" .. tostring(poolKey), db, rng, opts)
+end
+
+-- One of a game's rendered lines, by the shuffle bag kept under bagKey.
+function DR.pickLine(lines, byVoice, who, bagKey, db, rng, opts)
   if #lines == 0 then return nil, lines end
   local candidates = lines
   if type(opts) == "table" and opts.preferEmote then
@@ -2644,10 +2651,8 @@ function DR.pick(who, poolKey, ctx, db, rng, opts)
     end
     if #emotes > 0 then candidates = emotes end
   end
-  local byVoice = DR.POOLS[poolKey]
   local w, _, R = resolveVoiceAndWho(who, byVoice)
   if R and type(R.next) == "function" and type(db) == "table" then
-    local bagKey = "@deathroll:" .. tostring(poolKey)
     local chosen = R.next(db, w, { key = bagKey, lines = candidates }, rng)
     return chosen or candidates[1], lines
   end
@@ -2661,5 +2666,11 @@ function DR.pick(who, poolKey, ctx, db, rng, opts)
   end
   return candidates[idx], lines
 end
+
+-- What another tavern game's rules share with this one (RpLiarsDice.lua).
+DR.kit = {
+  isSecret = isSecret, clockOr = clockOr, epoch = epoch, clamp = clamp, boolCall = safeBoolCall,
+  field = sanitizeField, split = splitPipe, inMyGroup = unitInMyGroup, inMyGuild = unitInMyGuild, groupUnits = GROUP_UNITS,
+}
 
 return DR

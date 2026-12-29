@@ -52,6 +52,9 @@ RpDrunk.lua
 RpDeathrollAudio.lua
 RpDeathroll.lua
 RpDeathrollUI.lua
+RpLiarsDiceAudio.lua
+RpLiarsDice.lua
+RpLiarsDiceUI.lua
 RpLines.lua
 RpFormLines.lua
 RpFormVoice.lua
