@@ -1699,6 +1699,14 @@ function rp.sendGamble(rest, shift, alt, opts)
     if args.cmd == "status" then
       return DR.statusText(t)
     end
+    if args.cmd == "social" then
+      if ns.rpDeathrollUI and type(ns.rpDeathrollUI.toggleSocial) == "function" then
+        local on = ns.rpDeathrollUI.toggleSocial()
+        return on and "[Deathroll] Social table auto-open: ON (nearby group matches open automatically)."
+          or "[Deathroll] Social table auto-open: OFF (only direct offers to you auto-open)."
+      end
+      return "Deathroll Table UI isn't loaded here."
+    end
     if args.cmd == "bad" then return args.why end
     if args.cmd == "skip" then
       return DR.claimNo() and "[Deathroll] That roll doesn't count." or "[Deathroll] No roll to skip."

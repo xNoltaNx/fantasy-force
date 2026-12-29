@@ -78,18 +78,48 @@ function AP.itemCount(id)
   return n or AP.lastCount[id] or 0
 end
 
--- Seconds left of a cooldown: 0 when it's ready, only the global one, or the game won't say.
-local function cooldownLeft(start, dur)
+-- Seconds left of a cooldown: 0 when it's ready, only the global one, disabled, or the game won't say.
+local function cooldownLeft(start, dur, enable)
+  if enable ~= nil and safeNum(enable, 1) == 0 then return 0 end
   start, dur = safeNum(start, 0), safeNum(dur, 0)
   if start <= 0 or dur <= AP.GCD then return 0 end
   return min(dur, max(0, start + dur - safeNum(try(GetTime), 0)))
 end
 
+local function bagSlotCooldown(id)
+  if type(C_Container) ~= "table" or type(C_Container.GetContainerNumSlots) ~= "function"
+    or type(C_Container.GetContainerItemID) ~= "function"
+    or type(C_Container.GetContainerItemCooldown) ~= "function" then
+    return 0
+  end
+  local lastBag = safeNum(NUM_BAG_SLOTS, 4)
+  for bag = 0, lastBag do
+    local slots = safeNum(try(C_Container.GetContainerNumSlots, bag), 0)
+    for slot = 1, slots do
+      local itemId = safeNum(try(C_Container.GetContainerItemID, bag, slot), 0)
+      if itemId == id then
+        local start, dur, enable = try(C_Container.GetContainerItemCooldown, bag, slot)
+        local left = cooldownLeft(start, dur, enable)
+        if left > 0 then return left end
+      end
+    end
+  end
+  return 0
+end
+
 function AP.itemCooldownLeft(id)
-  local fn = (type(C_Container) == "table" and C_Container.GetItemCooldown)
-    or (type(C_Item) == "table" and C_Item.GetItemCooldown) or GetItemCooldown
-  local start, dur = try(fn, id)
-  return cooldownLeft(start, dur)
+  local best = 0
+  local function probe(fn)
+    if type(fn) ~= "function" then return end
+    local start, dur, enable = try(fn, id)
+    local left = cooldownLeft(start, dur, enable)
+    if left > best then best = left end
+  end
+  if type(C_Item) == "table" then probe(C_Item.GetItemCooldown) end
+  if best <= 0 and type(C_Container) == "table" then probe(C_Container.GetItemCooldown) end
+  if best <= 0 then probe(GetItemCooldown) end
+  if best <= 0 then best = bagSlotCooldown(id) end
+  return best
 end
 
 function AP.spellCooldownLeft(spell)
@@ -694,15 +724,18 @@ end
 -- One timer, for the moment the next cooldown ends. One already set for that moment or sooner does (it looks again).
 local function wakeIn(sec)
   if not sec then return end
-  local at = safeNum(try(GetTime), 0) + sec + 0.15
-  if AP.wakeAt and AP.wakeAt <= at + 0.05 then return end
+  local now = safeNum(try(GetTime), 0)
+  local delay = max(sec, 0.05) + 0.15
+  local at = now + delay
+  if AP.wakeAt and AP.wakeAt > now and AP.wakeAt <= at + 0.05 then return end
   AP.timerGen = AP.timerGen + 1
   local gen = AP.timerGen
   AP.wakeAt = at
-  ns.after(sec + 0.15, function()
+  ns.after(delay, function()
     if gen ~= AP.timerGen then return end
     AP.wakeAt = nil
     AP.refresh()
+    AP.drawSoon()
   end)
 end
 
@@ -1534,12 +1567,31 @@ end
 
 local SPELL_EVENTS = { PLAYER_LOGIN = true, PLAYER_ENTERING_WORLD = true, SPELLS_CHANGED = true, LEARNED_SPELL_IN_TAB = true }
 local COOLDOWN_EVENTS = { SPELL_UPDATE_COOLDOWN = true, BAG_UPDATE_COOLDOWN = true }
+local SETTLE_EVENTS = {
+  BAG_UPDATE = true, BAG_UPDATE_DELAYED = true, BAG_UPDATE_COOLDOWN = true,
+  SPELL_UPDATE_COOLDOWN = true, UNIT_SPELLCAST_SUCCEEDED = true, PLAYER_REGEN_ENABLED = true,
+}
 
-function AP.event(event)
+-- A single debounced follow-up check so items/cooldowns (e.g. a freshly conjured Mana Gem) that settle a tick after
+-- the event still flip the macro and panel cleanly.
+local function settleSoon()
+  if AP.settleWaiting then return end
+  AP.settleWaiting = true
+  ns.after(0.3, function()
+    AP.settleWaiting = false
+    AP.found = nil
+    AP.refresh()
+    AP.drawSoon()
+  end)
+end
+
+function AP.event(event, arg1)
+  if event == "UNIT_SPELLCAST_SUCCEEDED" and (hidden(arg1) or arg1 ~= "player") then return end
   if SPELL_EVENTS[event] then AP.spellKnown = {} end
   if not COOLDOWN_EVENTS[event] then AP.found = nil end
   AP.refresh()
   AP.drawSoon()
+  if SETTLE_EVENTS[event] then settleSoon() end
   if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
     -- the bags' items and the spells may still be loading
     ns.after(1, function()
@@ -1552,8 +1604,10 @@ end
 
 local ev = newFrame("Frame")
 if ev then
-  for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN",
-    "SPELL_UPDATE_COOLDOWN", "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED",
-    "LEARNED_SPELL_IN_TAB" }) do pcall(ev.RegisterEvent, ev, e) end
-  ev:SetScript("OnEvent", function(_, event) pcall(AP.event, event) end)
+  for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "BAG_UPDATE", "BAG_UPDATE_DELAYED",
+    "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN", "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA",
+    "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "GET_ITEM_INFO_RECEIVED", "UNIT_SPELLCAST_SUCCEEDED" }) do
+    pcall(ev.RegisterEvent, ev, e)
+  end
+  ev:SetScript("OnEvent", function(_, event, arg1) pcall(AP.event, event, arg1) end)
 end

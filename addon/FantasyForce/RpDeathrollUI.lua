@@ -224,6 +224,41 @@ local function isSecret(v)
   return false
 end
 
+local function inCombat()
+  if type(InCombatLockdown) ~= "function" then return false end
+  local ok, v = pcall(InCombatLockdown)
+  if not ok or isSecret(v) then return false end
+  return v and true or false
+end
+
+local function printLocal(msg)
+  if type(msg) ~= "string" or msg == "" then return end
+  if type(ns) == "table" and type(ns.print) == "function" then
+    pcall(ns.print, msg)
+    return
+  end
+  if type(DEFAULT_CHAT_FRAME) == "table" and type(DEFAULT_CHAT_FRAME.AddMessage) == "function" then
+    pcall(DEFAULT_CHAT_FRAME.AddMessage, DEFAULT_CHAT_FRAME, msg)
+  end
+end
+
+function UI.isSocialEnabled()
+  if type(FantasyForceCharDB) == "table" and type(FantasyForceCharDB.rpDeathrollSocial) == "boolean" then
+    return FantasyForceCharDB.rpDeathrollSocial
+  end
+  if UI._localSocial ~= nil then return UI._localSocial and true or false end
+  return true
+end
+
+function UI.setSocialEnabled(on)
+  local state = on and true or false
+  UI._localSocial = state
+  if type(FantasyForceCharDB) == "table" then
+    FantasyForceCharDB.rpDeathrollSocial = state
+  end
+  return state
+end
+
 local function trim(s)
   if isSecret(s) or type(s) ~= "string" then return "" end
   return (s:gsub("^%s+", ""):gsub("%s+$", ""))
@@ -2196,6 +2231,28 @@ local function syncMuteButton()
   end
 end
 
+local function syncSocialButton()
+  if not UI.socialBtn then return end
+  local on = UI.isSocialEnabled()
+  UI.socialBtn.labelText:SetText(on and "Social" or "Solo")
+  applyBtnStyle(UI.socialBtn, on and STYLE.chipActive or STYLE.btnBronze, true)
+  local ui = deps()
+  if ui and ui.tip then
+    ui.tip(UI.socialBtn, on and "Social Table: On" or "Social Table: Off",
+      on and "Nearby group Deathrolls auto-open so you can watch or join. Click to turn off."
+        or "Nearby group Deathrolls stay hidden until you open /rp gamble. Direct offers to you still open.")
+  end
+end
+
+function UI.toggleSocial()
+  local nextOn = not UI.isSocialEnabled()
+  UI.setSocialEnabled(nextOn)
+  syncSocialButton()
+  UI.setStatus(nextOn and "Social table ON: nearby group Deathrolls will auto-open."
+    or "Social table OFF: only direct offers to you will auto-open.")
+  return UI.isSocialEnabled()
+end
+
 function UI.toggleMute()
   local wasMuted = isAudioMuted()
   local nextMuted = not wasMuted
@@ -2659,8 +2716,13 @@ local function drawTable(rt, offer, named, myRoll, keepTiles, animateSlide)
   else
     local words = stakeWords(rt)
     if #words > 13 then words = "a match" end -- the plaque and the status line carry a long one
-    setTurn((offer and "" or "Watching: ") .. tostring(rt.starter) .. (named and " offers you " or " offered ") .. words
-      .. " (1-" .. ("%.0f"):format(rt.startMax) .. ")", STYLE.goldText)
+    if not offer and rt.accepted and rt.opponent then
+      setTurn("Watching: " .. tostring(rt.starter) .. " vs " .. tostring(rt.opponent)
+        .. " (1-" .. ("%.0f"):format(rt.startMax) .. ")", STYLE.goldText)
+    else
+      setTurn((offer and "" or "Watching: ") .. tostring(rt.starter) .. (named and " offers you " or " offered ") .. words
+        .. " (1-" .. ("%.0f"):format(rt.startMax) .. ")", STYLE.goldText)
+    end
     if not keepTiles then
       setTilesDisplay(rt.startMax, rt.startMax, STYLE.goldText, STYLE.dieEdge, UI.tileCountForCap(rt.startMax), animateSlide)
     end
@@ -2673,6 +2735,9 @@ local function drawTable(rt, offer, named, myRoll, keepTiles, animateSlide)
       local view = offer.stagedSet and { wager = offer.stagedWager, friendly = offer.stagedFriendly } or rt
       UI.setStatus("Accept " .. tostring(rt.starter) .. "'s offer (" .. stakeWords(view) .. "). Reset declines.")
     end
+  elseif not offer then
+    local duel = tostring(rt.starter) .. (rt.opponent and (" vs " .. tostring(rt.opponent)) or "")
+    UI.setStatus("Watching " .. duel .. " (" .. stakeWords(rt) .. "). Esc to hide.")
   end
   UI.chainText:SetText(formatChain(rt.history, rt.startMax) or (offer and "Their offer, your move" or "Watching live guild/party table"))
 end
@@ -2689,6 +2754,7 @@ function UI.refresh(animateSlide, keepTiles)
   syncWagerHint()
   highlightPresets()
   syncMuteButton()
+  syncSocialButton()
   syncStakesButton()
 
   -- Preserve suspense while obsidian spinners are mid-tumble (never spoil outcome or chain!)
@@ -2724,7 +2790,8 @@ function UI.refresh(animateSlide, keepTiles)
     if type(rt) == "table" then
       updatePotVisual((rt.stagedSet and rt.stagedWager or rt.wager) or "", false, rt.stagedSet and rt.stagedFriendly or rt.friendly)
       drawTable(rt, offer, named, myRoll, keepTiles, animateSlide)
-      UI.targetText:SetText(offer and ("vs " .. tostring(rt.starter)) or targetShort and ("vs " .. targetShort) or ("Live (" .. tostring(rt.dist or "SYNC") .. ")"))
+      local watchLabel = (rt.starter and rt.opponent) and (tostring(rt.starter) .. " vs " .. tostring(rt.opponent)) or nil
+      UI.targetText:SetText(offer and ("vs " .. tostring(rt.starter)) or watchLabel or targetShort and ("vs " .. targetShort) or ("Live (" .. tostring(rt.dist or "SYNC") .. ")"))
     else
       local setupWager, setupOpen, setupCap = readSetup()
       setTurn("Ready for a Deathroll", STYLE.goldText)
@@ -2879,6 +2946,12 @@ function UI.make()
   if pg.EnableMouse then pg:EnableMouse(false) end
   if pg.SetFrameLevel then safeCall(pg.SetFrameLevel, pg, baseLvl + 3) end
   UI.page = pg
+
+  -- Header Social Toggle Button (top-left, symmetrically clear of top-left crest & title)
+  local socialBtn = makeBtn(headerWrap, 36, -6, 50, 18, "Social", STYLE.chipActive, UI.toggleSocial,
+    "Social Table: On", "Nearby group Deathrolls auto-open so you can watch or join. Click to turn off.", "pill", false)
+  if socialBtn and socialBtn.SetFrameLevel then safeCall(socialBtn.SetFrameLevel, socialBtn, baseLvl + 7) end
+  UI.socialBtn = socialBtn
 
   -- Header Mute Toggle Button (cleanly to the left of Close button, clear of clasp & title)
   local muteBtn = makeBtn(headerWrap, UI.W - 80, -6, 44, 18, "SFX", STYLE.chipActive, UI.toggleMute,
@@ -3274,7 +3347,7 @@ function UI.make()
 
   local targetText = footerBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   targetText:SetPoint("LEFT", footerBar, "LEFT", 8, 0)
-  targetText:SetSize(102, 14)
+  targetText:SetSize(116, 14)
   targetText:SetJustifyH("LEFT")
   safeCall(targetText.SetWordWrap, targetText, false)
   targetText:SetText("Open Table")
@@ -3283,7 +3356,7 @@ function UI.make()
 
   local chainText = footerBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   chainText:SetPoint("RIGHT", footerBar, "RIGHT", -8, 0)
-  chainText:SetSize(208, 14)
+  chainText:SetSize(194, 14)
   chainText:SetJustifyH("RIGHT")
   safeCall(chainText.SetWordWrap, chainText, false)
   chainText:SetText("Open stakes | Tap Offer to start")
@@ -3535,11 +3608,15 @@ function UI.make()
   end)
   win:HookScript("OnShow", function()
     safeCall(tgtEv.RegisterEvent, tgtEv, "PLAYER_TARGET_CHANGED")
+    UI._dismissedRemoteId = nil
     UI.closeStakesDrawer()
     playDrSound("open", {})
     UI._anim.open = { t = 0, dur = UI.OPEN_DUR }
     safeCall(win.SetAlpha, win, 0)
     safeCall(win.SetScale, win, (UI._baseScale or 1) * 0.88)
+    local _, _, _, DR = deps()
+    local inv = DR and type(DR.invite) == "function" and DR.invite() or nil
+    if type(inv) == "table" and not DR.current() then setBoxes(inv) end
     UI.refresh()
     ensureUpdate()
   end)
@@ -3547,11 +3624,20 @@ function UI.make()
     UI.closeStakesDrawer()
     stopAllAnimations(false)
     safeCall(tgtEv.UnregisterEvent, tgtEv, "PLAYER_TARGET_CHANGED")
+    local _, _, _, DR = deps()
+    if DR and not DR.current() and type(DR.remoteTable) == "table" and DR.remoteTable.id then
+      UI._dismissedRemoteId = DR.remoteTable.id
+    end
     playDrSound("close", {})
   end)
 
   local _, _, _, DR = deps()
-  if DR and type(DR.lastMatch) == "table" then setBoxes(DR.lastMatch) end
+  local inv = DR and type(DR.invite) == "function" and DR.invite() or nil
+  if type(inv) == "table" and not DR.current() then
+    setBoxes(inv)
+  elseif DR and type(DR.lastMatch) == "table" then
+    setBoxes(DR.lastMatch)
+  end
   UI.refresh()
   return win
 end
@@ -3583,6 +3669,19 @@ function UI.toggle()
   return UI.open()
 end
 
+local function isGroupChannel(dist)
+  return dist == "PARTY" or dist == "RAID" or dist == "INSTANCE_CHAT"
+end
+
+local function shouldAutoOpenSocial(DR, rt, dist)
+  if type(rt) ~= "table" or DR.current() then return false end
+  if not UI.isSocialEnabled() or inCombat() then return false end
+  if not isGroupChannel(dist or rt.dist) then return false end
+  if rt.id and UI._dismissedRemoteId == rt.id then return false end
+  if type(DR.isNearbyGroup) ~= "function" then return false end
+  return DR.isNearbyGroup(rt.starterFull or rt.starter, rt.opponentFull or rt.opponent)
+end
+
 -- Subscribe to RpDeathroll state & live addon sync updates!
 -- IMPORTANT: Start animateRoll FIRST so inward tile slide runs & banner/outcome stay suspenseful
 -- until the final obsidian spinner locks in (no premature snap or outcome spoiler!).
@@ -3606,7 +3705,13 @@ do
         elseif DR.current() then
           return -- never hijack your own match or its result
         end
-        if not (UI.frame and UI.frame:IsShown()) then return end -- never play spectator SFX while closed
+        if not (UI.frame and UI.frame:IsShown()) then
+          if shouldAutoOpenSocial(DR, payload.remote, payload.dist) then
+            UI.open()
+          else
+            return -- never play spectator SFX while closed
+          end
+        end
         UI.animateRoll(payload.val, payload.cap, payload.roller, payload.isLoss, payload.isWin, true, true, payload.isMe)
         if not UI.animating then
           UI.refresh(false, true)
@@ -3617,13 +3722,38 @@ do
           stopAllAnimations(false)
         end
         if event == "reset" or event == "start" then resetPotHolderPose() end
-        if event == "peer_offer" and type(payload) == "table" and not DR.current() and DR.invite() == payload.remote then setBoxes(payload.remote) end
+        if event == "peer_offer" and type(payload) == "table" and type(payload.remote) == "table" then
+          local inv = DR.invite()
+          if payload.toMe and inv == payload.remote then
+            UI._dismissedRemoteId = nil
+            if inCombat() then
+              printLocal("[Deathroll] " .. tostring(payload.starter) .. " offered you " .. stakeWords(payload.remote)
+                .. " (1-" .. ("%.0f"):format(payload.startMax or UI.DEFAULT_CAP) .. "). Type /rp gamble when out of combat.")
+            else
+              local wasShown = UI.frame and UI.frame:IsShown()
+              UI.open()
+              if not DR.current() then setBoxes(payload.remote) end
+              if wasShown then
+                playDrSound("offer", { opponent = payload.starter, wager = payload.wager, cap = payload.startMax })
+              end
+            end
+          elseif shouldAutoOpenSocial(DR, payload.remote, payload.dist) then
+            UI.open()
+            if inv == payload.remote then setBoxes(payload.remote) end
+          elseif not DR.current() and inv == payload.remote then
+            setBoxes(payload.remote)
+          end
+        end
         if event == "start" and type(payload) == "table" and payload.accepted then setBoxes(payload.game) end
         if event == "stake" and type(payload) == "table" and payload.game == DR.current() then setBoxes(payload.game) end
         UI.refresh(true)
         if (event == "start" and type(payload) == "table" and payload.accepted) or event == "accepted" or event == "crossed" then
           local g = type(payload) == "table" and payload.game or DR.game
           playDrSound("accept", { opponent = g and g.opponent or nil, wager = g and g.wager or nil })
+          UI.triggerPotMatched()
+        elseif event == "peer_join" and UI.frame and UI.frame:IsShown() and not DR.current() then
+          local rt = type(payload) == "table" and payload.remote or DR.remoteTable
+          playDrSound("accept", { opponent = rt and rt.opponent or nil, wager = rt and rt.wager or nil })
           UI.triggerPotMatched()
         end
         if event == "seat_taken" then UI.setStatus(tostring(payload.seat) .. " got the seat first. Your roll doesn't count.") end

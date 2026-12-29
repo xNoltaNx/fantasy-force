@@ -2178,8 +2178,8 @@ function FakeGame.newClient(o)
   env.C_ChatInfo = {
     RegisterAddonMessagePrefix = function() return true end,
     InChatMessagingLockdown = function() return client.chatLockdown and true or false end,
-    SendAddonMessage = function(prefix, msg, chan)
-      if o.sendAddon then return o.sendAddon(prefix, msg, chan) end
+    SendAddonMessage = function(prefix, msg, chan, target)
+      if o.sendAddon then return o.sendAddon(prefix, msg, chan, target) end
       return 0
     end,
     SendChatMessage = (not o.noSendChat) and function(msg, chatType, lang, target)

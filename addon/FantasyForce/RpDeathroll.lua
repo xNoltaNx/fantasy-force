@@ -188,6 +188,16 @@ function DR.unitName(unit)
     local n = ok and DR.full(v) or nil
     if n and hasLast(n) and sameName(n, best) then best = n end
   end
+  if best and not hasLast(best) and type(UnitFullName) == "function" then
+    local ok, v = pcall(UnitFullName, unit)
+    local n = ok and DR.full(v) or nil
+    if n and hasLast(n) and sameName(n, best) and (unit == "player" or not sameName(n, DR.me())) then best = n end
+  end
+  if best and not hasLast(best) and type(ns) == "table" and type(ns.fullName) == "function" then
+    local ok, v = pcall(ns.fullName, best)
+    local n = ok and DR.full(v) or nil
+    if n and hasLast(n) and sameName(n, best) then best = n end
+  end
   return best
 end
 
@@ -626,6 +636,131 @@ local function safeNumCall(fn)
   return tonumber(v) or 0
 end
 
+local GROUP_UNITS = {}
+for i = 1, 4 do GROUP_UNITS[#GROUP_UNITS + 1] = "party" .. i end
+for i = 1, 40 do GROUP_UNITS[#GROUP_UNITS + 1] = "raid" .. i end
+
+-- Whether a party/raid unit is physically nearby (~28-40 yds out of combat; ~100 yds visibility fallback).
+local function unitNearby(u)
+  if not safeBoolCall(UnitExists, u) or not safeBoolCall(UnitIsPlayer, u) then return false end
+  if safeBoolCall(UnitIsUnit, u, "player") then return false end
+  if not safeBoolCall(InCombatLockdown) and type(CheckInteractDistance) == "function" then
+    local ok, close = pcall(CheckInteractDistance, u, 4)
+    if ok and not isSecret(close) and close == true then return true end
+  end
+  if type(UnitInRange) == "function" then
+    local ok, inR, checked = pcall(UnitInRange, u)
+    if ok and not isSecret(checked) and checked == true and not isSecret(inR) then
+      return inR == true
+    end
+  end
+  if type(UnitIsVisible) == "function" then
+    local ok, vis = pcall(UnitIsVisible, u)
+    if ok and not isSecret(vis) then return vis == true end
+  end
+  return false
+end
+
+-- Whether either named player is a nearby member of our current party or raid.
+function DR.isNearbyGroup(who, opp)
+  if not (who or opp) then return false end
+  for _, u in ipairs(GROUP_UNITS) do
+    if safeBoolCall(UnitExists, u) and safeBoolCall(UnitIsPlayer, u) and not safeBoolCall(UnitIsUnit, u, "player") then
+      local n = DR.unitName(u)
+      if n and ((who and sameName(n, who)) or (opp and sameName(n, opp))) then
+        if unitNearby(u) then return true end
+      end
+    end
+  end
+  return false
+end
+
+local function targetMatches(opp)
+  if not opp then return false end
+  if not safeBoolCall(UnitExists, "target") or not safeBoolCall(UnitIsPlayer, "target") then return false end
+  return sameName(DR.unitName("target"), opp) ~= nil
+end
+
+-- true: confirmed in our party/raid; false: confirmed NOT in our party/raid; nil: unknown.
+local function unitInMyGroup(opp)
+  if not opp then return nil end
+  if targetMatches(opp) and (type(UnitInParty) == "function" or type(UnitInRaid) == "function") then
+    if safeBoolCall(UnitInParty, "target") or safeBoolCall(UnitInRaid, "target") then return true end
+    return false
+  end
+  local sawAny = false
+  for _, u in ipairs(GROUP_UNITS) do
+    if safeBoolCall(UnitExists, u) and safeBoolCall(UnitIsPlayer, u) and not safeBoolCall(UnitIsUnit, u, "player") then
+      sawAny = true
+      local n = DR.unitName(u)
+      if n and sameName(n, opp) then return true end
+    end
+  end
+  return sawAny and false or nil
+end
+
+-- true: confirmed in our guild; false: confirmed NOT in our guild; nil: unknown.
+local function unitInMyGuild(opp)
+  if not opp or not safeBoolCall(IsInGuild) then return false end
+  local myG
+  if type(GetGuildInfo) == "function" then
+    local ok, g = pcall(GetGuildInfo, "player")
+    if ok and not isSecret(g) and type(g) == "string" and g ~= "" then myG = g end
+  end
+  if targetMatches(opp) and type(GetGuildInfo) == "function" then
+    local ok, tg = pcall(GetGuildInfo, "target")
+    if ok and not isSecret(tg) and type(tg) == "string" and tg ~= "" then
+      return myG ~= nil and tg == myG
+    end
+  end
+  local nMembers = safeNumCall(GetNumGuildMembers)
+  if nMembers > 0 and type(GetGuildRosterInfo) == "function" then
+    for i = 1, nMembers do
+      local ok, rName = pcall(GetGuildRosterInfo, i)
+      if ok and not isSecret(rName) and type(rName) == "string" and sameName(rName, opp) then
+        return true
+      end
+    end
+    return false
+  end
+  if type(FantasyForceDB) == "table" and type(FantasyForceDB.guild) == "table"
+    and type(FantasyForceDB.guild.members) == "table" then
+    local any = false
+    for mName in pairs(FantasyForceDB.guild.members) do
+      any = true
+      if sameName(mName, opp) then return true end
+    end
+    if any then return false end
+  end
+  return nil
+end
+
+-- Resolves a WHISPER-deliverable name for a peer (preserves raw sender when learned from CHAT_MSG_ADDON).
+function DR.whisperTarget(opp, raw)
+  if not isSecret(raw) and type(raw) == "string" and raw ~= "" then return raw end
+  if not opp then return nil end
+  if targetMatches(opp) then
+    if type(UnitFullName) == "function" then
+      local ok, n, r = pcall(UnitFullName, "target")
+      if ok and not isSecret(n) and type(n) == "string" and sameName(n, opp) and not sameName(n, DR.me()) then
+        local full = DR.unitName("target")
+        if full and hasLast(full) and not hasLast(n) and sameName(full, n) then n = full end
+        if not isSecret(r) and type(r) == "string" and r ~= "" then return n .. "-" .. r end
+        return n
+      end
+    end
+    if type(GetUnitName) == "function" then
+      local ok, v = pcall(GetUnitName, "target", true)
+      if ok and not isSecret(v) and type(v) == "string" and sameName(v, opp) then return v end
+    end
+  end
+  if type(ns) == "table" and type(ns.fullName) == "function" then
+    local ok, full = pcall(ns.fullName, opp)
+    if ok and not isSecret(full) and type(full) == "string" and full ~= "" and sameName(full, opp) then return full end
+  end
+  return DR.full(opp)
+end
+
 function DR.syncChannel()
   -- a dungeon finder's or a battleground's group talks in its own channel, not in party or raid
   if type(LE_PARTY_CATEGORY_INSTANCE) == "number" and safeBoolCall(IsInGroup, LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
@@ -635,10 +770,11 @@ function DR.syncChannel()
   return nil
 end
 
-function DR.sendSync(kind, payload, now, force)
+function DR.sendSync(kind, payload, now, force, targetOpp, targetRaw, viaWhisper)
   if type(payload) ~= "string" or payload == "" or #payload > DR.SYNC_MAX_BYTES then return false end
   local chan = DR.syncChannel()
-  if not chan then return false end
+  local wTarget = targetOpp and DR.whisperTarget(targetOpp, targetRaw) or nil
+  if not chan and not wTarget then return false end
   local t = clockOr(now)
   local key = tostring(kind or "SYNC")
   local last = DR.lastSyncByKind[key] or -1e9
@@ -647,8 +783,37 @@ function DR.sendSync(kind, payload, now, force)
   if type(sendFn) ~= "function" then return false end
   DR.lastSyncByKind[key] = t
   DR.lastSyncAt = t
-  local ok = pcall(sendFn, DR.ADDON_PREFIX, payload, chan)
-  return ok and true or false
+  local sent = false
+  if chan then
+    local ok = pcall(sendFn, DR.ADDON_PREFIX, payload, chan)
+    if ok then sent = true end
+  end
+  if targetOpp then
+    local needDirect, useGuild = false, false
+    if viaWhisper or not chan then
+      needDirect = true
+    elseif chan == "PARTY" or chan == "RAID" or chan == "INSTANCE_CHAT" then
+      if unitInMyGroup(targetOpp) == false then
+        if safeBoolCall(IsInGuild) and unitInMyGuild(targetOpp) == true then
+          useGuild = true
+        else
+          needDirect = true
+        end
+      end
+    elseif chan == "GUILD" then
+      if unitInMyGuild(targetOpp) == false then
+        needDirect = true
+      end
+    end
+    if useGuild then
+      local ok = pcall(sendFn, DR.ADDON_PREFIX, payload, "GUILD")
+      if ok then sent = true end
+    elseif needDirect and wTarget then
+      local ok = pcall(sendFn, DR.ADDON_PREFIX, payload, "WHISPER", wTarget)
+      if ok then sent = true end
+    end
+  end
+  return sent
 end
 
 -- KIND|from|to|...: full names, or first names if the message would be too long.
@@ -680,20 +845,26 @@ function DR.broadcastOffer(game, now)
   -- "again": this offer follows a match with the same player, so it isn't one that crossed with theirs
   local e = DR.lastEnd
   if e and t - e.at <= 2 * DR.CROSS_SEC and sameName(e.opponent, opponentOf(g)) then fields[3] = "again" end
-  return DR.sendSync("OFFER", wireMsg("OFFER", DR.me() or "Player", opponentOf(g), fields[1], fields[2], fields[3]), now, true)
+  local opp = opponentOf(g)
+  return DR.sendSync("OFFER", wireMsg("OFFER", DR.me() or "Player", opp, fields[1], fields[2], fields[3]),
+    now, true, opp, g.peerRaw, g.viaWhisper)
 end
 
-function DR.broadcastRoll(roller, opponent, val, prevCap, wager, now)
+function DR.broadcastRoll(roller, opponent, val, prevCap, wager, now, peerRaw, viaWhisper)
   local vNum = floor(tonumber(val) or 0)
   local cNum = floor(tonumber(prevCap) or 0)
   if vNum < 1 or cNum < 2 or vNum > cNum then return false end
   local msg = wireMsg("ROLL", DR.full(roller) or DR.me() or "Player", opponent, ("%.0f"):format(vNum), ("%.0f"):format(cNum),
     sanitizeField(wager, DR.WAGER_MAX))
-  return DR.sendSync("ROLL", msg, now)
+  local g = DR.game or DR.stalled
+  if peerRaw == nil and type(g) == "table" and opponent and sameName(opponentOf(g), opponent) then
+    peerRaw, viaWhisper = g.peerRaw, g.viaWhisper
+  end
+  return DR.sendSync("ROLL", msg, now, false, opponent, peerRaw, viaWhisper)
 end
 
-function DR.broadcastReset(now)
-  return DR.sendSync("RESET", "RESET|" .. sanitizeField(DR.me() or "Player", 40, true), now, true)
+function DR.broadcastReset(now, targetOpp, peerRaw, viaWhisper)
+  return DR.sendSync("RESET", "RESET|" .. sanitizeField(DR.me() or "Player", 40, true), now, true, targetOpp, peerRaw, viaWhisper)
 end
 
 local function splitPipe(msg)
@@ -758,14 +929,18 @@ local function liveTable(rt, t)
   return (t - (tonumber(rt.updatedAt) or 0)) <= keep
 end
 
-local function newTable(state, starter, opp, startMax, t, dist)
+local function newTable(state, starter, opp, startMax, t, dist, senderRaw)
+  DR._tableSeq = (DR._tableSeq or 0) + 1
   return {
+    id = DR._tableSeq,
     state = state,
     starter = DR.short(starter), starterFull = DR.full(starter),
     opponent = DR.short(opp), opponentFull = DR.full(opp),
     startMax = startMax, cap = startMax,
     history = {}, lastRoll = nil, rolls = 0, updatedAt = t,
     dist = type(dist) == "string" and dist or nil,
+    senderRaw = type(senderRaw) == "string" and senderRaw ~= "" and senderRaw or nil,
+    viaWhisper = dist == "WHISPER" and true or false,
   }
 end
 
@@ -847,13 +1022,17 @@ end
 
 local playLine, commit, crossOffers, takeSeat, watchLine
 
-local function onOffer(parts, who, opp, dist, t)
+local function onOffer(parts, who, opp, dist, t, senderRaw)
   local startMax = peerNum(parts[5], 2)
   if not startMax then return false end
   local wager, openWager, friendly = peerStake(parts[4])
   local toMe = opp ~= nil and isMe(opp)
   if toMe and crossOffers(who, { wager = wager, openWager = openWager, friendly = friendly, startMax = startMax,
     again = parts[6] == "again" }, t) then
+    if DR.game and type(senderRaw) == "string" and senderRaw ~= "" then
+      DR.game.peerRaw = senderRaw
+      if dist == "WHISPER" then DR.game.viaWhisper = true end
+    end
     return true
   end
   local rt = DR.remoteTable
@@ -861,7 +1040,7 @@ local function onOffer(parts, who, opp, dist, t)
     -- a duel keeps its table until it ends; only an offer to you outranks one you merely watch
     if mineTable(rt) or not toMe then return false end
   end
-  rt = newTable("offer", who, opp, startMax, t, dist)
+  rt = newTable("offer", who, opp, startMax, t, dist, senderRaw)
   rt.wager, rt.openWager, rt.friendly = wager, openWager, friendly
   DR.remoteTable = rt
   -- the public line of its opening roll can come in before the offer itself
@@ -880,7 +1059,7 @@ local function onOffer(parts, who, opp, dist, t)
   return true
 end
 
-local function onPeerRoll(parts, who, opp, dist, t)
+local function onPeerRoll(parts, who, opp, dist, t, senderRaw)
   local val = peerNum(parts[4], 1)
   local prevCap = peerNum(parts[5], 2)
   if not (val and prevCap) or val > prevCap then return false end
@@ -899,7 +1078,7 @@ local function onPeerRoll(parts, who, opp, dist, t)
   end
   if live and prevCap > (tonumber(rt.cap) or prevCap) then return false end
   if not live then
-    rt = newTable("active", who, opp, prevCap, t, dist)
+    rt = newTable("active", who, opp, prevCap, t, dist, senderRaw)
     rt.wager, rt.openWager, rt.friendly = peerStake(parts[6])
     DR.remoteTable = rt
   end
@@ -943,7 +1122,7 @@ local function onStake(parts, who, opp, t)
       g.stakeCrossed = true
       if strlower(who) < strlower(DR.me() or "") then applyStake(g, text) end
     else
-      if open then DR.sendSync("STAKE", wireMsg("STAKE", DR.me() or "Player", who, "*"), t, true) end
+      if open then DR.sendSync("STAKE", wireMsg("STAKE", DR.me() or "Player", who, "*"), t, true, who, g.peerRaw, g.viaWhisper) end
       return false
     end
     DR.notify("stake", { game = g, by = g.stakeBy })
@@ -989,42 +1168,68 @@ local function onSeat(parts, who, seat, t)
 end
 
 local function broadcastSeat(g, now)
-  return DR.sendSync("SEAT", wireMsg("SEAT", DR.me() or "Player", opponentOf(g), wireStake(g)), now, true)
+  local opp = opponentOf(g)
+  return DR.sendSync("SEAT", wireMsg("SEAT", DR.me() or "Player", opp, wireStake(g)), now, true, opp, g.peerRaw, g.viaWhisper)
 end
 
-local function onJoin(who, host, t)
+local function onJoin(who, host, t, dist, senderRaw)
   local g = DR.game
-  if not (g and not isOver(g) and host and isMe(host)) then return false end
-  if g.openTable then
-    g.joined = g.joined or {}
-    g.joined[#g.joined + 1] = { full = who, at = t }
-    for _, c in ipairs(g.claims or {}) do
-      if c.kind == "seat" and sameName(c.line.full, who) then return true, takeSeat(g, c.line, t) end
+  if g and not isOver(g) and host and isMe(host) then
+    if type(senderRaw) == "string" and senderRaw ~= "" then
+      g.peerRaw = senderRaw
+      if dist == "WHISPER" then g.viaWhisper = true end
     end
-    do
-      g.opponent, g.opponentFull = DR.short(who), DR.full(who)
-      g.openTable = false
-      g.opponentAccepted = true
-      g.updatedAt = t
-      setLastMatch(g)
-      broadcastSeat(g, t)
-      DR.notify("accepted", { game = g, opponent = g.opponent, by = who })
+    if g.openTable then
+      g.joined = g.joined or {}
+      g.joined[#g.joined + 1] = { full = who, at = t }
+      for _, c in ipairs(g.claims or {}) do
+        if c.kind == "seat" and sameName(c.line.full, who) then return true, takeSeat(g, c.line, t) end
+      end
+      do
+        g.opponent, g.opponentFull = DR.short(who), DR.full(who)
+        g.openTable = false
+        g.opponentAccepted = true
+        g.updatedAt = t
+        setLastMatch(g)
+        broadcastSeat(g, t)
+        DR.notify("accepted", { game = g, opponent = g.opponent, by = who })
+      end
+      return true
     end
+    if sameName(opponentOf(g), who) then
+      if hasLast(who) and not hasLast(g.opponentFull) then g.opponentFull = who end
+      if not g.opponentAccepted then
+        g.opponentAccepted = true
+        g.updatedAt = t
+        setLastMatch(g)
+        DR.notify("accepted", { game = g, opponent = g.opponent, by = who })
+      end
+      return true
+    end
+    -- too late: somebody has the seat, and this tells them so
+    if g.wasOpen and not sameName(opponentOf(g), who) then broadcastSeat(g, t) end
     return true
   end
-  if sameName(opponentOf(g), who) then
-    if hasLast(who) and not hasLast(g.opponentFull) then g.opponentFull = who end
-    if not g.opponentAccepted then
-      g.opponentAccepted = true
-      g.updatedAt = t
-      setLastMatch(g)
-      DR.notify("accepted", { game = g, opponent = g.opponent, by = who })
+  -- Spectator update: a peer accepted the watched table (targeted or open)
+  local rt = DR.remoteTable
+  if liveTable(rt, t) and host and sameName(starterOf(rt), host) then
+    if not rt.opponent then
+      rt.opponent, rt.opponentFull = DR.short(who), DR.full(who)
     end
-    return true
+    if sameName(takerOf(rt), who) and not rt.accepted then
+      rt.accepted = true
+      rt.updatedAt = t
+      DR.notify("peer_join", {
+        remote = rt,
+        starter = rt.starter,
+        opponent = rt.opponent,
+        who = DR.short(who),
+        dist = rt.dist,
+      })
+      return true
+    end
   end
-  -- too late: somebody has the seat, and this tells them so
-  if g.wasOpen and not sameName(opponentOf(g), who) then broadcastSeat(g, t) end
-  return true
+  return false
 end
 
 -- Secret-safe CHAT_MSG_ADDON handler for prefix "FFDR".
@@ -1054,11 +1259,32 @@ function DR.onAddonMessage(prefix, msg, dist, sender, now)
   if isMe(who) and isMe(from) then return false end
   local opp = DR.full(peerField(parts[3]))
   local t = tonumber(now) or safeTime()
+  -- Dual-channel dedup (e.g. GUILD/PARTY + WHISPER copy of the same message within 1.5s)
+  DR._seenMsg = DR._seenMsg or {}
+  local dKey = strlower(from) .. "\0" .. msg
+  local prev = DR._seenMsg[dKey]
+  if prev and (t - prev.t) <= 1.5 and prev.dist ~= dist then
+    if dist == "WHISPER" then
+      if type(DR.remoteTable) == "table" and sameName(starterOf(DR.remoteTable), who) then
+        DR.remoteTable.senderRaw = sender
+        DR.remoteTable.viaWhisper = true
+      end
+      if type(DR.game) == "table" and sameName(opponentOf(DR.game), who) then
+        DR.game.peerRaw = sender
+        DR.game.viaWhisper = true
+      end
+    end
+    return false
+  end
+  for k, v in pairs(DR._seenMsg) do
+    if t - v.t > 5 then DR._seenMsg[k] = nil end
+  end
+  DR._seenMsg[dKey] = { t = t, dist = dist }
   local kind = parts[1]
-  if kind == "OFFER" then return onOffer(parts, who, opp, dist, t) end
-  if kind == "ROLL" then return onPeerRoll(parts, who, opp, dist, t) end
+  if kind == "OFFER" then return onOffer(parts, who, opp, dist, t, sender) end
+  if kind == "ROLL" then return onPeerRoll(parts, who, opp, dist, t, sender) end
   if kind == "STAKE" then return onStake(parts, who, opp, t) end
-  if kind == "JOIN" then return onJoin(who, opp, t) end
+  if kind == "JOIN" then return onJoin(who, opp, t, dist, sender) end
   if kind == "SEAT" then return onSeat(parts, who, opp, t) end
   if kind == "RESET" then
     local rt = DR.remoteTable
@@ -1086,6 +1312,7 @@ local COMMANDS = {
   ui = "ui", table = "ui", open = "ui",
   reset = "reset", cancel = "reset", stop = "reset",
   status = "status",
+  social = "social", watch = "social",
   accept = "accept", join = "accept", yes = "accept",
   skip = "skip", no = "skip",
 }
@@ -1125,7 +1352,11 @@ end
 
 -- Clears the table: your match, a quiet one, and the last result.
 function DR.reset(opts)
-  local had = DR.game ~= nil or DR.stalled ~= nil
+  local prev = DR.game or DR.stalled
+  local had = prev ~= nil
+  local prevOpp = prev and opponentOf(prev) or nil
+  local prevRaw = prev and prev.peerRaw or nil
+  local prevWhisper = prev and prev.viaWhisper or false
   DR.game = nil
   DR.stalled = nil
   DR.lastResult = nil
@@ -1133,7 +1364,7 @@ function DR.reset(opts)
     DR.remoteTable = nil
   end
   if had and type(opts) == "table" and opts.broadcast then
-    DR.broadcastReset(opts.now)
+    DR.broadcastReset(opts.now, prevOpp, prevRaw, prevWhisper)
   end
   DR.notify("reset", { had = had })
   return true
@@ -1143,7 +1374,7 @@ end
 function DR.settle(now)
   local g = isOver(DR.game) and DR.game or DR.lastResult
   if not isOver(g) then return false end
-  if DR.game == g then DR.broadcastReset(now) end
+  if DR.game == g then DR.broadcastReset(now, opponentOf(g), g.peerRaw, g.viaWhisper) end
   g.settled = true
   DR.game = nil
   DR.lastResult = g
@@ -1291,6 +1522,8 @@ function DR.accept(now, opts)
   g.state = g.rolls > 0 and "active" or "opening"
   g.opponentAccepted = true
   g.fromOpen = not named
+  g.peerRaw = rt.senderRaw
+  g.viaWhisper = rt.viaWhisper and true or false
   local stakeChanged = false
   if type(opts) == "table" and opts.wagerChanged and g.rolls == 0 then
     if opts.friendly then
@@ -1306,9 +1539,9 @@ function DR.accept(now, opts)
   end
   DR.game, DR.stalled, DR.lastResult, DR.remoteTable = g, nil, nil, nil
   setLastMatch(g)
-  DR.sendSync("JOIN", wireMsg("JOIN", DR.me() or "Player", other, ("%.0f"):format(g.cap)), t, true)
+  DR.sendSync("JOIN", wireMsg("JOIN", DR.me() or "Player", other, ("%.0f"):format(g.cap)), t, true, other, g.peerRaw, g.viaWhisper)
   if stakeChanged then
-    DR.sendSync("STAKE", wireMsg("STAKE", DR.me() or "Player", other, wireStake(g)), t, true)
+    DR.sendSync("STAKE", wireMsg("STAKE", DR.me() or "Player", other, wireStake(g)), t, true, other, g.peerRaw, g.viaWhisper)
   end
   DR.notify("start", { game = g, accepted = true })
   return g
@@ -1328,7 +1561,8 @@ function DR.setStake(text, now)
   local t = clockOr(now)
   g.stakeBy, g.stakeAt = "me", t
   if g.opponent then
-    DR.sendSync("STAKE", wireMsg("STAKE", DR.me() or "Player", opponentOf(g), wireStake(g)), t, true)
+    local opp = opponentOf(g)
+    DR.sendSync("STAKE", wireMsg("STAKE", DR.me() or "Player", opp, wireStake(g)), t, true, opp, g.peerRaw, g.viaWhisper)
   else
     DR.broadcastOffer(g, t)
   end
@@ -1705,8 +1939,9 @@ if type(CreateFrame) == "function" then
     pcall(f.RegisterEvent, f, "PLAYER_LOGIN")
     f:SetScript("OnEvent", function(self, event, name)
       if event == "ADDON_LOADED" and name ~= "FantasyForce" then return end
+      pcall(DR.registerPrefix)
       pcall(DR.restore)
-      if DR.restored or event == "PLAYER_LOGIN" then pcall(self.UnregisterAllEvents, self) end
+      if event == "PLAYER_LOGIN" then pcall(self.UnregisterAllEvents, self) end
     end)
   end
 end

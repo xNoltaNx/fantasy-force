@@ -817,6 +817,64 @@ do
   check(not shown(p.frame) and not shown(AP.frame), "Closing RpEdit in combat cascade-closes Auto-Potions")
   FakeGame.leaveCombat(U)
 
+  -- Mana Gem conjure + settled refresh + stale wakeAt + multi-API cooldown checks
+  do
+    local function primaryMana()
+      local used = press(body(U, "FF Mana"), {})
+      return used[1]
+    end
+    -- 1. Eat last Mana Ruby -> FF Mana falls back to Major Mana Potion; conjure fires BAG_UPDATE / lagged count
+    AP.openPanel()
+    FakeGame.click(U, AP.tabs.mana)
+    AP.putOnBar("mana")
+    setBags(U, { 13444, 5 })
+    U.itemCooldowns = {}
+    U.fire("BAG_UPDATE_DELAYED")
+    run(1)
+    same(primaryMana(), "item:13444", "with no gem, FF Mana uses Major Mana Potion")
+    -- Simulate BAG_UPDATE_DELAYED firing before count settles, followed by bag settling 0.1s later (conjure race)
+    U.fire("BAG_UPDATE_DELAYED")
+    run(0.1)
+    U.o.bags = bag(8008, { 13444, 5 })
+    run(0.5)
+    same(primaryMana(), "item:8008", "settled refresh picks up freshly conjured Mana Ruby over Mana Potion")
+    same(AP.cells[1].name:GetText(), "Mana Ruby", "panel preview flips back to Mana Ruby after conjure")
+
+    -- 2. Bare BAG_UPDATE (without BAG_UPDATE_DELAYED) or UNIT_SPELLCAST_SUCCEEDED also updates macro
+    U.o.bags = bag({ 13444, 5 })
+    U.fire("BAG_UPDATE", 0)
+    run(0.5)
+    same(primaryMana(), "item:13444", "BAG_UPDATE alone updates FF Mana to potion")
+    U.o.bags = bag(8008, { 13444, 5 })
+    U.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast1", 10054)
+    run(0.5)
+    same(primaryMana(), "item:8008", "UNIT_SPELLCAST_SUCCEEDED flips FF Mana back to conjured Mana Ruby")
+
+    -- 3. Stale past AP.wakeAt never blocks a new cooldown wake timer, and wakeIn redraws the open panel
+    AP.wakeAt = now - 10
+    U.itemCooldowns[8008] = { start = now, duration = 120 }
+    U.fire("BAG_UPDATE_COOLDOWN")
+    run(1)
+    same(primaryMana(), "item:13444", "gem on 2m CD flips FF Mana to potion")
+    same(AP.cells[1].name:GetText(), "Major Mana Potion", "panel shows potion while gem cools down")
+    run(125)
+    same(primaryMana(), "item:8008", "when 2m gem CD ends despite stale wakeAt, FF Mana flips back to Mana Ruby")
+    same(AP.cells[1].name:GetText(), "Mana Ruby", "wakeIn also redraws panel back to Mana Ruby")
+
+    -- 4. C_Item.GetItemCooldown checked when C_Container.GetItemCooldown returns 0
+    local origContainerCd = U.env.C_Container.GetItemCooldown
+    local origItemCd = U.env.C_Item.GetItemCooldown
+    U.env.C_Container.GetItemCooldown = function() return 0, 0, 1 end
+    U.env.C_Item.GetItemCooldown = function(id)
+      if id == 8008 then return now, 90, 1 end
+      return 0, 0, 1
+    end
+    check(AP.itemCooldownLeft(8008) > 80, "C_Item.GetItemCooldown fallback detects 90s gem cooldown")
+    U.env.C_Container.GetItemCooldown = origContainerCd
+    U.env.C_Item.GetItemCooldown = origItemCd
+    AP.closePanel()
+  end
+
   check(#FakeGame.tainted(U) == 0, "no taint: " .. joined(FakeGame.tainted(U)))
   check(#U.blocked == 0, "nothing blocked: " .. joined(U.blocked))
 end
