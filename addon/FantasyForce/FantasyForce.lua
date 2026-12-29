@@ -11936,8 +11936,9 @@ if type(SlashCmdList) == "table" then SlashCmdList["FANTASYFORCE"] = function(ms
     elseif (msg == "juice" or msg:sub(1, 6) == "juice ") and ns.combatJuice then
       local line = ns.combatJuice.command(typed:sub(7))
       if line then print_(line) end
-    elseif (msg == "pots" or msg == "potions" or msg == "autopot" or msg == "consumables") and ns.autoPots then
-      ns.autoPots.togglePanel() -- the consumable macros (AutoPots.lua)
+    elseif (msg == "pots" or msg:sub(1, 5) == "pots " or msg == "potions" or msg == "autopot" or msg == "consumables") and ns.autoPots then
+      if ns.autoPots.command then ns.autoPots.command(msg:sub(1, 5) == "pots " and msg:sub(6) or "")
+      else ns.autoPots.togglePanel() end -- the consumable macros (AutoPots.lua)
     elseif (msg:match("^favou?rs$") or msg:match("^favou?rs ")) and ns.favors then
       -- names and reasons as typed
       local line = ns.favors.command((typed:gsub("^%S+%s*", "")))

@@ -665,8 +665,12 @@ do
   FakeGame.click(U, AP.modBtn)
   check(backup.keys:GetText():find("Alt", 1, true) and AP.modBtn:GetText():find("Alt", 1, true), "the backup on Alt")
   FakeGame.click(U, AP.modBtn)
+  check(backup.keys:GetText():find("Ctrl", 1, true) and AP.modBtn:GetText():find("Ctrl", 1, true), "the backup on Ctrl")
   FakeGame.click(U, AP.modBtn)
-  check(backup.keys:GetText():find("Shift", 1, true), "Ctrl, then Shift again")
+  same(backup.keys:GetText(), "R-Click", "the backup on R-Click only")
+  check(AP.modBtn:GetText():find("R-Click", 1, true), "button says R-Click")
+  FakeGame.click(U, AP.modBtn)
+  check(backup.keys:GetText():find("Shift", 1, true), "R-Click, then Shift again")
   U.itemCooldowns[8008], U.itemCooldowns[8007], U.itemCooldowns[12662] = { start = now, duration = 120 }, { start = now, duration = 120 }, { start = now, duration = 120 }
   U.fire("SPELL_UPDATE_COOLDOWN")
   run(5)
@@ -872,6 +876,119 @@ do
     check(AP.itemCooldownLeft(8008) > 80, "C_Item.GetItemCooldown fallback detects 90s gem cooldown")
     U.env.C_Container.GetItemCooldown = origContainerCd
     U.env.C_Item.GetItemCooldown = origItemCd
+
+    -- 5. Backup: R-Click (mod = "none") never collides with Shift/Alt/Ctrl keybinds (short & long & 3-bucket)
+    setBags(U, 8008, 8007, { 13444, 5 })
+    U.itemCooldowns = {}
+    AP.setModifier("mana", "none")
+    local rBody = body(U, "FF Mana")
+    same(rBody:match("^[^\n]+"), "#showtooltip item:8008", "R-Click mode tooltip has no mod condition")
+    same(joined(press(rBody, {})), "item:8008 item:8007", "R-Click mode plain press uses gems")
+    same(joined(press(rBody, { shift = true })), "item:8008 item:8007", "R-Click mode Shift+key still uses primary gems")
+    same(joined(press(rBody, { alt = true })), "item:8008 item:8007", "R-Click mode Alt+key still uses primary gems")
+    same(joined(press(rBody, { ctrl = true })), "item:8008 item:8007", "R-Click mode Ctrl+key still uses primary gems")
+    same(joined(press(rBody, { right = true })), "item:13444", "R-Click mode right-click uses potion")
+    neverTwice(rBody, "FF Mana, R-Click mode")
+    setBags(U, 8008, 8007, 5513, 5514, 12662, 20520, { 13444, 5 })
+    local rLong = body(U, "FF Mana")
+    same(joined(press(rLong, { shift = true })), "item:8008 item:8007 item:5513 item:5514 item:12662 item:20520", "R-Click long chain keeps Shift on primary")
+    same(joined(press(rLong, { right = true })), "item:13444", "R-Click long chain right-click uses potion")
+    neverTwice(rLong, "FF Mana long chain, R-Click mode")
+    -- 3-bucket Heal with R-Click mode: Shift stays primary, Right-Click is secondary, Alt is tertiary
+    setBags(U, 19013, { 13446, 5 })
+    AP.putOnBar("heal")
+    AP.setModifier("heal", "none")
+    local hNone = body(U, "FF Heal")
+    same(joined(press(hNone, { shift = true })), "item:19013", "3-bucket R-Click mode: Shift stays on primary Healthstone")
+    same(joined(press(hNone, { right = true })), "Rapid Regeneration", "3-bucket R-Click mode: Right-Click is secondary")
+    same(joined(press(hNone, { alt = true })), "item:13446", "3-bucket R-Click mode: Alt is tertiary")
+    neverTwice(hNone, "FF Heal 3-bucket, R-Click mode")
+    AP.resetSlot("heal")
+    AP.resetSlot("mana")
+
+    -- 6. Auto-avoid Shift collision when FF Mana sits on a Shift+key action bar slot, and warn if Shift forced
+    setBags(U, 8008, 8007, { 13444, 5 })
+    local manaIdx = U.env.GetMacroIndexByName("FF Mana")
+    local origActionInfo = U.env.GetActionInfo
+    local origBindingKey = U.env.GetBindingKey
+    U.env.GetActionInfo = function(slot)
+      if slot == 2 then return "macro", manaIdx end
+      return nil
+    end
+    U.env.GetBindingKey = function(cmd)
+      if cmd == "ACTIONBUTTON2" then return "SHIFT-E" end
+      return origBindingKey(cmd)
+    end
+    U.fire("ACTIONBAR_SLOT_CHANGED", 2)
+    run(0.5)
+    same(AP.boundKey("mana"), "SHIFT-E", "detected Shift+E binding on action slot 2")
+    same(AP.modifier("mana"), "none", "default modifier auto-switches to R-Click when bound to Shift+key")
+    same(joined(press(body(U, "FF Mana"), { shift = true })), "item:8008 item:8007", "pressing Shift+E fires primary gems, not backup")
+    AP.setModifier("mana", "shift")
+    same(AP.modifier("mana"), "shift", "explicitly forcing Shift still sticks")
+    AP.draw()
+    check(AP.statusText:GetText():find("SHIFT-E", 1, true) and AP.statusText:GetText():find("R-Click", 1, true),
+      "status warns when Shift is forced on a Shift+key bind: " .. tostring(AP.statusText:GetText()))
+    U.env.GetActionInfo = origActionInfo
+    U.env.GetBindingKey = origBindingKey
+    AP.resetSlot("mana")
+    U.fire("UPDATE_BINDINGS")
+    run(0.5)
+
+    -- 7. Cast-tracked cooldown fallback when GetItemCooldown returns secret values (WoW Forever 12.0)
+    local SECRET = setmetatable({}, { __index = function() error("read a secret") end, __eq = function() error("compared a secret") end,
+      __lt = function() error("compared a secret") end, __le = function() error("compared a secret") end,
+      __add = function() error("added a secret") end, __concat = function() error("joined a secret") end })
+    local origSecret, origAccess, origSecTbl = U.env.issecretvalue, U.env.canaccessvalue, U.env.issecrettable
+    local origCItemCd, origCContCd, origGlobCd, origSlotCd =
+      U.env.C_Item.GetItemCooldown, U.env.C_Container.GetItemCooldown, U.env.GetItemCooldown, U.env.C_Container.GetContainerItemCooldown
+    U.env.issecretvalue = function(v) return rawequal(v, SECRET) end
+    U.env.canaccessvalue = function(v) return not rawequal(v, SECRET) end
+    U.env.issecrettable = function(v) return rawequal(v, SECRET) end
+    U.env.C_Item.GetItemCooldown = function() return SECRET, SECRET, SECRET end
+    U.env.C_Container.GetItemCooldown = function() return SECRET, SECRET, SECRET end
+    U.env.GetItemCooldown = function() return SECRET, SECRET, SECRET end
+    U.env.C_Container.GetContainerItemCooldown = function() return SECRET, SECRET, SECRET end
+    setBags(U, 8008, 8007, { 13444, 5 })
+    run(1)
+    same(primaryMana(), "item:8008", "before cast, Mana Ruby is primary even with secret cooldown API")
+    -- Player consumes Mana Ruby (spell 10057) -> count drops and cast fallback tracks 120s shared conjured CD
+    U.o.bags = bag(8007, { 13444, 5 })
+    U.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-ruby", 10057)
+    U.fire("BAG_UPDATE_COOLDOWN")
+    run(1)
+    same(primaryMana(), "item:13444", "cast fallback flips FF Mana to Major Mana Potion while gem cooldown is secret")
+    same(AP.cells[1].name:GetText(), "Major Mana Potion", "panel preview shows Major Mana Potion during secret gem CD")
+    -- Even during secret CD, /ff pots debug prints cleanly without throwing
+    local printsBefore = #U.chat
+    slash("/ff pots debug")
+    check(#U.chat > printsBefore and FakeGame.lastPrinted(U, "secret"), "/ff pots debug prints secret cooldown readout")
+    printsBefore = #U.chat
+    slash("/rp pots debug")
+    check(#U.chat > printsBefore, "/rp pots debug also works")
+    -- After 120s, wake timer flips back to Mana Citrine automatically
+    run(125)
+    same(primaryMana(), "item:8007", "when cast-tracked 120s gem CD ends, FF Mana flips back to Mana Citrine")
+    -- Secret spellID fallback: count drops within 1.5s of player cast -> still tracks 120s CD
+    setBags(U, 8008, 8007, { 13444, 5 })
+    run(1)
+    U.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-sec", SECRET)
+    U.o.bags = bag(8007, { 13444, 5 })
+    U.fire("BAG_UPDATE", 0)
+    U.fire("BAG_UPDATE_COOLDOWN")
+    run(1)
+    same(primaryMana(), "item:13444", "secret spellID + item count drop right after cast flips FF Mana to potion")
+    run(125)
+    same(primaryMana(), "item:8007", "and returns to Mana Citrine after 120s")
+    -- Conjuring Mana Ruby (spell 10054, count increases) never falsely sets cooldown
+    U.o.bags = bag(8008, 8007, { 13444, 5 })
+    U.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-conj", 10054)
+    U.fire("BAG_UPDATE", 0)
+    run(1)
+    same(primaryMana(), "item:8008", "conjuring Mana Ruby never triggers a false cooldown")
+    U.env.issecretvalue, U.env.canaccessvalue, U.env.issecrettable = origSecret, origAccess, origSecTbl
+    U.env.C_Item.GetItemCooldown, U.env.C_Container.GetItemCooldown = origCItemCd, origCContCd
+    U.env.GetItemCooldown, U.env.C_Container.GetContainerItemCooldown = origGlobCd, origSlotCd
     AP.closePanel()
   end
 

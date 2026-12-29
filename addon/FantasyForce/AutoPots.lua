@@ -34,6 +34,9 @@ local AP = {
   lastCount = {}, -- each item's last count the game would say
   spellKnown = {}, -- [spell] = whether it's known and castable, until the spells change
   iconSet = {}, -- [slot key] = the macro's icon is known to be the question mark, this session
+  castCdUntil = {}, -- [bucket key] = GetTime() when a cast-tracked fallback cooldown ends
+  lastCastAt = 0, -- GetTime() of the player's most recent UNIT_SPELLCAST_SUCCEEDED
+  lastDrop = nil, -- { key, dur, at } for a CHAINS item whose count just fell before cast event
   timerGen = 0,
 }
 ns.autoPots = AP
@@ -78,48 +81,94 @@ function AP.itemCount(id)
   return n or AP.lastCount[id] or 0
 end
 
--- Seconds left of a cooldown: 0 when it's ready, only the global one, disabled, or the game won't say.
+-- Seconds left of a cooldown, plus whether any returned value was secret.
+-- 0 when ready, only the global cooldown, disabled, or hidden.
 local function cooldownLeft(start, dur, enable)
-  if enable ~= nil and safeNum(enable, 1) == 0 then return 0 end
+  if hidden(start) then return 0, true end
+  if type(start) == "table" then
+    local t = start
+    start, dur, enable = t.startTime, t.duration, t.isEnabled
+  end
+  local sawSecret = hidden(start) or hidden(dur) or hidden(enable)
+  if enable ~= nil and not hidden(enable) and (enable == false or safeNum(enable, 1) == 0) then
+    return 0, sawSecret
+  end
   start, dur = safeNum(start, 0), safeNum(dur, 0)
-  if start <= 0 or dur <= AP.GCD then return 0 end
-  return min(dur, max(0, start + dur - safeNum(try(GetTime), 0)))
+  if start <= 0 or dur <= AP.GCD then return 0, sawSecret end
+  return min(dur, max(0, start + dur - safeNum(try(GetTime), 0))), sawSecret
 end
 
 local function bagSlotCooldown(id)
-  if type(C_Container) ~= "table" or type(C_Container.GetContainerNumSlots) ~= "function"
-    or type(C_Container.GetContainerItemID) ~= "function"
-    or type(C_Container.GetContainerItemCooldown) ~= "function" then
-    return 0
+  local getSlots = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  local getId = (type(C_Container) == "table" and C_Container.GetContainerItemID) or GetContainerItemID
+  local getCd = (type(C_Container) == "table" and C_Container.GetContainerItemCooldown) or GetContainerItemCooldown
+  if type(getSlots) ~= "function" or type(getId) ~= "function" or type(getCd) ~= "function" then
+    return 0, false
   end
-  local lastBag = safeNum(NUM_BAG_SLOTS, 4)
+  local lastBag, sawSecret = safeNum(NUM_BAG_SLOTS, 4), false
   for bag = 0, lastBag do
-    local slots = safeNum(try(C_Container.GetContainerNumSlots, bag), 0)
+    local slots = safeNum(try(getSlots, bag), 0)
     for slot = 1, slots do
-      local itemId = safeNum(try(C_Container.GetContainerItemID, bag, slot), 0)
+      local itemId = safeNum(try(getId, bag, slot), 0)
       if itemId == id then
-        local start, dur, enable = try(C_Container.GetContainerItemCooldown, bag, slot)
-        local left = cooldownLeft(start, dur, enable)
-        if left > 0 then return left end
+        local start, dur, enable = try(getCd, bag, slot)
+        local left, sec = cooldownLeft(start, dur, enable)
+        if sec then sawSecret = true end
+        if left > 0 then return left, sawSecret end
       end
     end
   end
-  return 0
+  return 0, sawSecret
 end
 
-function AP.itemCooldownLeft(id)
-  local best = 0
+-- Shared cooldown key for cast-tracked fallback (when WoW 12.0 returns secret cooldown values).
+local function bucketCdKey(slotKey, bucket)
+  if bucket == "potion" then return "potion" end
+  if bucket == "bandage" then return "bandage" end
+  if bucket == "conjured" and slotKey then return slotKey .. ":conjured" end
+  return nil
+end
+
+local function castCdLeft(slotKey, bucket)
+  local key = bucketCdKey(slotKey, bucket)
+  local untilAt = key and AP.castCdUntil[key]
+  if not untilAt then return 0 end
+  local rem = untilAt - safeNum(try(GetTime), 0)
+  if rem <= 0 then
+    AP.castCdUntil[key] = nil
+    return 0
+  end
+  return rem
+end
+
+local function probeItemCooldown(id)
+  local best, sawSecret = 0, false
   local function probe(fn)
     if type(fn) ~= "function" then return end
     local start, dur, enable = try(fn, id)
-    local left = cooldownLeft(start, dur, enable)
+    local left, sec = cooldownLeft(start, dur, enable)
+    if sec then sawSecret = true end
     if left > best then best = left end
   end
   if type(C_Item) == "table" then probe(C_Item.GetItemCooldown) end
   if best <= 0 and type(C_Container) == "table" then probe(C_Container.GetItemCooldown) end
   if best <= 0 then probe(GetItemCooldown) end
-  if best <= 0 then best = bagSlotCooldown(id) end
-  return best
+  if best <= 0 then
+    local left, sec = bagSlotCooldown(id)
+    if sec then sawSecret = true end
+    if left > best then best = left end
+  end
+  return best, sawSecret
+end
+
+function AP.itemCooldownLeft(id, slotKey, bucket)
+  local best = probeItemCooldown(id)
+  if best > 0 then return best end
+  if slotKey and bucket then
+    local rem = castCdLeft(slotKey, bucket)
+    if rem > 0 then return rem end
+  end
+  return 0
 end
 
 function AP.spellCooldownLeft(spell)
@@ -337,8 +386,73 @@ local CHAINS = { conjured = true, potion = true, bandage = true }
 
 -- ------------------------------------------------------------------- saved --
 
-local MODIFIERS = { "shift", "alt", "ctrl" }
+local MODIFIERS = { "shift", "alt", "ctrl", "none" }
 AP.MODIFIERS = MODIFIERS
+
+local function macroIndex(slot)
+  if not slot then return nil end
+  local idx = safeNum(try(GetMacroIndexByName, slot.macro), 0)
+  return idx > 0 and idx or nil
+end
+function AP.hasMacro(slotKey) return macroIndex(SLOT_BY_KEY[slotKey]) ~= nil end
+
+local function actionSlotBinding(s)
+  if s >= 1 and s <= 12 then return "ACTIONBUTTON" .. s end
+  if s >= 25 and s <= 36 then return "MULTIACTIONBAR3BUTTON" .. (s - 24) end
+  if s >= 37 and s <= 48 then return "MULTIACTIONBAR4BUTTON" .. (s - 36) end
+  if s >= 49 and s <= 60 then return "MULTIACTIONBAR2BUTTON" .. (s - 48) end
+  if s >= 61 and s <= 72 then return "MULTIACTIONBAR1BUTTON" .. (s - 60) end
+  if s >= 145 and s <= 156 then return "MULTIACTIONBAR5BUTTON" .. (s - 144) end
+  if s >= 157 and s <= 168 then return "MULTIACTIONBAR6BUTTON" .. (s - 156) end
+  if s >= 169 and s <= 180 then return "MULTIACTIONBAR7BUTTON" .. (s - 168) end
+  return nil
+end
+
+local function modInKey(key)
+  if type(key) ~= "string" or key == "" then return nil end
+  local u = key:upper()
+  if u:find("SHIFT-", 1, true) then return "shift" end
+  if u:find("ALT-", 1, true) then return "alt" end
+  if u:find("CTRL-", 1, true) then return "ctrl" end
+  return nil
+end
+
+-- The action-bar key bound to this macro (if detectable on standard bars), preferring a modified bind.
+function AP.boundKey(slotKey)
+  if type(GetActionInfo) ~= "function" or type(GetBindingKey) ~= "function" then return nil end
+  local slot = SLOT_BY_KEY[slotKey]
+  local idx = macroIndex(slot)
+  if not idx then return nil end
+  local fallback
+  for s = 1, 180 do
+    local aType, aId = try(GetActionInfo, s)
+    if not hidden(aType) and aType == "macro" then
+      local matched = safeNum(aId, 0) == idx
+      if not matched and type(GetActionText) == "function" then
+        matched = str(try(GetActionText, s)) == slot.macro
+      end
+      if matched then
+        local cmd = actionSlotBinding(s)
+        local k1, k2
+        if cmd then k1, k2 = try(GetBindingKey, cmd) end
+        if (hidden(k1) or str(k1) == "") and (hidden(k2) or str(k2) == "") then
+          k1, k2 = try(GetBindingKey, "CLICK BT4Button" .. s .. ":LeftButton")
+        end
+        for _, k in ipairs({ k1, k2 }) do
+          if not hidden(k) and type(k) == "string" and k ~= "" then
+            if modInKey(k) then return k end
+            if not fallback then fallback = k end
+          end
+        end
+      end
+    end
+  end
+  return fallback
+end
+
+function AP.boundMod(slotKey)
+  return modInKey(AP.boundKey(slotKey))
+end
 
 -- FantasyForceCharDB.autoPots = { scope, showAll, slots = { [slot key] = { order = { entry keys }, enabled =
 -- { [entry key] = bool, only where it's not the default }, custom = { { id, name, bucket } }, mod, selfOnly,
@@ -373,6 +487,7 @@ end
 function AP.modifier(slotKey)
   local m = cfgOf(slotKey).mod
   for _, v in ipairs(MODIFIERS) do if m == v then return v end end
+  if AP.boundMod(slotKey) == "shift" then return "none" end
   return "shift"
 end
 
@@ -460,7 +575,7 @@ local function entryOf(slotKey, def, inBG, map)
         e.count = e.count + n
         local need = levelNeeded(id)
         if need then e.why = "Level " .. need
-        else e.steps[#e.steps + 1] = { id = id, cd = AP.itemCooldownLeft(id) } end
+        else e.steps[#e.steps + 1] = { id = id, cd = AP.itemCooldownLeft(id, slotKey, def.bucket) } end
       end
     end
     if def.bg and (not inBG or (type(def.bg) == "string" and map and map ~= def.bg)) then
@@ -659,7 +774,7 @@ local function bodyWith(plan, n1, n2, n3, short)
   local mod = AP.modifier(plan.slot.key)
   local alt = thirdModifier(mod)
   local tip = nameOf(p.steps[1])
-  if s then tip = "[mod:" .. mod .. "] " .. nameOf(s.steps[1]) .. "; " .. tip end
+  if s and mod ~= "none" then tip = "[mod:" .. mod .. "] " .. nameOf(s.steps[1]) .. "; " .. tip end
   if t then tip = "[mod:" .. alt .. "] " .. nameOf(t.steps[1]) .. "; " .. tip end
   local out = { "#showtooltip " .. tip }
   local function lines(bucket, n, conds)
@@ -669,13 +784,16 @@ local function bodyWith(plan, n1, n2, n3, short)
     lines(t, n3, { "mod:" .. alt })
     out[#out + 1] = "/stopmacro [mod:" .. alt .. "]"
   end
-  local backup = { "mod:" .. mod, "btn:2" }
+  local backup = mod == "none" and { "btn:2" } or { "mod:" .. mod, "btn:2" }
   if plan.slot.targeted then
     lines(p, n1, AP.selfOnly() and { "@player" } or { "@target,help,nodead", "@player" })
   elseif short then
     lines(s, n2, backup)
-    if s then out[#out + 1] = "/stopmacro [mod:" .. mod .. "][btn:2]" end
+    if s then out[#out + 1] = mod == "none" and "/stopmacro [btn:2]" or ("/stopmacro [mod:" .. mod .. "][btn:2]") end
     lines(p, n1, {})
+  elseif mod == "none" then
+    lines(p, n1, s and { "nobtn:2" } or {})
+    lines(s, n2, backup)
   else
     lines(p, n1, { "nomod:" .. mod .. ",nobtn:2" })
     lines(s, n2, backup)
@@ -702,12 +820,6 @@ function AP.body(slotKey, plan)
 end
 
 -- ------------------------------------------------------------ keeping it right --
-
-local function macroIndex(slot)
-  local idx = safeNum(try(GetMacroIndexByName, slot.macro), 0)
-  return idx > 0 and idx or nil
-end
-function AP.hasMacro(slotKey) return macroIndex(SLOT_BY_KEY[slotKey]) ~= nil end
 
 -- Brings an existing macro up to date; only a change is written. The game gives a question mark's icon back as the
 -- picture it's showing, a number: that says nothing, so it's set once a session and then left.
@@ -901,7 +1013,7 @@ function AP.scope() return AP.db().scope == "acct" and "acct" or "char" end
 function AP.setScope(scope) AP.db().scope = scope == "acct" and "acct" or nil end
 
 function AP.setModifier(slotKey, mod)
-  cfgOf(slotKey, true).mod = mod ~= "shift" and mod or nil
+  cfgOf(slotKey, true).mod = (mod == "shift" and AP.boundMod(slotKey) ~= "shift") and nil or mod
   changed()
 end
 
@@ -963,6 +1075,7 @@ AP.tab, AP.offset, AP.pickOffset = "heal", 0, 0
 AP.tabs, AP.cells, AP.rows, AP.pickRows, AP.shown, AP.picks = {}, {}, {}, {}, {}, {}
 
 local function cap(s) return (s:gsub("^%l", string.upper)) end
+local function modLabel(mod) return mod == "none" and "R-Click" or cap(mod) end
 
 local function clockText(sec)
   local s = floor(sec + 0.99)
@@ -1043,6 +1156,12 @@ local function statusLine()
   local slot = SLOT_BY_KEY[AP.tab]
   if AP.message then return AP.message end
   if AP.dirty and AP.hasMacro(AP.tab) then return "The macro changes when the fight ends." end
+  if AP.hasMacro(AP.tab) and not (slot.targeted or slot.bagKind) then
+    local curMod, bMod = AP.modifier(AP.tab), AP.boundMod(AP.tab)
+    if bMod and bMod == curMod then
+      return "Bound to " .. (AP.boundKey(AP.tab) or cap(bMod)) .. ": switch Backup to R-Click."
+    end
+  end
   if AP.hasMacro(AP.tab) then return slot.macro .. " keeps itself up to date." end
   return "Put on Bar makes " .. slot.macro .. "."
 end
@@ -1353,7 +1472,7 @@ local function makePanel()
   AP.modBtn = ui.button(AP.card, 214, -58, 124, "", function()
     AP.setModifier(AP.tab, nextOf(MODIFIERS, AP.modifier(AP.tab)) or MODIFIERS[1])
   end)
-  ui.tip(AP.modBtn, "Backup key", "Hold it, or right-click, for the next best thing on another cooldown.")
+  ui.tip(AP.modBtn, "Backup key", "Hold it, or right-click, for the next best thing on another cooldown. Pick R-Click if this macro is bound to Shift/Alt/Ctrl+key.")
   AP.selfCheck = ui.check(AP.card, 214, -57, "Self only", function(on) AP.setSelfOnly(on) end,
     "Always bandage yourself. Off: a friend you're targeting first.")
   AP.autoCheck = ui.check(AP.card, 214, -57, "Find in bags", function(on) AP.setAutoDetect(on, AP.tab) end,
@@ -1415,7 +1534,7 @@ local function keysOf(plan)
   local out = { { "Press", plan.primary.steps[1] } }
   if slot.targeted or slot.bagKind then return out end
   local mod = AP.modifier(slot.key)
-  out[2] = { cap(mod) .. " / R-Click", plan.secondary and plan.secondary.steps[1] }
+  out[2] = { mod == "none" and "R-Click" or (cap(mod) .. " / R-Click"), plan.secondary and plan.secondary.steps[1] }
   if plan.tertiary then out[3] = { cap(thirdModifier(mod)), plan.tertiary.steps[1] } end
   return out
 end
@@ -1493,7 +1612,7 @@ function AP.draw()
   local keys = keysOf(plan)
   for i, c in ipairs(AP.cells) do drawCell(c, keys[i], i, #keys) end
   setLabel(AP.scopeBtn, AP.scope() == "acct" and "Macro: Acct" or "Macro: Char")
-  setLabel(AP.modBtn, "Backup: " .. cap(AP.modifier(AP.tab)))
+  setLabel(AP.modBtn, "Backup: " .. modLabel(AP.modifier(AP.tab)))
   show(AP.modBtn, not (slot.targeted or slot.bagKind))
   show(AP.selfCheck, slot.targeted)
   AP.selfCheck:SetChecked(AP.selfOnly())
@@ -1563,10 +1682,173 @@ function AP.togglePanel(beside)
   if AP.frame and AP.frame:IsShown() then AP.closePanel() else AP.openPanel(beside) end
 end
 
+-- ------------------------------------------------------------------ debug ----
+
+local function dbgCooldown(fn, a, b)
+  if type(fn) ~= "function" then return "n/a" end
+  local start, dur, enable = try(fn, a, b)
+  local left, sec = cooldownLeft(start, dur, enable)
+  if sec then return "secret" end
+  if left > 0 then return floor(left + 0.5) .. "s" end
+  return "0"
+end
+
+local function dbgBagSlot(id)
+  local getSlots = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  local getId = (type(C_Container) == "table" and C_Container.GetContainerItemID) or GetContainerItemID
+  local getCd = (type(C_Container) == "table" and C_Container.GetContainerItemCooldown) or GetContainerItemCooldown
+  if type(getSlots) ~= "function" or type(getId) ~= "function" or type(getCd) ~= "function" then return "n/a" end
+  local lastBag = safeNum(NUM_BAG_SLOTS, 4)
+  for bag = 0, lastBag do
+    local slots = safeNum(try(getSlots, bag), 0)
+    for slot = 1, slots do
+      if safeNum(try(getId, bag, slot), 0) == id then
+        return dbgCooldown(getCd, bag, slot)
+      end
+    end
+  end
+  return "none"
+end
+
+function AP.debug(slotKey)
+  slotKey = str(slotKey):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+  if not SLOT_BY_KEY[slotKey] then slotKey = "mana" end
+  local slot = SLOT_BY_KEY[slotKey]
+  local idx = macroIndex(slot)
+  local curBody
+  if idx then
+    local _, _, b = try(GetMacroInfo, idx)
+    if not hidden(b) and type(b) == "string" then curBody = b:gsub("%s+$", ""):gsub("\n", " | ") end
+  end
+  print_("AutoPots debug (" .. slot.macro .. "): mod=" .. AP.modifier(slotKey)
+    .. " bound=" .. (AP.boundKey(slotKey) or "none")
+    .. " combat=" .. (inCombat() and "yes" or "no")
+    .. " dirty=" .. (AP.dirty and "yes" or "no"))
+  print_("  Macro: " .. (curBody or "not created"))
+  local shownAny = false
+  for _, e in ipairs(AP.entries(slotKey)) do
+    if not e.spell and e.count > 0 then
+      for _, id in ipairs(e.def.ids) do
+        local cnt = AP.itemCount(id)
+        if cnt > 0 then
+          shownAny = true
+          local eff = AP.itemCooldownLeft(id, slotKey, e.def.bucket)
+          local cItem = dbgCooldown(type(C_Item) == "table" and C_Item.GetItemCooldown, id)
+          local cCont = dbgCooldown(type(C_Container) == "table" and C_Container.GetItemCooldown, id)
+          local cBag = dbgBagSlot(id)
+          local cCast = floor(castCdLeft(slotKey, e.def.bucket) + 0.5)
+          print_("  " .. e.name .. "(" .. id .. ") x" .. cnt .. " cd=" .. floor(eff + 0.5) .. "s"
+            .. " [C_Item=" .. cItem .. " C_Cont=" .. cCont .. " bag=" .. cBag .. " cast=" .. cCast .. "s]")
+        end
+      end
+    end
+  end
+  if not shownAny then print_("  No carried items in " .. slot.label .. ".") end
+end
+
+function AP.command(arg)
+  local s = str(arg):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+  if s == "" then return AP.togglePanel() end
+  if s == "debug" or s:sub(1, 6) == "debug " then return AP.debug(s:sub(7)) end
+  if SLOT_BY_KEY[s] then
+    AP.tab = s
+    return AP.openPanel()
+  end
+  AP.togglePanel()
+end
+
 -- ------------------------------------------------------------------- events --
+
+-- Classic consumable use spell IDs for cast-tracked fallback when GetItemCooldown returns secret values.
+local KNOWN_ITEM_SPELLS = {
+  [5405]  = { key = "mana:conjured", dur = 120 }, -- Mana Agate
+  [5406]  = { key = "mana:conjured", dur = 120 }, -- Mana Jade
+  [10052] = { key = "mana:conjured", dur = 120 }, -- Mana Citrine
+  [10057] = { key = "mana:conjured", dur = 120 }, -- Mana Ruby
+  [16666] = { key = "mana:conjured", dur = 120 }, -- Demonic Rune
+  [27869] = { key = "mana:conjured", dur = 120 }, -- Dark Rune
+  [16667] = { key = "heal:conjured", dur = 120 }, -- Whipper Root Tuber
+  [16668] = { key = "mana:conjured", dur = 120, also = "heal:conjured" }, -- Night Dragon's Breath
+}
+
+local function matchItemSpell(sid)
+  local hit = KNOWN_ITEM_SPELLS[sid]
+  if hit then return hit end
+  local getSpell = (type(C_Item) == "table" and C_Item.GetItemSpell) or GetItemSpell
+  if type(getSpell) ~= "function" then return nil end
+  for _, slot in ipairs(SLOTS) do
+    if not slot.bagKind then
+      for _, d in ipairs(ordered(slot.key)) do
+        if not d.spell and CHAINS[d.bucket] then
+          local k = bucketCdKey(slot.key, d.bucket)
+          if k then
+            for _, id in ipairs(d.ids) do
+              local _, isid = try(getSpell, id)
+              if safeNum(isid, 0) == sid then
+                return { key = k, dur = d.bucket == "bandage" and 60 or 120 }
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  return nil
+end
+
+local function recordCastSpell(spellID)
+  local now = safeNum(try(GetTime), 0)
+  if hidden(spellID) then
+    AP.lastCastAt = now
+    if AP.lastDrop and (now - AP.lastDrop.at) <= 1.5 then
+      AP.castCdUntil[AP.lastDrop.key] = now + AP.lastDrop.dur
+      AP.lastDrop = nil
+    end
+    return
+  end
+  local sid = safeNum(spellID, 0)
+  if sid > 0 then
+    local hit = matchItemSpell(sid)
+    if hit and hit.key then
+      AP.castCdUntil[hit.key] = now + hit.dur
+      if hit.also then AP.castCdUntil[hit.also] = now + hit.dur end
+      AP.lastDrop = nil
+    end
+  end
+end
+
+local function detectCastConsumption()
+  local now = safeNum(try(GetTime), 0)
+  local recentSecretCast = AP.lastCastAt and AP.lastCastAt > 0 and (now - AP.lastCastAt) <= 1.5
+  local getCount = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
+  if type(getCount) ~= "function" then return end
+  for _, slot in ipairs(SLOTS) do
+    if not slot.bagKind then
+      for _, d in ipairs(ordered(slot.key)) do
+        if not d.spell and CHAINS[d.bucket] then
+          local k = bucketCdKey(slot.key, d.bucket)
+          if k then
+            for _, id in ipairs(d.ids) do
+              local prev = AP.lastCount[id]
+              local cur = safeNum(try(getCount, id), nil)
+              if prev and prev > 0 and cur and cur < prev then
+                local dur = d.bucket == "bandage" and 60 or 120
+                if recentSecretCast then AP.castCdUntil[k] = now + dur
+                else AP.lastDrop = { key = k, dur = dur, at = now } end
+              elseif prev and cur and cur > prev and AP.lastDrop and AP.lastDrop.key == k then
+                AP.lastDrop = nil
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
 
 local SPELL_EVENTS = { PLAYER_LOGIN = true, PLAYER_ENTERING_WORLD = true, SPELLS_CHANGED = true, LEARNED_SPELL_IN_TAB = true }
 local COOLDOWN_EVENTS = { SPELL_UPDATE_COOLDOWN = true, BAG_UPDATE_COOLDOWN = true }
+local BAG_EVENTS = { BAG_UPDATE = true, BAG_UPDATE_DELAYED = true, BAG_UPDATE_COOLDOWN = true }
 local SETTLE_EVENTS = {
   BAG_UPDATE = true, BAG_UPDATE_DELAYED = true, BAG_UPDATE_COOLDOWN = true,
   SPELL_UPDATE_COOLDOWN = true, UNIT_SPELLCAST_SUCCEEDED = true, PLAYER_REGEN_ENABLED = true,
@@ -1585,8 +1867,20 @@ local function settleSoon()
   end)
 end
 
-function AP.event(event, arg1)
-  if event == "UNIT_SPELLCAST_SUCCEEDED" and (hidden(arg1) or arg1 ~= "player") then return end
+function AP.onPlayerCast(arg1, arg2, arg3)
+  recordCastSpell(arg3)
+  AP.found = nil
+  AP.refresh()
+  AP.drawSoon()
+  settleSoon()
+end
+
+function AP.event(event, arg1, arg2, arg3)
+  if event == "UNIT_SPELLCAST_SUCCEEDED" then
+    if hidden(arg1) or arg1 ~= "player" then return end
+    return AP.onPlayerCast(arg1, arg2, arg3)
+  end
+  if BAG_EVENTS[event] then detectCastConsumption() end
   if SPELL_EVENTS[event] then AP.spellKnown = {} end
   if not COOLDOWN_EVENTS[event] then AP.found = nil end
   AP.refresh()
@@ -1606,8 +1900,18 @@ local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "BAG_UPDATE", "BAG_UPDATE_DELAYED",
     "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN", "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA",
-    "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "GET_ITEM_INFO_RECEIVED", "UNIT_SPELLCAST_SUCCEEDED" }) do
+    "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "GET_ITEM_INFO_RECEIVED", "UNIT_SPELLCAST_SUCCEEDED",
+    "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
-  ev:SetScript("OnEvent", function(_, event, arg1) pcall(AP.event, event, arg1) end)
+  ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3) pcall(AP.event, event, arg1, arg2, arg3) end)
+end
+
+-- Player-only unit event filter so casts whose unit arg is secret (WoW Forever 12.0) are still caught.
+local evMine = newFrame("Frame")
+if evMine and type(evMine.RegisterUnitEvent) == "function" then
+  pcall(evMine.RegisterUnitEvent, evMine, "UNIT_SPELLCAST_SUCCEEDED", "player")
+  evMine:SetScript("OnEvent", function(_, _, arg1, arg2, arg3)
+    if hidden(arg1) then pcall(AP.onPlayerCast, arg1, arg2, arg3) end
+  end)
 end

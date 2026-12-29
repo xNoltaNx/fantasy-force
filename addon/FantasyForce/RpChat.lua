@@ -3363,7 +3363,9 @@ if type(SlashCmdList) == "table" then
           said = "Smart Buffs menu isn't loaded here."
         end
       elseif p.verb == "pots" then
-        if ns.autoPots and type(ns.autoPots.togglePanel) == "function" then
+        if ns.autoPots and type(ns.autoPots.command) == "function" then
+          ns.autoPots.command(p.rest)
+        elseif ns.autoPots and type(ns.autoPots.togglePanel) == "function" then
           ns.autoPots.togglePanel()
         else
           said = "Auto-Potions isn't loaded here."
