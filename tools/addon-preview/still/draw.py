@@ -555,10 +555,12 @@ def draw_frame(n):
             fill((x0 - S, y0 - S, x1 + S, y1 + S), (16, 14, 12, 220), a, radius=2, outline=(96, 82, 58, 220), width=1)
         return
     if "InputBoxTemplate" in tp or (n.get("k") == "EditBox" and "SearchBox" not in tp):
-        fill((x0 - 5 * S * sc, y0, x1, y1), (8, 7, 6, 235), a, radius=3 * sc, outline=(104, 84, 56, 255), width=1)
+        if "InputBoxTemplate" in tp:
+            fill((x0 - 5 * S * sc, y0, x1, y1), (8, 7, 6, 235), a, radius=3 * sc, outline=(104, 84, 56, 255), width=1)
         if n.get("txt"):
-            draw_text({"x": n["x"], "y": n["y"], "w": n["w"] - 4 * sc, "h": n["h"], "text": n["txt"],
-                       "font": n.get("font") or "ChatFontNormal", "jh": "LEFT", "a": a, "fw": True, "nw": True, "sc": sc})
+            jh = n.get("jh") or "LEFT"
+            draw_text({"x": n["x"], "y": n["y"], "w": n["w"] - (4 * sc if jh == "LEFT" else 0), "h": n["h"], "text": n["txt"],
+                       "font": n.get("font") or "ChatFontNormal", "jh": jh, "a": a, "fw": True, "nw": True, "sc": sc})
         return
     if tp == "PortraitNineSlice":  # a portrait window's gold-trimmed edge; its dark fill is its own Bg texture
         fill(b, (0, 0, 0, 0), a, outline=(96, 72, 36, 255), width=2)

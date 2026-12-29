@@ -5257,6 +5257,72 @@ function FakeGame.checkSkillUps(client, rows, field, own)
   return seen
 end
 
+-- Modern Forever Slate recipe list rows (prof-studio, cooking-ui, firstaid-ui): each shown row is 24px single-line
+-- with a 3x14 vertical difficulty colour pip (row.diffPip), crisp ivory-white name (dimmed when uncraftable), hidden
+-- row icon/sub, bare right-aligned craftable count, and zero horizontal overlaps across pip, name, star, AD, count.
+function FakeGame.checkDiffPips(client, rows, field)
+  local PIPS = client.ns.btnSkin.SLATE and client.ns.btnSkin.SLATE.diffPips
+  assert(type(PIPS) == "table", "BS.SLATE.diffPips palette must exist")
+  local seen, left = {}, nil
+  for i, row in ipairs(rows) do
+    local rec = row.recipe
+    if rec and row:IsShown() then
+      local diff, ready, picked = rec[field], (rec.numAvailable or 0) > 0, row.pickBar:IsShown()
+      local what = "row " .. i .. " (" .. tostring(rec.name) .. ", " .. tostring(diff) .. (ready and "" or ", mats short") .. ")"
+      assert(row:GetHeight() == 24, what .. ": 24px single-line row, got " .. tostring(row:GetHeight()))
+      assert(row.diffPip ~= nil and row.diffPip:IsShown(), what .. ": shows 3x14 difficulty pip")
+      assert(row.diffPip:GetWidth() == 3 and row.diffPip:GetHeight() == 14, what .. ": diffPip is 3x14")
+      local want = PIPS[diff] or PIPS.trivial
+      local got = row.diffPip._colorTex
+      assert(got and math.abs(got[1] - want[1]) < 0.02 and math.abs(got[2] - want[2]) < 0.02 and math.abs(got[3] - want[3]) < 0.02,
+        what .. ": diffPip colour matches " .. tostring(diff))
+      assert(not (row.icon and row.icon:IsShown()), what .. ": noisy row icon hidden")
+      assert(not (row.sub and row.sub:IsShown()), what .. ": 2nd-line subtitle hidden")
+      if not picked and not ready then
+        assert(row.name:GetAlpha() < 0.7, what .. ": uncraftable row dimmed, got alpha " .. tostring(row.name:GetAlpha()))
+      else
+        assert(row.name:GetAlpha() >= 0.85, what .. ": craftable/selected row bright, got alpha " .. tostring(row.name:GetAlpha()))
+      end
+      local pipL, _, pipW = FakeGame.rect(client, row.diffPip)
+      local nameL, _, nameW = FakeGame.rect(client, row.name)
+      assert(pipL + pipW <= nameL + 0.5, what .. ": diffPip strictly left of name")
+      left = left or nameL
+      assert(math.abs(left - nameL) < 0.5, what .. ": recipe names line up")
+      if row.badge and row.badge:IsShown() then
+        local badgeL = FakeGame.rect(client, row.badge)
+        assert(nameL + nameW <= badgeL + 0.5, what .. ": name clears craftable count")
+        assert(not (row.badge.bg and row.badge.bg:IsShown()), what .. ": craftable count is bare (no box bg)")
+      end
+      seen[diff .. (ready and "+" or "-")] = true
+    end
+  end
+  return seen
+end
+
+-- Director Note 1: header Skill Bar centered directly under top sign art (abs(barCenterX - winCenterX) <= 1.5),
+-- keeping Blizzard flipbook / BarFill.tga textured fills, clear of header title, right buttons, and utility strip.
+function FakeGame.checkCenteredSkillBar(client, w, what)
+  local fl, _, fw = FakeGame.rect(client, w.frame)
+  local kl, kb, kw = FakeGame.rect(client, w.skillBar)
+  local winCenterX = fl + fw / 2
+  local barCenterX = kl + kw / 2
+  assert(math.abs(barCenterX - winCenterX) <= 1.5,
+    string.format("%s: skillBar centered under top art (barCenterX=%.1f vs winCenterX=%.1f)", what, barCenterX, winCenterX))
+  local skin = w.skillBar._ffBarSkin
+  assert(skin ~= nil, what .. ": skillBar skinned via BS.skinBar")
+  local hasTex = (skin.gameArt ~= nil and w.skillFill and tostring(w.skillFill:GetAtlas() or "") ~= "")
+    or (w.skillFill and w.skillFill:GetTexture() == client.ns.btnSkin.TEX_BAR_FILL)
+  assert(hasTex, what .. ": skillBar keeps textured fill (Blizzard flipbook or BarFill.tga)")
+  local tl, _, tw = FakeGame.rect(client, w.titleText)
+  local bl = FakeGame.rect(client, w.blizzardBtn)
+  assert(tl + tw <= kl + 0.5, what .. ": skillBar clears title on left")
+  assert(kl + kw <= bl - 6, what .. ": skillBar clears Blizzard UI button on right")
+  if w.search then
+    local _, sb, _, sh = FakeGame.rect(client, w.search)
+    assert(sb + sh <= kb + 0.5, what .. ": skillBar sits cleanly above utility strip")
+  end
+end
+
 -- A measure that knows a font's size (the "@file|size" fonts an addon makes; 12 for the game's font objects): a
 -- character half the size wide, a line 1.15 times the size tall, wrapped at wrapW. Coarser than the game's, but on the
 -- large side, so a margin it passes is one the game has.

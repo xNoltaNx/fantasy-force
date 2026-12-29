@@ -21,73 +21,75 @@ local PS = {}
 ns.profStudio = PS
 
 PS.WIN_W, PS.WIN_H = 840, 592
-PS.LIST_ROWS, PS.LIST_ROW_H, PS.LIST_ROW_GAP = 8, 36, 2
-PS.MAX_REAGENTS = 5
--- Reagent well: 26u header + 4 * 22u pitch + 21u row = 135u of rows; 142 leaves 3u above the 4u nested rail
-PS.REAGENT_BOX_H = 142
-PS.SAFE_L, PS.SAFE_R = 66, 774
-PS.TOP_STRIP_X = PS.SAFE_L + 12 -- the workbench tabs, off the painted frame's inner edge
-PS.PROF_TABS_Y = -170 -- the profession tabs: beside the wells, under every frame's corner plates and clasps
-PS.TOP_STRIP_Y = -91
+PS.LIST_ROWS, PS.LIST_ROW_H, PS.LIST_ROW_GAP = 16, 24, 1
+PS.MAX_REAGENTS = 6
+PS.REAGENT_ROW_H, PS.REAGENT_ROW_GAP = 34, 4
+-- Spacious single-column reagents: 24u header + 6 * 38u - 4u gap = 248u
+PS.REAGENT_BOX_H = 248
+PS.SAFE_L, PS.SAFE_R = 14, 826
+PS.TOP_STRIP_X = 14
+PS.PROF_TABS_Y = -114
+PS.TOP_STRIP_Y = -70
 
 PS.GLOW_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorGlow"
 PS.RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorRing"
 PS.TWINKLE_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorTwinkle"
 PS.DEFAULT_ICON = "Interface\\Icons\\Trade_BlackSmithing"
 
-local SIGN_BASE_X, SIGN_BASE_Y = 0, -28
-local DANGLE_BASE_X, DANGLE_BASE_Y = 22, -28
+local SIGN_BASE_X, SIGN_BASE_Y = 0, -18
+local DANGLE_BASE_X, DANGLE_BASE_Y = 24, -6
 
 local SKILL_PRIO = { optimal = 4, medium = 3, easy = 2, trivial = 1 }
 local DIFF_FROM_NUM = { [0] = "optimal", [1] = "medium", [2] = "easy", [3] = "trivial" }
 
--- High-contrast default palette (>= 7:1 legibility on dark studio grounds); themes override accents cleanly.
+-- Modern Forever Slate default palette; buildSlateStyle derives each profession's accent tokens cleanly.
 local BASE_STYLE = {
-  trayFill    = { 0.055, 0.048, 0.044, 0.90 },
-  trayEdge    = { 0.56, 0.45, 0.26, 0.92 },
-  bannerBg    = { 0.16, 0.11, 0.08, 0.96, to = { 0.09, 0.07, 0.055, 0.96 }, across = true },
-  bannerRule  = { 0.72, 0.58, 0.30, 0.92 },
-  accentBar   = { 0.90, 0.68, 0.28, 1.00 },
-  goldBar     = { 0.94, 0.78, 0.34, 1.00 },
-  skillFill   = { 0.12, 0.36, 0.22, 0.94, to = { 0.22, 0.54, 0.32, 0.94 }, across = true },
-  progFill    = { 0.14, 0.46, 0.28, 0.96, to = { 0.34, 0.78, 0.50, 0.96 }, across = true },
-  rowOdd      = { 0.085, 0.072, 0.062, 0.92 },
-  rowEven     = { 0.060, 0.050, 0.044, 0.92 },
-  rowLine     = { 0.52, 0.42, 0.26, 0.36 },
-  hoverFill   = { 0.92, 0.76, 0.38, 0.16 },
-  pickFill    = { 0.24, 0.15, 0.09, 0.98, to = { 0.13, 0.09, 0.06, 0.96 }, across = true },
-  secHead     = { 0.16, 0.11, 0.075, 0.96, to = { 0.09, 0.065, 0.048, 0.96 }, across = true },
-  goldTitle   = { 1.00, 0.90, 0.48 },
-  ivory       = { 0.96, 0.92, 0.84 },
-  softSilver  = { 0.84, 0.80, 0.72 },
-  mutedDim    = { 0.74, 0.70, 0.63 },
-  emeraldText = { 0.56, 0.96, 0.68 },
-  coralText   = { 1.00, 0.66, 0.58 },
-  glowRgb     = { 0.88, 0.84, 0.54 },
-  ringRgb     = { 0.94, 0.82, 0.46 },
-  pillActive   = { fill = { 0.32, 0.14, 0.09, 0.98 }, edge = { 0.94, 0.78, 0.36, 1 }, text = { 1.00, 0.94, 0.56 } },
-  pillQuiet    = { fill = { 0.14, 0.115, 0.090, 0.96 }, edge = { 0.74, 0.60, 0.34, 0.96 }, text = { 0.98, 0.94, 0.82 } },
-  pillIdle     = { fill = { 0.095, 0.078, 0.065, 0.96 }, edge = { 0.52, 0.42, 0.26, 0.94 }, text = { 0.92, 0.88, 0.78 } },
-  cdReady      = { fill = { 0.06, 0.21, 0.11, 0.98 }, edge = { 0.44, 0.86, 0.54, 1.00 }, text = { 0.76, 1.00, 0.82 } },
-  cdWait       = { fill = { 0.16, 0.11, 0.06, 0.96 }, edge = { 0.76, 0.58, 0.28, 0.96 }, text = { 0.96, 0.88, 0.66 } },
-  asksBadge    = { fill = { 0.26, 0.14, 0.05, 0.98 }, edge = { 0.96, 0.74, 0.30, 1.00 }, text = { 1.00, 0.94, 0.60 } },
-  adBadgeMuted = { fill = { 0.11, 0.090, 0.070, 0.78 }, edge = { 0.58, 0.46, 0.28, 0.64 }, text = { 0.86, 0.78, 0.56 } },
-  matReady    = { fill = { 0.10, 0.082, 0.066, 0.96 }, edge = { 0.76, 0.62, 0.32, 0.96 }, text = { 0.96, 0.92, 0.84 }, count = { 1.00, 0.90, 0.48 } },
-  matPicked   = { fill = { 0.28, 0.14, 0.09, 0.98 }, edge = { 0.96, 0.80, 0.38, 1.00 }, text = { 1.00, 0.96, 0.88 }, count = { 1.00, 0.94, 0.52 } },
-  matEmpty    = { fill = { 0.068, 0.056, 0.048, 0.94 }, edge = { 0.36, 0.30, 0.22, 0.86 }, text = { 0.76, 0.72, 0.64 }, count = { 0.76, 0.72, 0.64 } },
-  btnPrimary  = { fill = { 0.32, 0.13, 0.08, 0.98 }, edge = { 0.90, 0.74, 0.34, 0.98 }, text = { 1.00, 0.92, 0.50 } },
-  btnEmerald  = { fill = { 0.07, 0.22, 0.13, 0.98 }, edge = { 0.46, 0.84, 0.56, 0.98 }, text = { 0.84, 1.00, 0.88 } },
-  btnBronze   = { fill = { 0.20, 0.13, 0.08, 0.98 }, edge = { 0.76, 0.60, 0.30, 0.96 }, text = { 1.00, 0.90, 0.50 } },
-  btnAction   = { fill = { 0.22, 0.10, 0.34, 0.98 }, edge = { 0.84, 0.66, 0.98, 0.98 }, text = { 0.98, 0.92, 1.00 } },
-  btnDisabled = { fill = { 0.085, 0.070, 0.058, 0.94 }, edge = { 0.36, 0.30, 0.22, 0.88 }, text = { 0.74, 0.70, 0.62 } },
-  badgeReady  = { fill = { 0.06, 0.18, 0.10, 0.98 }, edge = { 0.38, 0.78, 0.50, 1 }, text = { 0.68, 0.98, 0.76 } },
-  badgeZero   = { fill = { 0.09, 0.075, 0.062, 0.96 }, edge = { 0.40, 0.34, 0.26, 0.92 }, text = { 0.78, 0.74, 0.66 } },
-  badgeShort  = { fill = { 0.24, 0.07, 0.06, 0.98 }, edge = { 0.82, 0.34, 0.30, 1 }, text = { 1.00, 0.76, 0.70 } },
+  trayFill     = { 0.059, 0.071, 0.094, 0.98 },
+  trayEdge     = { 0.153, 0.176, 0.227, 1.00 },
+  bannerBg     = { 0.086, 0.102, 0.137, 0.00 },
+  bannerRule   = { 0.157, 0.188, 0.251, 0.92 },
+  accentBar    = { 0.275, 0.788, 0.471, 1.00 },
+  goldBar      = { 0.275, 0.788, 0.471, 0.95 },
+  skillFill    = { 0.12, 0.36, 0.22, 0.96, to = { 0.22, 0.56, 0.34, 0.96 }, across = true },
+  progFill     = { 0.14, 0.44, 0.28, 0.96, to = { 0.32, 0.76, 0.48, 0.96 }, across = true },
+  rowOdd       = { 0.059, 0.071, 0.094, 0.00 },
+  rowEven      = { 0.074, 0.086, 0.114, 0.42 },
+  rowLine      = { 0.141, 0.165, 0.220, 0.35 },
+  hoverFill    = { 0.92, 0.95, 1.00, 0.07 },
+  pickFill     = { 0.275, 0.788, 0.471, 0.16 },
+  secHead      = { 0.082, 0.098, 0.133, 0.98 },
+  goldTitle    = { 0.949, 0.957, 0.976 },
+  ivory        = { 0.902, 0.922, 0.961 },
+  softSilver   = { 0.612, 0.651, 0.729 },
+  mutedDim     = { 0.549, 0.584, 0.651 },
+  emeraldText  = { 0.427, 0.890, 0.596 },
+  coralText    = { 1.000, 0.490, 0.439 },
+  glowRgb      = { 0.275, 0.788, 0.471 },
+  ringRgb      = { 0.74, 0.94, 0.62 },
+  pillActive   = { fill = { 0.130, 0.250, 0.180, 0.98 }, edge = { 0.275, 0.788, 0.471, 0.95 }, text = { 0.96, 0.98, 1.00 }, active = true },
+  pillQuiet    = { fill = { 0.125, 0.149, 0.200, 0.98 }, edge = { 0.275, 0.788, 0.471, 0.90 }, text = { 0.94, 0.96, 1.00 }, active = true },
+  pillIdle     = { fill = { 0.094, 0.114, 0.153, 0.96 }, edge = { 0.180, 0.212, 0.278, 0.96 }, text = { 0.667, 0.714, 0.800 }, active = false },
+  cdReady      = { fill = { 0.071, 0.176, 0.125, 0.96 }, edge = { 0.275, 0.725, 0.471, 0.92 }, text = { 0.471, 0.929, 0.659 } },
+  cdWait       = { fill = { 0.165, 0.133, 0.082, 0.96 }, edge = { 0.640, 0.490, 0.250, 0.92 }, text = { 0.940, 0.830, 0.560 } },
+  asksBadge    = { fill = { 0.188, 0.137, 0.075, 0.96 }, edge = { 0.820, 0.600, 0.260, 0.94 }, text = { 0.980, 0.880, 0.580 } },
+  adBadgeMuted = { fill = { 0.149, 0.176, 0.239, 0.96 }, edge = { 0.243, 0.286, 0.376, 0.90 }, text = { 0.847, 0.753, 0.478 } },
+  matReady     = { fill = { 0.098, 0.118, 0.157, 0.96 }, edge = { 0.212, 0.251, 0.329, 0.96 }, text = { 0.86, 0.90, 0.96 }, count = { 0.96, 0.84, 0.48 } },
+  matPicked    = { fill = { 0.130, 0.250, 0.180, 0.98 }, edge = { 0.275, 0.788, 0.471, 0.96 }, text = { 0.98, 0.99, 1.00 }, count = { 1.00, 0.92, 0.56 } },
+  matEmpty     = { fill = { 0.075, 0.088, 0.116, 0.94 }, edge = { 0.153, 0.180, 0.235, 0.88 }, text = { 0.58, 0.63, 0.72 }, count = { 0.58, 0.63, 0.72 } },
+  btnPrimary   = { fill = { 0.165, 0.365, 0.245, 0.98 }, edge = { 0.275, 0.788, 0.471, 0.98 }, text = { 0.98, 0.99, 1.00 } },
+  btnEmerald   = { fill = { 0.118, 0.141, 0.188, 0.98 }, edge = { 0.243, 0.286, 0.376, 0.96 }, text = { 0.90, 0.93, 0.98 } },
+  btnTracked   = { fill = { 0.075, 0.200, 0.133, 0.98 }, edge = { 0.298, 0.788, 0.490, 0.96 }, text = { 0.78, 0.98, 0.86 } },
+  btnBronze    = { fill = { 0.106, 0.125, 0.165, 0.98 }, edge = { 0.216, 0.255, 0.333, 0.96 }, text = { 0.88, 0.91, 0.96 } },
+  btnAction    = { fill = { 0.165, 0.118, 0.255, 0.98 }, edge = { 0.706, 0.478, 1.000, 0.95 }, text = { 0.96, 0.93, 1.00 } },
+  btnDisabled  = { fill = { 0.078, 0.090, 0.118, 0.94 }, edge = { 0.157, 0.184, 0.243, 0.88 }, text = { 0.58, 0.63, 0.72 } },
+  badgeReady   = { fill = { 0.071, 0.173, 0.122, 0.94 }, edge = { 0.220, 0.540, 0.360, 0.90 }, text = { 0.427, 0.890, 0.596 } },
+  badgeZero    = { fill = { 0.098, 0.114, 0.153, 0.94 }, edge = { 0.196, 0.231, 0.302, 0.90 }, text = { 0.612, 0.651, 0.729 } },
+  badgeShort   = { fill = { 0.200, 0.082, 0.086, 0.94 }, edge = { 0.620, 0.260, 0.260, 0.90 }, text = { 1.000, 0.490, 0.439 } },
   diff = {
-    optimal = { label = "Optimal", fill = { 0.26, 0.12, 0.04, 0.98 }, edge = { 0.94, 0.58, 0.24, 1 }, text = { 1.00, 0.82, 0.50 } },
-    medium  = { label = "Medium",  fill = { 0.24, 0.19, 0.04, 0.98 }, edge = { 0.92, 0.80, 0.28, 1 }, text = { 1.00, 0.92, 0.54 } },
-    easy    = { label = "Easy",    fill = { 0.06, 0.18, 0.10, 0.98 }, edge = { 0.38, 0.78, 0.50, 1 }, text = { 0.68, 0.98, 0.76 } },
-    trivial = { label = "Trivial", fill = { 0.11, 0.095, 0.080, 0.98 }, edge = { 0.52, 0.44, 0.34, 1 }, text = { 0.88, 0.84, 0.76 } },
+    optimal = { label = "Optimal", fill = { 0.22, 0.12, 0.06, 0.94 }, edge = { 0.76, 0.44, 0.18, 0.90 }, text = { 1.00, 0.65, 0.32 } },
+    medium  = { label = "Medium",  fill = { 0.20, 0.17, 0.06, 0.94 }, edge = { 0.70, 0.60, 0.20, 0.90 }, text = { 0.95, 0.83, 0.35 } },
+    easy    = { label = "Easy",    fill = { 0.07, 0.18, 0.11, 0.94 }, edge = { 0.24, 0.58, 0.36, 0.90 }, text = { 0.43, 0.89, 0.60 } },
+    trivial = { label = "Trivial", fill = { 0.10, 0.12, 0.16, 0.94 }, edge = { 0.22, 0.26, 0.34, 0.90 }, text = { 0.61, 0.65, 0.73 } },
   },
 }
 
@@ -260,12 +262,45 @@ local function clickSound()
   try(PlaySound, kit, "SFX")
 end
 
-local function mergeStyle(pal)
+local function buildSlateStyle(entry)
   local out = {}
   for k, v in pairs(BASE_STYLE) do out[k] = v end
-  if type(pal) == "table" then
-    for k, v in pairs(pal) do out[k] = v end
-  end
+  local pal = type(entry) == "table" and type(entry.palette) == "table" and entry.palette or {}
+  local acc = (type(entry) == "table" and entry.accentRgb)
+    or (ns.btnSkin and ns.btnSkin.slateAccent and entry and ns.btnSkin.slateAccent(entry.key))
+    or { 0.275, 0.788, 0.471 }
+  local ar, ag, ab = acc[1] or 0.275, acc[2] or 0.788, acc[3] or 0.471
+  out.accentRgb = { ar, ag, ab }
+  out.accentBar = { ar, ag, ab, 1.00 }
+  out.goldBar   = { ar, ag, ab, 0.95 }
+  out.pickFill  = { ar, ag, ab, 0.16 }
+  out.glowRgb   = pal.glowRgb or { ar, ag, ab }
+  out.ringRgb   = pal.ringRgb or { ar, ag, ab }
+  out.skillFill = pal.skillFill or { ar * 0.45, ag * 0.45, ab * 0.45, 0.96, to = { ar * 0.82, ag * 0.82, ab * 0.82, 0.96 }, across = true }
+  out.progFill  = pal.progFill or { ar * 0.42, ag * 0.42, ab * 0.42, 0.96, to = { min(1, ar * 0.90), min(1, ag * 0.90), min(1, ab * 0.90), 0.96 }, across = true }
+  out.pillActive = {
+    fill = { ar * 0.22 + 0.068, ag * 0.22 + 0.080, ab * 0.22 + 0.102, 0.98 },
+    edge = { ar, ag, ab, 0.95 },
+    text = { 0.96, 0.98, 1.00 },
+    active = true,
+  }
+  out.pillQuiet = {
+    fill = { 0.125, 0.149, 0.200, 0.98 },
+    edge = { ar * 0.85, ag * 0.85, ab * 0.85, 0.92 },
+    text = { 0.94, 0.96, 1.00 },
+    active = true,
+  }
+  out.matPicked = {
+    fill = { ar * 0.22 + 0.068, ag * 0.22 + 0.080, ab * 0.22 + 0.102, 0.98 },
+    edge = { ar, ag, ab, 0.96 },
+    text = { 0.98, 0.99, 1.00 },
+    count = { 1.00, 0.92, 0.56 },
+  }
+  out.btnPrimary = {
+    fill = { ar * 0.36 + 0.06, ag * 0.36 + 0.07, ab * 0.36 + 0.09, 0.98 },
+    edge = { ar, ag, ab, 0.98 },
+    text = { 0.98, 0.99, 1.00 },
+  }
   return out
 end
 
@@ -304,7 +339,7 @@ function PS.register(theme)
     entry.crestTex = entry.crestTex or (prefix .. "Crest")
     entry.dangleTex = entry.dangleTex or (prefix .. "Dangle")
   end
-  entry.style = mergeStyle(entry.palette)
+  entry.style = buildSlateStyle(entry)
   if type(entry.matchNames) ~= "table" or #entry.matchNames == 0 then
     entry.matchNames = { entry.spell:lower(), key }
   end
@@ -1971,28 +2006,18 @@ local function paintBox(f, fillC, edgeC)
   return bg, edges
 end
 
-local function paintTray(f, st)
-  if ns.btnSkin and ns.btnSkin.skinSubPanel then
-    local sk = ns.btnSkin.skinSubPanel(f, {
-      fill = st.trayFill,
-      edge = st.trayEdge,
-      cornerSize = 18,
-      inset = 6,
+local function paintTray(f, st, opts)
+  opts = type(opts) == "table" and opts or {}
+  if ns.btnSkin and ns.btnSkin.skinSlatePane then
+    local sk = ns.btnSkin.skinSlatePane(f, {
+      fill = opts.fill or st.trayFill,
+      edge = opts.edge or st.trayEdge,
+      glowRgb = opts.glowRgb,
+      glowAlpha = opts.glowAlpha,
     })
-    return sk and sk.fillTex, sk and sk.frameSlice
+    return sk and sk.bg, sk and sk.edges
   end
-  local bg, edges = paintBox(f, st.trayFill, st.trayEdge)
-  local inTop = f:CreateTexture(nil, "BACKGROUND", nil, -4)
-  ui.paint(inTop, { 0.01, 0.008, 0.006, 0.85 })
-  inTop:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
-  inTop:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
-  inTop:SetHeight(1)
-  local inBot = f:CreateTexture(nil, "BACKGROUND", nil, -4)
-  ui.paint(inBot, { 0.44, 0.34, 0.20, 0.42 })
-  inBot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
-  inBot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
-  inBot:SetHeight(1)
-  return bg, edges
+  return paintBox(f, opts.fill or st.trayFill, opts.edge or st.trayEdge)
 end
 
 local function makeAddTex(parent, path, layer, sub, r, g, b)
@@ -2069,6 +2094,7 @@ local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tip
   if ns.btnSkin then
     ns.btnSkin.skinButton(b, {
       kind = "button",
+      slate = true,
       hero = isHero and true or false,
       fontSize = isHero and 15 or nil,
       fill = b._styleOn.fill,
@@ -2087,7 +2113,7 @@ local function makeCraftBtn(parent, w, h, label, styleOn, onClick, tipTitle, tip
   return b
 end
 
-local function makePill(parent, w, h, text, st, onClick, tipTitle, tipText)
+local function makePill(parent, w, h, text, st, onClick, tipTitle, tipText, isUnderline)
   local b = x.newFrame("Button", nil, parent)
   if not b then return nil end
   b:SetSize(w, h)
@@ -2100,9 +2126,12 @@ local function makePill(parent, w, h, text, st, onClick, tipTitle, tipText)
   if ns.btnSkin then
     ns.btnSkin.skinButton(b, {
       kind = "pill",
+      slate = not isUnderline,
+      underline = isUnderline and true or false,
       fill = st.pillIdle.fill,
       edge = st.pillIdle.edge,
       text = st.pillIdle.text,
+      active = false,
       label = b.label,
     })
   else
@@ -2172,7 +2201,7 @@ local function makeBorderedIcon(parent, size, defaultTex)
   f:SetSize(size, size)
   f.border = f:CreateTexture(nil, "BACKGROUND")
   f.border:SetAllPoints()
-  ui.paint(f.border, { 0.68, 0.54, 0.28, 1 })
+  ui.paint(f.border, { 0.235, 0.275, 0.353, 1.00 })
   f.tex = f:CreateTexture(nil, "ARTWORK")
   f.tex:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
   f.tex:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
@@ -2498,10 +2527,14 @@ local function stepThemeFx(w, phase, intensity, flareU)
   end
 end
 
+local function signRestY(w)
+  return (w and w.theme and safeNum(w.theme.signBaseY, nil)) or SIGN_BASE_Y
+end
+
 local function restoreSignRest(w)
   if w and w.signWrap and w.frame then
     w.signWrap:ClearAllPoints()
-    w.signWrap:SetPoint("BOTTOM", w.frame, "TOP", SIGN_BASE_X, SIGN_BASE_Y)
+    w.signWrap:SetPoint("BOTTOM", w.frame, "TOP", SIGN_BASE_X, signRestY(w))
   end
   if w and w.signTex then try(w.signTex.SetRotation, w.signTex, 0) end
 end
@@ -2570,7 +2603,7 @@ local function updateTrackMatsBtn(w, show)
   local r = w.selectedRecipe
   local tracked = isRecipeMatsTracked(r)
   w.trackMatsBtn._tracked = tracked
-  local btnStyle = tracked and st.btnEmerald or st.btnBronze
+  local btnStyle = tracked and (st.btnTracked or st.btnEmerald) or st.btnBronze
   w.trackMatsBtn._styleOn = btnStyle
   if w.trackMatsBtn.labelText then
     ns.btnSkin.setTextIf(w.trackMatsBtn.labelText, tracked and "Tracking Mats (click to clear)" or "Track Missing Mats")
@@ -2785,7 +2818,7 @@ local function stepWindowAnim(w, dt)
       local amp = isLev and 4.4 or 2.2
       local bob = sin(cs.phase * (isLev and 2.2 or 2.6))
       w.signWrap:ClearAllPoints()
-      w.signWrap:SetPoint("BOTTOM", w.frame, "TOP", SIGN_BASE_X, SIGN_BASE_Y + amp * bob)
+      w.signWrap:SetPoint("BOTTOM", w.frame, "TOP", SIGN_BASE_X, signRestY(w) + amp * bob)
       if w.signTex then try(w.signTex.SetRotation, w.signTex, (isLev and 0.025 or 0.018) * bob) end
     end
   elseif a.themeFlare then
@@ -2914,7 +2947,7 @@ local function stepWindowAnim(w, dt)
       local dy = 5.8 * sin(u * pi * 2.5) * decay
       local rot = 0.055 * sin(u * pi * 2.5) * decay
       w.signWrap:ClearAllPoints()
-      w.signWrap:SetPoint("BOTTOM", w.frame, "TOP", SIGN_BASE_X + dx, SIGN_BASE_Y + dy)
+      w.signWrap:SetPoint("BOTTOM", w.frame, "TOP", SIGN_BASE_X + dx, signRestY(w) + dy)
       if w.signTex then try(w.signTex.SetRotation, w.signTex, rot) end
     else
       restoreSignRest(w)
@@ -3348,6 +3381,7 @@ function TGT.buildPicker(w, ctrlBox, baseLvl, drag, signWrap)
   if ns.btnSkin then
     ns.btnSkin.skinButton(btn, {
       kind = "pill",
+      slate = true,
       fill = st.pillIdle.fill,
       edge = st.pillIdle.edge,
       text = st.ivory,
@@ -3381,7 +3415,7 @@ function TGT.buildPicker(w, ctrlBox, baseLvl, drag, signWrap)
   w.targetBtn, w.targetIcon, w.targetName, w.targetTag, w.targetChevron = btn, ic, nm, tag, chev
 
   local applyBtn = makeCraftBtn(
-    targetRow, TGT.APPLY_W, TGT.ROW_H, "Apply (0)", st.btnEmerald, nil, nil, nil,
+    targetRow, TGT.APPLY_W, TGT.ROW_H, "Apply (0)", st.btnTracked or st.btnEmerald, nil, nil, nil,
     "FantasyForceProfTargetApply_" .. w.theme.key
   )
   if applyBtn then
@@ -3453,7 +3487,11 @@ function TGT.buildPicker(w, ctrlBox, baseLvl, drag, signWrap)
     try(menu.SetFrameLevel, menu, baseLvl + 40)
     try(menu.SetClampedToScreen, menu, true)
     menu:EnableMouse(true)
-    paintBox(menu, { 0.045, 0.040, 0.036, 0.98 }, st.trayEdge or { 0.72, 0.58, 0.30, 0.96 })
+    if ns.btnSkin and ns.btnSkin.skinSlatePane then
+      ns.btnSkin.skinSlatePane(menu, { fill = { 0.059, 0.071, 0.094, 0.99 }, edge = { 0.220, 0.259, 0.341, 1.00 } })
+    else
+      paintBox(menu, { 0.059, 0.071, 0.094, 0.99 }, { 0.220, 0.259, 0.341, 1.00 })
+    end
     menu:Hide()
     w.targetMenu = menu
     w.targetMenuEmpty = menu:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -3616,17 +3654,18 @@ end
 
 local function makeRecipeRow(w, i)
   local st = w.theme.style
-  local rowW = w.leftW - 24
+  local rowW = w.leftW - 12
+  local topY = w.listTopY or -8
   local r = x.newFrame("Button", nil, w.leftWell)
   if not r then return nil end
   r:SetSize(rowW, PS.LIST_ROW_H)
-  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 12, -56 - (i - 1) * (PS.LIST_ROW_H + PS.LIST_ROW_GAP))
+  r:SetPoint("TOPLEFT", w.leftWell, "TOPLEFT", 6, topY - (i - 1) * (PS.LIST_ROW_H + PS.LIST_ROW_GAP))
   r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -7)
   r.bg:SetAllPoints()
   ui.paint(r.bg, i % 2 == 1 and st.rowOdd or st.rowEven)
   r.rule = r:CreateTexture(nil, "BACKGROUND", nil, -5)
-  r.rule:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 2, 0)
-  r.rule:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -2, 0)
+  r.rule:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 6, 0)
+  r.rule:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -6, 0)
   r.rule:SetHeight(1)
   ui.paint(r.rule, st.rowLine)
   local adSt = tradeAdStyle()
@@ -3641,27 +3680,50 @@ local function makeRecipeRow(w, i)
   r.adBar = r:CreateTexture(nil, "BORDER")
   r.adBar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
   r.adBar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
-  r.adBar:SetWidth(3)
+  r.adBar:SetWidth(2)
   if adSt then ui.paint(r.adBar, adSt.adBar) end
   r.adBar:Hide()
   r.pickBar = r:CreateTexture(nil, "BORDER")
   r.pickBar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
   r.pickBar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
   r.pickBar:SetWidth(2)
-  ui.paint(r.pickBar, st.goldBar)
+  ui.paint(r.pickBar, st.accentBar or st.goldBar)
   r.pickBar:Hide()
   r.hl = r:CreateTexture(nil, "HIGHLIGHT")
   r.hl:SetAllPoints()
   ui.paint(r.hl, st.hoverFill)
 
-  r.icon = makeBorderedIcon(r, 24, w.theme.icon)
-  r.icon:SetPoint("LEFT", r, "LEFT", 5, 0)
+  if ns.btnSkin and ns.btnSkin.makeDiffPip then
+    r.diffPip = ns.btnSkin.makeDiffPip(r, 8)
+  end
 
-  r.badge = makeBadge(r, 32, 15, st)
-  r.badge:SetPoint("TOPRIGHT", r, "TOPRIGHT", -5, -3)
+  -- Kept hidden for nil-safety with legacy callers; Option B uses clean single-line scan rows
+  r.icon = makeBorderedIcon(r, 18, w.theme.icon)
+  r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
+  r.icon:Hide()
+
+  -- Bare right-aligned craftable count (zero box chrome!)
+  r.badge = makeBadge(r, 28, 16, st)
+  r.badge:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+  if r.badge.bg then r.badge.bg:Hide() end
+  for _, e in ipairs(r.badge.edges or {}) do e:Hide() end
+  r.badge.label:ClearAllPoints()
+  r.badge.label:SetPoint("RIGHT", r.badge, "RIGHT", 0, 0)
+  r.badge.label:SetJustifyH("RIGHT")
+
+  if ns.btnSkin and ns.btnSkin.makeTradeAdBadge then
+    r.adBadge = ns.btnSkin.makeTradeAdBadge(r, nil, { slate = true })
+  else
+    r.adBadge = makeBadge(r, 22, 14, st)
+    try(r.adBadge.EnableMouse, r.adBadge, false)
+  end
+  if r.adBadge then
+    r.adBadge:SetPoint("RIGHT", r, "RIGHT", -34, 0)
+    r.adBadge:Hide()
+  end
 
   if ns.btnSkin and ns.btnSkin.makeFavStar then
-    r.favBtn = ns.btnSkin.makeFavStar(r, 15, function()
+    r.favBtn = ns.btnSkin.makeFavStar(r, 14, function()
       if not r.recipe then return end
       clickSound()
       ns.btnSkin.toggleRecipeFavorite(w.theme.key, r.recipe)
@@ -3669,36 +3731,37 @@ local function makeRecipeRow(w, i)
       PS.drawWindow(w.theme.key)
     end)
     if r.favBtn then
-      r.favBtn:SetPoint("TOPRIGHT", r, "TOPRIGHT", -45, -3)
+      r.favBtn:SetPoint("RIGHT", r, "RIGHT", -36, 0)
+      local fHook = r.favBtn.HookScript or r.favBtn.SetScript
+      fHook(r.favBtn, "OnEnter", function()
+        r._hovered = true
+        if r.favBtn then r.favBtn:SetAlpha(1.0) end
+      end)
+      fHook(r.favBtn, "OnLeave", function()
+        r._hovered = false
+        if r.favBtn then
+          local isF = r.recipe and r.recipe.isFav == true
+          r.favBtn:SetAlpha(isF and 1.0 or 0)
+        end
+      end)
     end
   end
 
-  if ns.btnSkin and ns.btnSkin.makeTradeAdBadge then
-    r.adBadge = ns.btnSkin.makeTradeAdBadge(r)
-  else
-    r.adBadge = makeBadge(r, 13, 13, st)
-    try(r.adBadge.EnableMouse, r.adBadge, false)
-  end
-  if r.adBadge then
-    r.adBadge:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -6, 2)
-    r.adBadge:Hide()
-  end
-
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 34, -4)
+  r.name:SetPoint("LEFT", r, "LEFT", 18, 0)
   r.name:SetWidth(rowW - 76)
   r.name:SetJustifyH("LEFT")
   try(r.name.SetWordWrap, r.name, false)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "rowName") end
-  if ns.btnSkin and ns.btnSkin.makeSkillUps then ns.btnSkin.makeSkillUps(r, 34, -4) end
 
   r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 34, 4)
+  r.sub:SetPoint("LEFT", r, "LEFT", 18, 0)
   r.sub:SetWidth(rowW - 76)
   r.sub:SetJustifyH("LEFT")
   r.sub:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
   try(r.sub.SetWordWrap, r.sub, false)
   if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.sub, "rowSub") end
+  r.sub:Hide()
 
   r:SetScript("OnClick", function(self)
     if not self.recipe then return end
@@ -3718,6 +3781,10 @@ local function makeRecipeRow(w, i)
     PS.drawWindow(w.theme.key)
   end)
   r:SetScript("OnEnter", function(self)
+    self._hovered = true
+    if self.favBtn then
+      self.favBtn:SetAlpha((self.recipe and self.recipe.isFav == true) and 1.0 or 0.75)
+    end
     if not self.recipe then return end
     if ns.btnSkin and ns.btnSkin.showRecipeTooltip then
       ns.btnSkin.showRecipeTooltip(self, self.recipe, { summary = self.recipe.summary, anchor = "ANCHOR_RIGHT" })
@@ -3733,7 +3800,13 @@ local function makeRecipeRow(w, i)
     try(GameTooltip.AddLine, GameTooltip, self.recipe.summary or "", 0.92, 0.90, 0.84, true)
     try(GameTooltip.Show, GameTooltip)
   end)
-  r:SetScript("OnLeave", x.hideTooltip)
+  r:SetScript("OnLeave", function(self)
+    self._hovered = false
+    if self.favBtn then
+      self.favBtn:SetAlpha((self.recipe and self.recipe.isFav == true) and 1.0 or 0)
+    end
+    x.hideTooltip()
+  end)
   r:Hide()
   return r
 end
@@ -3755,30 +3828,43 @@ end
 local function makeReagentRow(w, i)
   local st = w.theme.style
   local rowW = w.rightW - 32
+  local pitch = PS.REAGENT_ROW_H + PS.REAGENT_ROW_GAP
   local r = x.newFrame("Button", nil, w.reagentBox)
   if not r then return nil end
-  r:SetSize(rowW, 21)
-  r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 6, -26 - (i - 1) * 22)
+  r:SetSize(rowW, PS.REAGENT_ROW_H)
+  r:SetPoint("TOPLEFT", w.reagentBox, "TOPLEFT", 0, -24 - (i - 1) * pitch)
   try(r.SetFrameLevel, r, safeNum(try(w.reagentBox.GetFrameLevel, w.reagentBox), 0) + 3)
-  r.bg = r:CreateTexture(nil, "BACKGROUND", nil, -6)
-  r.bg:SetAllPoints()
-  ui.paint(r.bg, i % 2 == 1 and st.rowOdd or st.rowEven)
+  if ns.btnSkin and ns.btnSkin.skinSlatePane then
+    local sk = ns.btnSkin.skinSlatePane(r, {
+      fill = ns.btnSkin.SLATE.reagentBg,
+      edge = ns.btnSkin.SLATE.reagentEdge,
+    })
+    r.bg = sk and sk.bg
+  else
+    r.bg = paintBox(r, { 0.047, 0.059, 0.078, 0.98 }, { 0.141, 0.169, 0.220, 1.00 })
+  end
   r.hl = r:CreateTexture(nil, "HIGHLIGHT")
   r.hl:SetAllPoints()
   ui.paint(r.hl, st.hoverFill)
-  r.icon = makeBorderedIcon(r, 18, x.QUESTION_ICON)
-  r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
+  r.icon = makeBorderedIcon(r, 24, x.QUESTION_ICON)
+  r.icon:SetPoint("LEFT", r, "LEFT", 8, 0)
   if r.icon then try(r.icon.EnableMouse, r.icon, false) end
-  r.countBadge = makeBadge(r, 48, 16, st)
-  r.countBadge:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  r.countBadge = makeBadge(r, 64, 18, st)
+  r.countBadge:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+  if r.countBadge.bg then r.countBadge.bg:Hide() end
+  for _, e in ipairs(r.countBadge.edges or {}) do e:Hide() end
+  r.countBadge.label:ClearAllPoints()
+  r.countBadge.label:SetPoint("RIGHT", r.countBadge, "RIGHT", 0, 0)
+  r.countBadge.label:SetJustifyH("RIGHT")
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.countBadge.label, "reagentName") end
   if r.countBadge then try(r.countBadge.EnableMouse, r.countBadge, false) end
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
-  r.name:SetWidth(rowW - 102)
+  r.name:SetPoint("LEFT", r.icon, "RIGHT", 10, 0)
+  r.name:SetWidth(rowW - 118)
   r.name:SetJustifyH("LEFT")
-  r.name:SetTextColor(st.ivory[1], st.ivory[2], st.ivory[3])
+  r.name:SetTextColor(0.910, 0.929, 0.969)
   try(r.name.SetWordWrap, r.name, false)
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "reagentName") end
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(r.name, "reagentName", { color = { 0.910, 0.929, 0.969 } }) end
   r:EnableMouse(true)
   try(r.EnableMouseWheel, r, true)
   r:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
@@ -3811,32 +3897,32 @@ end
 
 local function makeMatChip(w, mat, idx, total)
   local st = w.theme.style
-  local gap = 6
-  local startX = PS.SAFE_L + 10
-  local availW = PS.SAFE_R - 10 - startX
-  local chipW = floor((availW - gap * max(0, total - 1)) / max(1, total))
+  local gap = 3
+  local chipW = 86
+  local stripW = total * chipW + max(0, total - 1) * gap
+  local startX = PS.SAFE_R - stripW
   local b = x.newFrame("Button", nil, w.frame)
   if not b then return nil end
   b:SetSize(chipW, 24)
-  local stripY = (PS.TOP_STRIP_Y or -91) + safeNum(w.theme and w.theme.stripOffsetY, 0)
+  local stripY = PS.TOP_STRIP_Y or -70
   b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", startX + (idx - 1) * (chipW + gap), stripY)
   b.mat = mat
   b.matId = mat.id
-  b.icon = makeBorderedIcon(b, 16, mat.icon or x.QUESTION_ICON)
-  b.icon:SetPoint("LEFT", b, "LEFT", 6, 0)
+  b.icon = makeBorderedIcon(b, 14, mat.icon or x.QUESTION_ICON)
+  b.icon:SetPoint("LEFT", b, "LEFT", 4, 0)
   local _, _, _, _, _, liveIcon = getItemInfoSafe(mat.id)
   b.icon.tex:SetTexture(liveIcon or mat.icon or x.QUESTION_ICON)
   b.countText = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  b.countText:SetPoint("RIGHT", b, "RIGHT", -5, 0)
+  b.countText:SetPoint("RIGHT", b, "RIGHT", -4, 0)
   b.countText:SetJustifyH("RIGHT")
   try(b.countText.SetWordWrap, b.countText, false)
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(b.countText, "chip") end
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(b.countText, "chip", { size = 10 }) end
   b.nameText = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  b.nameText:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
-  b.nameText:SetPoint("RIGHT", b.countText, "LEFT", -3, 0)
+  b.nameText:SetPoint("LEFT", b.icon, "RIGHT", 3, 0)
+  b.nameText:SetPoint("RIGHT", b.countText, "LEFT", -2, 0)
   b.nameText:SetJustifyH("LEFT")
   try(b.nameText.SetWordWrap, b.nameText, false)
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(b.nameText, "chip") end
+  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(b.nameText, "chip", { size = 10 }) end
   b.nameText:SetText(mat.short or mat.name)
   b:SetScript("OnClick", function()
     if ns.btnSkin and ns.btnSkin.handleItemClick then
@@ -3855,13 +3941,14 @@ local function makeMatChip(w, mat, idx, total)
       try(GameTooltip.SetText, GameTooltip, mat.name, 1, 0.90, 0.48)
     end
     try(GameTooltip.AddLine, GameTooltip, "In bags: " .. tostring(cnt), 0.96, 0.92, 0.84)
-    try(GameTooltip.AddLine, GameTooltip, "Click to jump · Shift-click to link or paste name.", 0.86, 0.82, 0.70, true)
+    try(GameTooltip.AddLine, GameTooltip, "Click to jump - Shift-click to link or paste name.", 0.86, 0.82, 0.70, true)
     try(GameTooltip.Show, GameTooltip)
   end)
   b:SetScript("OnLeave", x.hideTooltip)
   if ns.btnSkin then
     ns.btnSkin.skinButton(b, {
       kind = "chip",
+      slate = true,
       fill = st.matReady.fill,
       edge = st.matReady.edge,
       text = st.matReady.text,
@@ -3939,32 +4026,72 @@ local function makeWorkbenchBar(w)
   local wb = theme and theme.workbench
   if type(wb) ~= "table" or type(wb.tabs) ~= "table" then return end
   local st = theme.style
-  local stripY = (PS.TOP_STRIP_Y or -91) + safeNum(theme.stripOffsetY, 0)
-  local rightInset = -(PS.WIN_W - (PS.SAFE_R or (PS.WIN_W - 58)))
-  local px = PS.TOP_STRIP_X
-  local gap = 3
-  for _, tab in ipairs(wb.tabs) do
-    local tw = safeNum(tab.w, 54)
-    local b = makePill(w.frame, tw, 24, tab.label, st, function()
-      local _, curEffWb = ns.btnSkin.effectiveSearchFilters(w, nil, true)
-      if tab.id == "all" then
-        w.workbenchTab = "all"
-      elseif curEffWb == tab.id then
-        w.workbenchTab = "all"
-      else
-        w.workbenchTab = tab.id
-      end
-      ns.btnSkin.noteWbTabPick(w)
-      w.listOffset = 0
-      PS.drawWindow(theme.key)
-    end, tab.label, tab.tip)
-    if b then
-      b:SetPoint("TOPLEFT", w.frame, "TOPLEFT", px, stripY)
-      b.tabId = tab.id
-      w.workbenchBtns[tab.id] = b
-      w.workbenchTabList[#w.workbenchTabList + 1] = b
-      px = px + tw + gap
+  local stripY = PS.TOP_STRIP_Y or -70
+  local rightInset = -(PS.WIN_W - PS.SAFE_R)
+
+  -- Sleek borderless underline tabs seated at the top of leftWell (1 row for <=7 tabs, 2 tidy rows for Enchanting's 9 gear slots)
+  local tabs = wb.tabs
+  local nTabs = #tabs
+  local host = w.leftWell or w.frame
+  local innerW = (w.leftW or 344) - 12
+  local gap = 2
+  local twoRows = (nTabs > 7)
+  local splitIdx = twoRows and ceil(nTabs / 2) or nTabs
+  local rowH = twoRows and 20 or 24
+
+  local function layoutTabRow(fromIdx, toIdx, rowY)
+    local rawSum = 0
+    for idx = fromIdx, toIdx do
+      rawSum = rawSum + safeNum(tabs[idx].w, 50)
     end
+    local avail = innerW - max(0, (toIdx - fromIdx)) * gap
+    local scale = (rawSum > avail and rawSum > 0) and (avail / rawSum) or 1.0
+    local px = 6
+    for idx = fromIdx, toIdx do
+      local tab = tabs[idx]
+      local tw = max(26, floor(safeNum(tab.w, 50) * scale + 0.5))
+      local b = makePill(host, tw, rowH, tab.label, st, function()
+        local _, curEffWb = ns.btnSkin.effectiveSearchFilters(w, nil, true)
+        if tab.id == "all" then
+          w.workbenchTab = "all"
+        elseif curEffWb == tab.id then
+          w.workbenchTab = "all"
+        else
+          w.workbenchTab = tab.id
+        end
+        ns.btnSkin.noteWbTabPick(w)
+        w.listOffset = 0
+        PS.drawWindow(theme.key)
+      end, tab.label, tab.tip, true)
+      if b then
+        b:SetPoint("TOPLEFT", host, "TOPLEFT", px, rowY)
+        b.tabId = tab.id
+        w.workbenchBtns[tab.id] = b
+        w.workbenchTabList[#w.workbenchTabList + 1] = b
+        px = px + tw + gap
+      end
+    end
+  end
+
+  if twoRows then
+    layoutTabRow(1, splitIdx, -2)
+    layoutTabRow(splitIdx + 1, nTabs, -23)
+    local div = host:CreateTexture(nil, "BORDER")
+    div:SetPoint("TOPLEFT", host, "TOPLEFT", 1, -44)
+    div:SetPoint("TOPRIGHT", host, "TOPRIGHT", -1, -44)
+    div:SetHeight(1)
+    ui.paint(div, { 0.133, 0.157, 0.212, 1.00 })
+    w.wbDivider = div
+    w.listTopY = -49
+  else
+    layoutTabRow(1, nTabs, -2)
+    local div = host:CreateTexture(nil, "BORDER")
+    div:SetPoint("TOPLEFT", host, "TOPLEFT", 1, -27)
+    div:SetPoint("TOPRIGHT", host, "TOPRIGHT", -1, -27)
+    div:SetHeight(1)
+    ui.paint(div, { 0.133, 0.157, 0.212, 1.00 })
+    w.wbDivider = div
+    w.listTopY = -32
   end
 
   if type(wb.cooldown) == "table" then
@@ -4083,28 +4210,17 @@ function PS.makeWindow(key)
   end
 
   if ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.66 }) end
+  local BS = ns.btnSkin
+  local S = BS and BS.SLATE or {}
+  local acc = st.accentRgb or theme.accentRgb or { 0.275, 0.788, 0.471 }
   local bgTex
-  if ns.btnSkin and ns.btnSkin.paintSplitBg then
-    bgTex = ns.btnSkin.paintSplitBg(f, theme.bgTex, {
-      mode = "healedFrame",
-      splitV = 0.308,
-      topH = 154,
-      botV = 0.903,
-      botH = 48,
-      uLeftBorder = 0.070,
-      uRightBorder = 0.930,
-      uBotCornerL = 0.32,
-      uBotCornerR = 0.68,
-      uSpine1 = 0.445,
-      uBotClean0 = 0.48,
-      uBotClean1 = 0.68,
-      cavityColor = { 0.022, 0.019, 0.017, 0.98 },
-      frameValue = ns.btnSkin.PROF_FRAME_VALUE,
-    })
+  if BS and BS.paintProfSlateFrame then
+    local slate = BS.paintProfSlateFrame(f, { key = theme.key, accentRgb = acc })
+    bgTex = slate and slate.outerBg
   else
     bgTex = f:CreateTexture(nil, "BACKGROUND", nil, -7)
     bgTex:SetAllPoints(f)
-    bgTex:SetTexture(theme.bgTex)
+    ui.paint(bgTex, { 0.078, 0.090, 0.118, 0.98 })
   end
 
   -- Dedicated lightweight OnUpdate animation host (attached ONLY while active; 0 idle CPU)
@@ -4114,8 +4230,8 @@ function PS.makeWindow(key)
   -- Top drag rail (clear of header controls)
   local drag = x.newFrame("Frame", nil, f)
   drag:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-  drag:SetPoint("TOPRIGHT", f, "TOPRIGHT", -260, 0)
-  drag:SetHeight(60)
+  drag:SetPoint("TOPRIGHT", f, "TOPRIGHT", -120, 0)
+  drag:SetHeight(62)
   drag:EnableMouse(true)
   drag:RegisterForDrag("LeftButton")
   drag:SetScript("OnDragStart", function() f:StartMoving() end)
@@ -4128,13 +4244,13 @@ function PS.makeWindow(key)
 
   local baseLvl = safeNum(try(f.GetFrameLevel, f), 28)
 
-  -- Top-left 64x64 Crest medallion (with glow & pulse inner wrapper)
+  -- Top-left 64x64 Crest medallion cleanly seated over top-left corner (zero title overlap)
   local crestWrap = x.newFrame("Frame", nil, f)
   crestWrap:SetSize(64, 64)
-  crestWrap:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -6)
+  crestWrap:SetPoint("TOPLEFT", f, "TOPLEFT", -22, 22)
   try(crestWrap.SetFrameLevel, crestWrap, baseLvl + 8)
   crestWrap:EnableMouse(false)
-  local gc = st.glowRgb or BASE_STYLE.glowRgb
+  local gc = st.glowRgb or acc
   local crestGlow = makeAddTex(crestWrap, PS.GLOW_TEX, "OVERLAY", 1, gc[1], gc[2], gc[3])
   crestGlow:SetPoint("CENTER", crestWrap, "CENTER", 0, 0)
   crestGlow:SetSize(92, 92)
@@ -4146,13 +4262,13 @@ function PS.makeWindow(key)
   crestTex:SetAllPoints(crestInner)
   crestTex:SetTexture(theme.crestTex)
 
-  -- 296x148 Topper Sign
+  -- 280x140 Topper Sign cleanly seated on top rim above the centered Skill Bar
   local signWrap = x.newFrame("Frame", nil, f)
-  signWrap:SetSize(296, 148)
-  signWrap:SetPoint("BOTTOM", f, "TOP", SIGN_BASE_X, SIGN_BASE_Y)
+  signWrap:SetSize(280, 140)
+  signWrap:SetPoint("BOTTOM", f, "TOP", SIGN_BASE_X, safeNum(theme.signBaseY, SIGN_BASE_Y))
   try(signWrap.SetFrameLevel, signWrap, baseLvl + 7)
   signWrap:EnableMouse(true)
-  try(signWrap.SetHitRectInsets, signWrap, 28, 28, 18, 28)
+  try(signWrap.SetHitRectInsets, signWrap, 28, 28, 18, 24)
   signWrap:RegisterForDrag("LeftButton")
   signWrap:SetScript("OnDragStart", function() f:StartMoving() end)
   signWrap:SetScript("OnDragStop", function()
@@ -4165,38 +4281,45 @@ function PS.makeWindow(key)
   signTex:SetAllPoints(signWrap)
   signTex:SetTexture(theme.signTex)
 
-  -- 112x112 Right-hanging Dangle
+  -- 88x88 Right-hanging Dangle cleanly off top-right corner
   local dangleWrap = x.newFrame("Frame", nil, f)
-  dangleWrap:SetSize(112, 112)
+  dangleWrap:SetSize(88, 88)
   dangleWrap:SetPoint("TOP", f, "TOPRIGHT", DANGLE_BASE_X, DANGLE_BASE_Y)
   try(dangleWrap.SetFrameLevel, dangleWrap, baseLvl + 7)
   dangleWrap:EnableMouse(false)
   local dangleTex = dangleWrap:CreateTexture(nil, "OVERLAY")
   dangleTex:SetAllPoints(dangleWrap)
   dangleTex:SetTexture(theme.dangleTex)
-  ns.btnSkin.applyDecoValue(nil, crestTex, signTex, dangleTex)
+  if BS and BS.applyDecoValue then BS.applyDecoValue(nil, crestTex, signTex, dangleTex) end
 
-  -- Header Row 1 (subtle dark title plaque ensures >= 10:1 contrast over ornate gilded bezels)
+  -- Modern Forever Slate Header: Title + Subtitle left, Centered Textured Skill Bar, Right controls
   local heroActionInCtrl = type(theme.actionBtn) == "table" and safeStr(theme.actionBtn.spell) ~= "" and theme.singleCraft == true
-  local titleW = (theme.actionBtn and not heroActionInCtrl) and 200 or (safeNum(theme.titleNudgeX, 0) > 0 and 215 or 225)
-  local hdrY = safeNum(theme.headerOffsetY, 0)
   local titleText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  titleText:SetPoint("LEFT", f, "TOPLEFT", 88 + safeNum(theme.titleNudgeX, 0), -69 + hdrY + safeNum(theme.titleOffsetY, 0))
-  titleText:SetWidth(titleW)
+  titleText:SetPoint("TOPLEFT", f, "TOPLEFT", 52, -13)
+  titleText:SetWidth(192)
   titleText:SetJustifyH("LEFT")
   titleText:SetText(theme.title)
   titleText:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
   try(titleText.SetWordWrap, titleText, false)
-  if ns.btnSkin and ns.btnSkin.styleText then
-    ns.btnSkin.styleText(titleText, "title", { size = 18, color = st.goldTitle })
-    try(titleText.SetShadowOffset, titleText, 1, -1)
-    try(titleText.SetShadowColor, titleText, 0, 0, 0, 0.98)
+  if BS and BS.styleText then
+    BS.styleText(titleText, "title", { size = 16, color = st.goldTitle })
+  end
+
+  local subtitleText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  subtitleText:SetPoint("TOPLEFT", f, "TOPLEFT", 52, -35)
+  subtitleText:SetWidth(192)
+  subtitleText:SetJustifyH("LEFT")
+  subtitleText:SetText(theme.subtitle or theme.spell)
+  subtitleText:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
+  try(subtitleText.SetWordWrap, subtitleText, false)
+  if BS and BS.styleText then
+    BS.styleText(subtitleText, "body", { size = 11, color = st.softSilver })
   end
 
   local closeBtn = x.newFrame("Button", nil, f)
   if closeBtn then
     closeBtn:SetSize(24, 24)
-    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -66, -57 + hdrY)
+    closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, -24)
     closeBtn:SetScript("OnClick", function() pcall(PS.closeSession, theme.key) end)
     ui.tip(closeBtn, "Close", "Close " .. theme.title .. " and end " .. theme.spell .. ".")
     if ns.btnSkin then
@@ -4211,10 +4334,11 @@ function PS.makeWindow(key)
   end
 
   -- M2: Shared compact 22x22 icon-only Blizzard UI fallback button tucked beside X close
-  local blizzardBtn = (ns.btnSkin and ns.btnSkin.makeBlizzardIconBtn) and ns.btnSkin.makeBlizzardIconBtn(f, {
+  local blizzardBtn = (BS and BS.makeBlizzardIconBtn) and BS.makeBlizzardIconBtn(f, {
     anchorTo = closeBtn,
-    gap = -5,
-    style = st.pillIdle or st.btnBronze,
+    gap = -8,
+    slate = true,
+    style = st.pillIdle,
     onClick = function() PS.showBlizzardUI(theme.key) end,
     tipTitle = "Blizzard UI",
     tipText = "Switch to the default Blizzard " .. theme.spell .. " window for this session.",
@@ -4223,28 +4347,29 @@ function PS.makeWindow(key)
     blizzardBtn = x.newFrame("Button", nil, f)
     if blizzardBtn then
       blizzardBtn:SetSize(22, 22)
-      blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -5, 0)
-      blizzardBtn._styleOn = st.pillIdle or st.btnBronze
+      blizzardBtn:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+      blizzardBtn._styleOn = st.pillIdle
       blizzardBtn:SetScript("OnClick", function() pcall(PS.showBlizzardUI, theme.key) end)
       ui.tip(blizzardBtn, "Blizzard UI", "Switch to the default Blizzard " .. theme.spell .. " window for this session.")
       blizzardBtn.bg, blizzardBtn.edges = paintBox(blizzardBtn, blizzardBtn._styleOn.fill, blizzardBtn._styleOn.edge)
     end
   end
 
-  -- M3: Sculpted framed Skill Level bar seated inline in Header Row 1 beside the top-right controls
-  local skillBar, skillFill, skillText, skillTrackW = ns.btnSkin.makeSkillCartouche(f, {
+  -- Director Note 1 (MANDATORY): Textured Skill Bar centered horizontally directly under the top sign art
+  local skillBar, skillFill, skillText, skillTrackW = BS.makeSkillCartouche(f, {
     key = theme.key,
     spell = theme.spell,
-    anchorTo = blizzardBtn,
-    gap = safeNum(theme.skillBarGap, -16),
-    w = theme.skillBarW,
-    offsetY = safeNum(theme.skillBarOffsetY, 0),
+    centerUnderTop = true,
+    centerY = -36,
+    w = 340,
+    h = 30,
+    slate = true,
     baseLvl = baseLvl,
     glowTex = PS.GLOW_TEX,
     glowColor = gc,
     fillColor = st.skillFill,
-    edgeColor = (st.btnPrimary and st.btnPrimary.edge) or st.trayEdge,
-    sparkColor = st.ringRgb or st.goldTitle,
+    edgeColor = { acc[1], acc[2], acc[3], 0.85 },
+    sparkColor = st.ringRgb or acc,
   })
 
   local function wireSecureActionBtn(btn, ab)
@@ -4285,14 +4410,8 @@ function PS.makeWindow(key)
       "FantasyForceProfAction_" .. theme.key, ab.icon
     )
     if actionBtn then
-      actionBtn:SetPoint("RIGHT", blizzardBtn, "LEFT", -6, 0)
+      actionBtn:SetPoint("RIGHT", blizzardBtn, "LEFT", -8, 0)
       wireSecureActionBtn(actionBtn, ab)
-      if skillBar then
-        local sk = skillBar._ffBarSkin
-        local visOffY = (sk and sk.gameArt) and floor(((sk.insetBot or 10) - (sk.insetTop or 4)) / 2 + 0.5) or 0
-        skillBar:ClearAllPoints()
-        skillBar:SetPoint("RIGHT", actionBtn, "LEFT", safeNum(theme.skillBarGap, -16), safeNum(theme.skillBarOffsetY, 0) - visOffY)
-      end
     end
   end
 
@@ -4311,6 +4430,7 @@ function PS.makeWindow(key)
     dangleWrap = dangleWrap,
     dangleTex = dangleTex,
     titleText = titleText,
+    subtitleText = subtitleText,
     closeBtn = closeBtn,
     blizzardBtn = blizzardBtn,
     skillBar = skillBar,
@@ -4351,38 +4471,17 @@ function PS.makeWindow(key)
   end
   PS.windows[theme.key] = w
 
-  -- Header Row 2: Role-Tailored Workbench Strip (6 complex primaries) or Live Stock Strip (Smelting)
   local hasWorkbench = type(theme.workbench) == "table" and type(theme.workbench.tabs) == "table" and #theme.workbench.tabs > 0
   local hasMatsBar = (not hasWorkbench) and type(theme.matsBar) == "table" and #theme.matsBar > 0
-  if hasWorkbench then
-    makeWorkbenchBar(w)
-  elseif hasMatsBar then
-    for idx, mat in ipairs(theme.matsBar) do
-      w.matChips[idx] = makeMatChip(w, mat, idx, #theme.matsBar)
-    end
-  end
 
-  local hasTopStrip = hasWorkbench or hasMatsBar
-  local wellTop = -166
-  local wellH = 368
-
-  -- Left Well (338px wide, inset generously inside painted outer frame walls)
-  w.leftW, w.leftH = 334, wellH
-  local leftWell = x.newFrame("Frame", nil, f)
-  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", 68, wellTop)
-  leftWell:SetSize(w.leftW, w.leftH)
-  try(leftWell.SetFrameLevel, leftWell, baseLvl + 4)
-  paintTray(leftWell, st)
-  try(leftWell.EnableMouseWheel, leftWell, true)
-  leftWell:SetScript("OnMouseWheel", function(_, delta) w.catList:Scroll(delta) end)
-  w.leftWell = leftWell
-
-  -- Full-width Search Box (Favs lives as a labeled pill in the Filter Pills row below)
-  local sb = x.newFrame("EditBox", "FantasyForceProfSearch_" .. theme.key, leftWell, "SearchBoxTemplate")
-    or x.newFrame("EditBox", "FantasyForceProfSearchIn_" .. theme.key, leftWell, "InputBoxTemplate")
+  -- Unified Modern Forever Slate Filter Strip (y = -64..-100, h = 36)
+  local stripY = PS.TOP_STRIP_Y or -70
+  local searchW = hasMatsBar and 96 or 196
+  local sb = x.newFrame("EditBox", "FantasyForceProfSearch_" .. theme.key, f, "SearchBoxTemplate")
+    or x.newFrame("EditBox", "FantasyForceProfSearchIn_" .. theme.key, f, "InputBoxTemplate")
   if sb then
-    sb:SetSize(w.leftW - 24, 20)
-    sb:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -10)
+    sb:SetSize(searchW, 22)
+    sb:SetPoint("TOPLEFT", f, "TOPLEFT", PS.SAFE_L, stripY - 1)
     sb:SetAutoFocus(false)
     local function changed()
       if not ns.btnSkin.searchTyped(w) then return end
@@ -4402,24 +4501,32 @@ function PS.makeWindow(key)
   local hasAd = supportsTradeAd(theme.spell)
   local pillSpecs, pillGap
   if hasWorkbench then
+    pillGap = 4
     if hasAd then
-      pillGap = 3
       pillSpecs = {
-        { key = "ready",    label = "Ready",    w = 76, tip = "Recipes you have reagents in bags to craft right now." },
-        { key = "skillups", label = "Skill-Up", w = 64, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-        { key = "fav",      label = "Favs",     w = 64, tip = "Show only your starred favorite recipes for this character." },
-        { key = "tradead",  label = "Ad",       w = 52, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
+        { key = "ready",    label = "Ready",    w = 78, tip = "Recipes you have reagents in bags to craft right now." },
+        { key = "skillups", label = "Skill-Up", w = 66, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+        { key = "fav",      label = "Favs",     w = 66, tip = "Show only your starred favorite recipes for this character." },
+        { key = "tradead",  label = "Ad",       w = 50, tip = "Recipes featured in your Trade Ad (/rp ad), even if missing mats." },
         { key = "all",      label = "All",      w = 42, tip = "All known " .. theme.spell .. " recipes." },
       }
     else
-      pillGap = 4
       pillSpecs = {
-        { key = "ready",    label = "Ready",    w = 90, tip = "Recipes you have reagents in bags to craft right now." },
-        { key = "skillups", label = "Skill-Up", w = 80, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
-        { key = "fav",      label = "Favs",     w = 76, tip = "Show only your starred favorite recipes for this character." },
-        { key = "all",      label = "All",      w = 52, tip = "All known " .. theme.spell .. " recipes." },
+        { key = "ready",    label = "Ready",    w = 78, tip = "Recipes you have reagents in bags to craft right now." },
+        { key = "skillups", label = "Skill-Up", w = 66, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+        { key = "fav",      label = "Favs",     w = 66, tip = "Show only your starred favorite recipes for this character." },
+        { key = "all",      label = "All",      w = 42, tip = "All known " .. theme.spell .. " recipes." },
       }
     end
+  elseif hasMatsBar then
+    pillGap = 2
+    pillSpecs = {
+      { key = "ready",    label = "Ready",                        w = 66, tip = "Recipes you have reagents in bags to craft right now." },
+      { key = "skillups", label = "Skill-Up",                     w = 50, tip = "Orange, yellow, and green recipes that can raise " .. theme.spell .. "." },
+      { key = "cat",      label = catSpec.short or catSpec.label, w = 42, tip = (catSpec.label or "Category") .. " recipes." },
+      { key = "fav",      label = "Favs",                         w = 64, tip = "Show only your starred favorite recipes for this character." },
+      { key = "all",      label = "All",                          w = 30, tip = "All known " .. theme.spell .. " recipes." },
+    }
   elseif hasAd then
     pillGap = 2
     pillSpecs = {
@@ -4468,14 +4575,14 @@ function PS.makeWindow(key)
     w.listOffset = 0
     PS.drawWindow(theme.key)
   end
-  local px = 12
+  local px = PS.SAFE_L + searchW + (hasMatsBar and 5 or 8)
   for _, ps in ipairs(pillSpecs) do
     local b
-    if ps.key == "fav" and ns.btnSkin and ns.btnSkin.makeFavFilterBtn then
-      b = ns.btnSkin.makeFavFilterBtn(leftWell, ps.w, 20, st.pillIdle, st.pillActive, onFavClick)
+    if ps.key == "fav" and BS and BS.makeFavFilterBtn then
+      b = BS.makeFavFilterBtn(f, ps.w, 24, st.pillIdle, st.pillActive, onFavClick, { slate = true })
       w.favToggleBtn = b
     else
-      b = makePill(leftWell, ps.w, 20, ps.label, st, function()
+      b = makePill(f, ps.w, 24, ps.label, st, function()
         if ps.key == "fav" then
           onFavClick()
           return
@@ -4488,17 +4595,41 @@ function PS.makeWindow(key)
       end, ps.key == "cat" and (catSpec.label or ps.label) or (ps.key == "tradead" and "Trade Ad" or ps.label), ps.tip)
     end
     if b then
-      b:SetPoint("TOPLEFT", leftWell, "TOPLEFT", px, -33)
+      b:SetPoint("TOPLEFT", f, "TOPLEFT", px, stripY)
       w.filterBtns[ps.key] = b
     end
     px = px + ps.w + pillGap
   end
 
-  if ns.btnSkin and ns.btnSkin.makeScrollBar then
-    w.leftScroll = ns.btnSkin.makeScrollBar(leftWell, {
-      width = 10,
-      edge = st.trayEdge,
-      thumb = st.goldBar,
+  local wellTop = -108
+  local wellH = 470
+
+  -- Left Recipe Pane (x = 14, y = -108, w = 344, h = 470)
+  w.leftW, w.leftH = 344, wellH
+  local leftWell = x.newFrame("Frame", nil, f)
+  leftWell:SetPoint("TOPLEFT", f, "TOPLEFT", 14, wellTop)
+  leftWell:SetSize(w.leftW, w.leftH)
+  try(leftWell.SetFrameLevel, leftWell, baseLvl + 4)
+  paintTray(leftWell, st, { fill = S.leftBg, edge = S.leftEdge })
+  try(leftWell.EnableMouseWheel, leftWell, true)
+  leftWell:SetScript("OnMouseWheel", function(_, delta) w.catList:Scroll(delta) end)
+  w.leftWell = leftWell
+
+  w.listTopY = -8
+  if hasWorkbench then
+    makeWorkbenchBar(w)
+  elseif hasMatsBar then
+    for idx, mat in ipairs(theme.matsBar) do
+      w.matChips[idx] = makeMatChip(w, mat, idx, #theme.matsBar)
+    end
+  end
+
+  if BS and BS.makeScrollBar then
+    w.leftScroll = BS.makeScrollBar(leftWell, {
+      width = 8,
+      slate = true,
+      edge = S.leftEdge or st.trayEdge,
+      thumb = st.accentBar,
       onScroll = function(o)
         if o ~= w.listOffset then
           w.listOffset = o
@@ -4515,66 +4646,54 @@ function PS.makeWindow(key)
     end)
   end
   if w.leftScroll then
-    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -11, -56)
-    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -11, 10)
+    w.leftScroll:SetPoint("TOPRIGHT", leftWell, "TOPRIGHT", -4, w.listTopY)
+    w.leftScroll:SetPoint("BOTTOMRIGHT", leftWell, "BOTTOMRIGHT", -4, 8)
     w.leftScroll:Hide()
   end
 
   w.leftEmpty = leftWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   w.leftEmpty:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.leftEmpty, "body") end
-  w.leftEmpty:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 12, -70)
-  w.leftEmpty:SetWidth(w.leftW - 24)
+  if BS and BS.styleText then BS.styleText(w.leftEmpty, "body") end
+  w.leftEmpty:SetPoint("TOPLEFT", leftWell, "TOPLEFT", 14, (w.listTopY or -8) - 14)
+  w.leftEmpty:SetWidth(w.leftW - 28)
   w.leftEmpty:SetJustifyH("LEFT")
   w.leftEmpty:Hide()
 
   for i = 1, PS.LIST_ROWS do
     w.recipeRows[i] = makeRecipeRow(w, i)
   end
-  ns.btnSkin.makeCatList(w, { parent = leftWell, x = 12, y = -56, count = PS.LIST_ROWS, rowH = PS.LIST_ROW_H, gap = PS.LIST_ROW_GAP,
+  BS.makeCatList(w, { parent = leftWell, x = 6, y = w.listTopY, count = PS.LIST_ROWS, rowH = PS.LIST_ROW_H, gap = PS.LIST_ROW_GAP,
     style = st, sound = clickSound, draw = function(scrollOnly) PS.drawWindow(theme.key, scrollOnly) end })
 
-  -- Right Well (358px wide, clean 12px gutter from Left Well, inset generously inside outer frame)
-  w.rightW, w.rightH = 356, wellH
+  -- Right Detail Pane (x = 370, y = -108, w = 456, h = 470, 12px center gutter)
+  w.rightW, w.rightH = 456, wellH
   local rightWell = x.newFrame("Frame", nil, f)
-  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 416, wellTop)
+  rightWell:SetPoint("TOPLEFT", f, "TOPLEFT", 370, wellTop)
   rightWell:SetSize(w.rightW, w.rightH)
   try(rightWell.SetFrameLevel, rightWell, baseLvl + 4)
-  paintTray(rightWell, st)
+  paintTray(rightWell, st, { fill = S.rightBg, edge = S.rightEdge, glowRgb = acc, glowAlpha = 0.08 })
   w.rightWell = rightWell
 
-  -- Active Recipe Hero Banner
+  -- Airy Open Recipe Header (borderless; NO boxed heroBanner walls!)
+  local innerW = w.rightW - 32
   local heroBanner = x.newFrame("Frame", nil, rightWell)
-  heroBanner:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 6, -6)
-  heroBanner:SetPoint("TOPRIGHT", rightWell, "TOPRIGHT", -6, -6)
-  heroBanner:SetHeight(66)
-  local heroBg = heroBanner:CreateTexture(nil, "BACKGROUND", nil, -5)
-  heroBg:SetAllPoints()
-  ui.paint(heroBg, st.bannerBg)
-  local heroBar = heroBanner:CreateTexture(nil, "BORDER")
-  heroBar:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 0, 0)
-  heroBar:SetPoint("BOTTOMLEFT", heroBanner, "BOTTOMLEFT", 0, 0)
-  heroBar:SetWidth(3)
-  ui.paint(heroBar, st.accentBar)
-  local heroRule = heroBanner:CreateTexture(nil, "BORDER")
-  heroRule:SetPoint("BOTTOMLEFT", heroBanner, "BOTTOMLEFT", 0, 0)
-  heroRule:SetPoint("BOTTOMRIGHT", heroBanner, "BOTTOMRIGHT", 0, 0)
-  heroRule:SetHeight(1)
-  ui.paint(heroRule, st.bannerRule)
+  heroBanner:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 16, -10)
+  heroBanner:SetPoint("TOPRIGHT", rightWell, "TOPRIGHT", -16, -10)
+  heroBanner:SetHeight(62)
   w.heroBanner = heroBanner
 
-  -- 44x44 Hero Recipe Icon with spring-pop wrapper & additive burst layers
+  -- 46x46 Hero Recipe Icon with spring-pop wrapper & additive burst layers
   local iconHost = x.newFrame("Button", nil, heroBanner)
-  iconHost:SetSize(44, 44)
-  iconHost:SetPoint("LEFT", heroBanner, "LEFT", 10, 0)
-  local rc = st.ringRgb or BASE_STYLE.ringRgb
+  iconHost:SetSize(46, 46)
+  iconHost:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 0, -6)
+  local rc = st.ringRgb or acc
   local burstGlow = makeAddTex(iconHost, PS.GLOW_TEX, "OVERLAY", 4, gc[1], gc[2], gc[3])
   burstGlow:SetPoint("CENTER", iconHost, "CENTER", 0, 0)
   burstGlow:SetSize(56, 56)
   local burstRing = makeAddTex(iconHost, PS.RING_TEX, "OVERLAY", 5, rc[1], rc[2], rc[3])
   burstRing:SetPoint("CENTER", iconHost, "CENTER", 0, 0)
-  burstRing:SetSize(44, 44)
-  local heroIconWrap = makeBorderedIcon(iconHost, 44, theme.icon)
+  burstRing:SetSize(46, 46)
+  local heroIconWrap = makeBorderedIcon(iconHost, 46, theme.icon)
   heroIconWrap:SetPoint("CENTER", iconHost, "CENTER", 0, 0)
   local burstTwinkle = makeAddTex(iconHost, PS.TWINKLE_TEX, "OVERLAY", 6, 1.00, 0.96, 0.74)
   burstTwinkle:SetPoint("CENTER", iconHost, "CENTER", 14, 14)
@@ -4606,40 +4725,40 @@ function PS.makeWindow(key)
   w.burstGlow, w.burstRing, w.burstTwinkle = burstGlow, burstRing, burstTwinkle
 
   w.heroName = heroBanner:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  w.heroName:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 64, -7)
-  w.heroName:SetWidth(w.rightW - 96)
-  if ns.btnSkin and ns.btnSkin.makeFavStar then
-    w.heroFavBtn = ns.btnSkin.makeFavStar(heroBanner, 18, function()
+  w.heroName:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 58, -1)
+  w.heroName:SetWidth(innerW - 166)
+  if BS and BS.makeFavStar then
+    w.heroFavBtn = BS.makeFavStar(heroBanner, 20, function()
       if not w.selectedRecipe then return end
       clickSound()
-      ns.btnSkin.toggleRecipeFavorite(w.theme.key, w.selectedRecipe)
+      BS.toggleRecipeFavorite(w.theme.key, w.selectedRecipe)
       w._sortDirty = true
       PS.drawWindow(w.theme.key)
     end)
     if w.heroFavBtn then
-      w.heroFavBtn:SetPoint("TOPRIGHT", heroBanner, "TOPRIGHT", -8, -6)
+      w.heroFavBtn:SetPoint("TOPRIGHT", heroBanner, "TOPRIGHT", 0, -3)
     end
   end
   w.heroName:SetJustifyH("LEFT")
   w.heroName:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
   try(w.heroName.SetWordWrap, w.heroName, false)
-  if ns.btnSkin and ns.btnSkin.styleText then
-    ns.btnSkin.styleText(w.heroName, "heroName", { color = st.goldTitle })
+  if BS and BS.styleText then
+    BS.styleText(w.heroName, "heroName", { size = 18, color = st.goldTitle })
   end
 
-  w.diffBadge = makeBadge(heroBanner, 58, 17, st)
-  w.diffBadge:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 64, -28)
+  w.diffBadge = makeBadge(heroBanner, 56, 16, st)
+  w.diffBadge:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 58, -43)
 
-  w.availBadge = makeBadge(heroBanner, 84, 17, st)
+  w.availBadge = makeBadge(heroBanner, 84, 16, st)
   w.availBadge:SetPoint("LEFT", w.diffBadge, "RIGHT", 6, 0)
 
-  local adBtn = makePill(heroBanner, 78, 18, "+ Trade Ad", st, function()
+  local adBtn = makePill(heroBanner, 78, 22, "+ Trade Ad", st, function()
     if w.selectedRecipe and ns.rpTradeAd and type(ns.rpTradeAd.toggleRecipe) == "function" then
       ns.rpTradeAd.toggleRecipe(w.theme.spell, w.selectedRecipe.name, w.selectedRecipe.isTradeAd == true)
     end
   end)
   if adBtn then
-    adBtn:SetPoint("TOPRIGHT", heroBanner, "TOPRIGHT", -10, -28)
+    adBtn:SetPoint("TOPRIGHT", heroBanner, "TOPRIGHT", 0, -2)
     local adHook = adBtn.HookScript or adBtn.SetScript
     adHook(adBtn, "OnEnter", function(self)
       if ns.rpTradeAd and type(ns.rpTradeAd.showToggleTip) == "function" then
@@ -4652,18 +4771,23 @@ function PS.makeWindow(key)
   w.tradeAdBtn = adBtn
 
   w.heroSummary = heroBanner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  w.heroSummary:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 64, -49)
-  w.heroSummary:SetWidth(w.rightW - 78) -- ends 2u inside the hero banner (was 2u past it)
+  w.heroSummary:SetPoint("TOPLEFT", heroBanner, "TOPLEFT", 58, -24)
+  w.heroSummary:SetWidth(innerW - 60)
   w.heroSummary:SetJustifyH("LEFT")
-  w.heroSummary:SetTextColor(st.ivory[1], st.ivory[2], st.ivory[3])
+  w.heroSummary:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
   try(w.heroSummary.SetWordWrap, w.heroSummary, false)
-  if ns.btnSkin and ns.btnSkin.styleText then
-    ns.btnSkin.styleText(w.heroSummary, "rowSub", { color = st.ivory })
+  if BS and BS.styleText then
+    BS.styleText(w.heroSummary, "body", { size = 12, color = st.softSilver })
   end
-  if ns.btnSkin and ns.btnSkin.makeReqStrip then
-    w.reqStrip = ns.btnSkin.makeReqStrip(rightWell, w.rightW - 20)
+  if BS and BS.makeFlourishDivider then
+    w.flourishDiv = BS.makeFlourishDivider(rightWell, acc)
+    w.flourishDiv:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 16, -74)
+    w.flourishDiv:SetPoint("TOPRIGHT", rightWell, "TOPRIGHT", -16, -74)
+  end
+  if BS and BS.makeReqStrip then
+    w.reqStrip = BS.makeReqStrip(rightWell, innerW)
     if w.reqStrip then
-      w.reqStrip:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -75)
+      w.reqStrip:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 16, -88)
     end
   end
 
@@ -4695,45 +4819,29 @@ function PS.makeWindow(key)
   toastWrap:Hide()
   w.craftToastWrap, w.craftToast, w.craftToastEdges = toastWrap, toastText, toastEdges
 
-  -- Reagents Tray (4 visible rows + smooth mousewheel scroll & slim brass scrollbar for 5+ reagents)
+  -- Borderless Spacious Reagents Section (up to 6x 34px rows + mousewheel & slim slate scrollbar)
   local reagentBox = x.newFrame("Frame", nil, rightWell)
-  reagentBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 10, -78)
-  reagentBox:SetSize(w.rightW - 20, PS.REAGENT_BOX_H)
-  if ns.btnSkin and ns.btnSkin.skinSubPanel then
-    ns.btnSkin.skinSubPanel(reagentBox, {
-      fill = st.trayFill,
-      edge = st.trayEdge,
-      cornerSize = 12,
-      inset = 4,
-      nested = true,
-      shadow = false,
-    })
-  else
-    paintBox(reagentBox, { 0.045, 0.038, 0.034, 0.92 }, { 0.50, 0.40, 0.24, 0.84 })
-  end
+  reagentBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 16, -88)
+  reagentBox:SetSize(innerW, PS.REAGENT_BOX_H)
   try(reagentBox.EnableMouse, reagentBox, true)
   try(reagentBox.EnableMouseWheel, reagentBox, true)
   reagentBox:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
-  local regHead = reagentBox:CreateTexture(nil, "BACKGROUND", nil, -4)
-  regHead:SetPoint("TOPLEFT", reagentBox, "TOPLEFT", 4, -4)
-  regHead:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -4, -4)
-  regHead:SetHeight(20)
-  ui.paint(regHead, st.secHead)
   local regTitle = reagentBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  regTitle:SetPoint("LEFT", regHead, "LEFT", 8, 0)
+  regTitle:SetPoint("TOPLEFT", reagentBox, "TOPLEFT", 0, -2)
   regTitle:SetText("Reagents")
-  regTitle:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(regTitle, "section", { color = st.goldTitle }) end
+  regTitle:SetTextColor(0.576, 0.627, 0.722)
+  if BS and BS.styleText then BS.styleText(regTitle, "section", { size = 12, color = { 0.576, 0.627, 0.722 } }) end
   local regStatus = reagentBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  regStatus:SetPoint("RIGHT", regHead, "RIGHT", -8, 0)
+  regStatus:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", 0, -2)
   regStatus:SetJustifyH("RIGHT")
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(regStatus, "chip") end
+  if BS and BS.styleText then BS.styleText(regStatus, "chip") end
   w.reagentBox, w.reagentTitle, w.reagentStatus = reagentBox, regTitle, regStatus
 
-  local regScroll = (ns.btnSkin and ns.btnSkin.makeScrollBar) and ns.btnSkin.makeScrollBar(reagentBox, {
+  local regScroll = (BS and BS.makeScrollBar) and BS.makeScrollBar(reagentBox, {
     width = 8,
-    edge = st.trayEdge,
-    thumb = st.goldBar,
+    slate = true,
+    edge = S.rightEdge or st.trayEdge,
+    thumb = st.accentBar,
     onScroll = function(o)
       if o ~= w.reagentScroll then
         w.reagentScroll = o
@@ -4742,23 +4850,23 @@ function PS.makeWindow(key)
     end,
   }) or nil
   if regScroll then
-    regScroll:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -6, -26)
-    regScroll:SetPoint("BOTTOMRIGHT", reagentBox, "BOTTOMRIGHT", -6, 6)
+    regScroll:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", 0, -24)
+    regScroll:SetPoint("BOTTOMRIGHT", reagentBox, "BOTTOMRIGHT", 0, 2)
     regScroll:Hide()
     w.reagentScrollTrack = regScroll
     w.reagentScrollThumb = regScroll._ffScrollSkin and regScroll._ffScrollSkin.thumb or nil
   else
     local regTrack = x.newFrame("Frame", nil, reagentBox)
-    regTrack:SetSize(8, 110)
-    regTrack:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", -6, -26)
-    paintBox(regTrack, { 0.032, 0.026, 0.020, 0.94 }, { 0.62, 0.48, 0.26, 0.88 })
+    regTrack:SetSize(8, 180)
+    regTrack:SetPoint("TOPRIGHT", reagentBox, "TOPRIGHT", 0, -24)
+    paintBox(regTrack, { 0.047, 0.059, 0.078, 0.94 }, { 0.157, 0.184, 0.243, 0.88 })
     try(regTrack.EnableMouse, regTrack, true)
     try(regTrack.EnableMouseWheel, regTrack, true)
     regTrack:SetScript("OnMouseWheel", function(_, delta) scrollReagents(w, delta) end)
     local regThumb = regTrack:CreateTexture(nil, "ARTWORK")
     regThumb:SetSize(6, 36)
     regThumb:SetPoint("TOP", regTrack, "TOP", 0, -1)
-    ui.paint(regThumb, st.goldBar)
+    ui.paint(regThumb, st.accentBar)
     regTrack:Hide()
     w.reagentScrollTrack, w.reagentScrollThumb = regTrack, regThumb
   end
@@ -4767,36 +4875,48 @@ function PS.makeWindow(key)
     w.reagentRows[i] = makeReagentRow(w, i)
   end
 
-  -- Quantity Stepper (-, EditBox, +, Max) + Primary Craft & Craft All Controls
+  -- 1px #283040 hairline above Docked Bottom Craft Bar
+  local craftDiv = rightWell:CreateTexture(nil, "BORDER")
+  craftDiv:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 16, -374)
+  craftDiv:SetPoint("TOPRIGHT", rightWell, "TOPRIGHT", -16, -374)
+  craftDiv:SetHeight(1)
+  ui.paint(craftDiv, S.craftRule or st.bannerRule)
+  w.craftDivider = craftDiv
+
+  -- Docked Bottom Craft Bar: optional Target Picker above + flat [-] [1] [+] [Max] stepper left + Hero Craft & Craft All right
   local ctrlBox = x.newFrame("Frame", nil, rightWell)
-  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -226) -- 6u under the (now 142u) reagent well
-  ctrlBox:SetSize(w.rightW - 24, 74)
+  ctrlBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 16, -384)
+  ctrlBox:SetSize(innerW, 40)
   w.ctrlBox = ctrlBox
 
   local qtyRow = x.newFrame("Frame", nil, ctrlBox)
   qtyRow:SetPoint("TOPLEFT", ctrlBox, "TOPLEFT", 0, 0)
-  qtyRow:SetSize(w.rightW - 24, 24)
+  qtyRow:SetSize(136, 38)
   w.qtyRow = qtyRow
 
-  local qtyLabel = qtyRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  qtyLabel:SetPoint("LEFT", qtyRow, "LEFT", 0, 0)
-  qtyLabel:SetText("Quantity")
-  qtyLabel:SetTextColor(st.ivory[1], st.ivory[2], st.ivory[3])
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(qtyLabel, "chip", { color = st.ivory }) end
-
-  w.qtyMinusBtn = makeCraftBtn(qtyRow, 24, 22, "-", st.btnBronze, function()
+  w.qtyMinusBtn = makeCraftBtn(qtyRow, 26, 34, "-", st.btnBronze, function()
     setCraftQty(w, (w.craftQty or 1) - 1)
   end, "Decrease quantity")
-  w.qtyMinusBtn:SetPoint("LEFT", qtyRow, "LEFT", 58, 0)
+  w.qtyMinusBtn:SetPoint("LEFT", qtyRow, "LEFT", 0, 0)
 
-  local qtyBox = x.newFrame("EditBox", "FantasyForceProfQty_" .. theme.key, qtyRow)
-  qtyBox:SetSize(38, 22)
-  qtyBox:SetPoint("LEFT", w.qtyMinusBtn, "RIGHT", 4, 0)
+  local qtyBoxWrap = x.newFrame("Frame", nil, qtyRow)
+  qtyBoxWrap:SetSize(34, 34)
+  qtyBoxWrap:SetPoint("LEFT", w.qtyMinusBtn, "RIGHT", 3, 0)
+  if BS and BS.skinSlatePane then
+    BS.skinSlatePane(qtyBoxWrap, { fill = S.inputBg, edge = S.inputEdge })
+  else
+    paintBox(qtyBoxWrap, { 0.055, 0.067, 0.090, 0.98 }, { 0.165, 0.196, 0.259, 1.00 })
+  end
+  w.qtyBoxWrap = qtyBoxWrap
+
+  local qtyBox = x.newFrame("EditBox", "FantasyForceProfQty_" .. theme.key, qtyBoxWrap)
+  qtyBox:SetAllPoints(qtyBoxWrap)
   qtyBox:SetAutoFocus(false)
   try(qtyBox.SetNumeric, qtyBox, true)
   try(qtyBox.SetMaxLetters, qtyBox, 3)
   qtyBox:SetFontObject(GameFontHighlight)
   qtyBox:SetJustifyH("CENTER")
+  try(qtyBox.SetTextColor, qtyBox, 0.949, 0.957, 0.976)
   try(qtyBox.EnableMouseWheel, qtyBox, true)
   qtyBox:SetScript("OnTextChanged", function(self)
     if w.syncingQty then return end
@@ -4814,50 +4934,49 @@ function PS.makeWindow(key)
   qtyBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   w.qtyInput = qtyBox
 
-  w.qtyPlusBtn = makeCraftBtn(qtyRow, 24, 22, "+", st.btnBronze, function()
+  w.qtyPlusBtn = makeCraftBtn(qtyRow, 26, 34, "+", st.btnBronze, function()
     setCraftQty(w, (w.craftQty or 1) + 1)
   end, "Increase quantity")
-  w.qtyPlusBtn:SetPoint("LEFT", qtyBox, "RIGHT", 4, 0)
+  w.qtyPlusBtn:SetPoint("LEFT", qtyBoxWrap, "RIGHT", 3, 0)
 
-  w.qtyMaxBtn = makeCraftBtn(qtyRow, 38, 22, "Max", st.btnBronze, function()
+  w.qtyMaxBtn = makeCraftBtn(qtyRow, 40, 34, "Max", st.btnBronze, function()
     local r = w.selectedRecipe
     if r and r.numAvailable > 0 then setCraftQty(w, r.numAvailable) end
   end, "Max", "Set quantity to maximum craftable from your bags.")
-  w.qtyMaxBtn:SetPoint("LEFT", w.qtyPlusBtn, "RIGHT", 5, 0)
+  w.qtyMaxBtn:SetPoint("LEFT", w.qtyPlusBtn, "RIGHT", 4, 0)
 
   w.maxQtyText = qtyRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  w.maxQtyText:SetPoint("LEFT", w.qtyMaxBtn, "RIGHT", 8, 0)
+  w.maxQtyText:SetPoint("LEFT", w.qtyMaxBtn, "RIGHT", 4, 0)
   w.maxQtyText:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(w.maxQtyText, "rowSub") end
+  w.maxQtyText:Hide()
 
-  local halfW = floor((w.rightW - 34) / 2)
-  w.halfBtnW = halfW
-  w.fullBtnW = w.rightW - 24
-  local oneW = theme.singleCraft and w.fullBtnW or halfW
-  local oneH = theme.singleCraft and 40 or 38
-  w.craftOneBtn = makeCraftBtn(ctrlBox, oneW, oneH, theme.singleCraft and theme.verb or (theme.verb .. " 1"), st.btnPrimary, function()
+  local ctaW = 136
+  w.halfBtnW = ctaW
+  w.fullBtnW = innerW
+  local oneW = theme.singleCraft and innerW or ctaW
+  w.craftOneBtn = makeCraftBtn(ctrlBox, oneW, 38, theme.singleCraft and theme.verb or (theme.verb .. " 1"), st.btnPrimary, function()
     PS.craft(w.selectedRecipe, w.craftQty or 1, theme.key)
   end, theme.verb, theme.verb .. " the selected " .. theme.spell .. " recipe.", nil, nil, true)
-  w.craftOneBtn:SetPoint("BOTTOMLEFT", ctrlBox, "BOTTOMLEFT", 0, 0)
-  if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
-    ns.btnSkin.attachSecureOverlay(f, w.craftOneBtn, "FantasyForceProfCraftOpen_" .. theme.key, {
+  w.craftOneBtn:SetPoint("BOTTOMLEFT", ctrlBox, "BOTTOMLEFT", theme.singleCraft and 0 or 144, 0)
+  if BS and BS.attachSecureOverlay then
+    BS.attachSecureOverlay(f, w.craftOneBtn, "FantasyForceProfCraftOpen_" .. theme.key, {
       clicks = "AnyUp",
       attrs = { type = "spell", spell = theme.spell },
       preClick = function()
         if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
-        if ns.btnSkin and ns.btnSkin.releaseProfessions then ns.btnSkin.releaseProfessions() end
-        if ns.btnSkin and ns.btnSkin.clearBlizzardWanted then ns.btnSkin.clearBlizzardWanted() end
+        if BS and BS.releaseProfessions then BS.releaseProfessions() end
+        if BS and BS.clearBlizzardWanted then BS.clearBlizzardWanted() end
         PS.session.blizzardFallback = false
       end,
       postClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end,
       shouldShow = function()
         local isLive = PS.session.open and PS.session.key == theme.key
-        local isDead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+        local isDead = BS and BS.isPlayerDead and BS.isPlayerDead()
         return (not isLive) and (not isDead) and (not inCombat()) and ctrlBox:IsShown() and w.craftOneBtn:IsShown()
       end,
       onCombatClick = function()
         local isLive = PS.session.open and PS.session.key == theme.key
-        local isDead = ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()
+        local isDead = BS and BS.isPlayerDead and BS.isPlayerDead()
         if not isLive and not isDead and inCombat() and print_ then
           print_("Open " .. theme.spell .. " waits until combat ends.")
         end
@@ -4866,7 +4985,7 @@ function PS.makeWindow(key)
     })
   end
 
-  w.craftAllBtn = makeCraftBtn(ctrlBox, halfW, 38, "Craft All", st.btnEmerald, function()
+  w.craftAllBtn = makeCraftBtn(ctrlBox, ctaW, 38, "Craft All", st.btnEmerald, function()
     local r = w.selectedRecipe
     if r and r.numAvailable > 0 then
       PS.craft(r, r.numAvailable, theme.key)
@@ -4874,14 +4993,11 @@ function PS.makeWindow(key)
   end, "Craft All", "Craft as many as your current bag materials allow.", nil, nil, true)
   w.craftAllBtn:SetPoint("BOTTOMRIGHT", ctrlBox, "BOTTOMRIGHT", 0, 0)
   if heroActionInCtrl then
-    -- Director polish: Enchant takes full primary hero width; Disenchant sits as a compact 24x24 riveted icon button in the bottom-right footer corner.
     local ab = theme.actionBtn
     local compactAct = x.newFrame("Button", nil, rightWell)
     if compactAct then
-      -- 22u button at (-12, 12): equal 6u insets from the well's side and bottom rails, and clear of
-      -- the Ready / Track bar above it (the footer rule stops short of it, see footRule below)
       compactAct:SetSize(22, 22)
-      compactAct:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -12, 12)
+      compactAct:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -14, 12)
       compactAct._styleOn = st.btnAction
       local ic = compactAct:CreateTexture(nil, "ARTWORK")
       ic:SetSize(16, 16)
@@ -4889,9 +5005,10 @@ function PS.makeWindow(key)
       ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
       ic:SetTexture(ab.icon or "Interface\\Icons\\Spell_Holy_GreaterHeal")
       compactAct.iconTex = ic
-      if ns.btnSkin then
-        ns.btnSkin.skinButton(compactAct, {
+      if BS then
+        BS.skinButton(compactAct, {
           kind = "button",
+          slate = true,
           hero = false,
           fill = st.btnAction.fill,
           edge = st.btnAction.edge,
@@ -4914,40 +5031,44 @@ function PS.makeWindow(key)
 
   -- Standalone Secure "Open <Prof>" Overlay (shown when opened via /ff command with no active session)
   local standBox = x.newFrame("Frame", nil, rightWell)
-  standBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -78)
-  standBox:SetSize(w.rightW - 24, 222)
-  paintBox(standBox, { 0.055, 0.046, 0.040, 0.96 }, { 0.68, 0.54, 0.28, 0.92 })
+  standBox:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 16, -88)
+  standBox:SetSize(innerW, 248)
+  if BS and BS.skinSlatePane then
+    BS.skinSlatePane(standBox, { fill = S.reagentBg, edge = S.rightEdge })
+  else
+    paintBox(standBox, { 0.047, 0.059, 0.078, 0.96 }, { 0.157, 0.184, 0.243, 0.96 })
+  end
   local standMsg = standBox:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  standMsg:SetPoint("TOP", standBox, "TOP", 0, -44)
-  standMsg:SetWidth(w.rightW - 48)
+  standMsg:SetPoint("TOP", standBox, "TOP", 0, -56)
+  standMsg:SetWidth(innerW - 48)
   standMsg:SetJustifyH("CENTER")
   standMsg:SetText(hasWorkbench
     and ("Open " .. theme.spell .. " to browse and craft recipes.")
     or ("Live bag materials are tracked above.\nOpen " .. theme.spell .. " to browse and craft recipes."))
   standMsg:SetTextColor(st.ivory[1], st.ivory[2], st.ivory[3])
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(standMsg, "body", { color = st.ivory }) end
+  if BS and BS.styleText then BS.styleText(standMsg, "body", { color = st.ivory }) end
   local openProfBtn = makeCraftBtn(
     standBox, 204, 38, "Open " .. theme.spell, st.btnPrimary,
     nil, "Open " .. theme.spell, "Casts " .. theme.spell .. " to open your recipes inside " .. theme.title .. ".",
     "FantasyForceOpenProf_" .. theme.key, nil, true
   )
-  openProfBtn:SetPoint("BOTTOM", standBox, "BOTTOM", 0, 38)
-  if ns.btnSkin and ns.btnSkin.attachSecureOverlay then
-    ns.btnSkin.attachSecureOverlay(f, openProfBtn, "FantasyForceOpenProf_" .. theme.key, {
+  openProfBtn:SetPoint("BOTTOM", standBox, "BOTTOM", 0, 46)
+  if BS and BS.attachSecureOverlay then
+    BS.attachSecureOverlay(f, openProfBtn, "FantasyForceOpenProf_" .. theme.key, {
       clicks = "AnyUp",
       attrs = { type = "spell", spell = theme.spell },
       preClick = function()
         if type(ns.ff) == "table" then ns.ff._inSecureClick = true end
-        if ns.btnSkin and ns.btnSkin.releaseProfessions then ns.btnSkin.releaseProfessions() end
-        if ns.btnSkin and ns.btnSkin.clearBlizzardWanted then ns.btnSkin.clearBlizzardWanted() end
+        if BS and BS.releaseProfessions then BS.releaseProfessions() end
+        if BS and BS.clearBlizzardWanted then BS.clearBlizzardWanted() end
         PS.session.blizzardFallback = false
       end,
       postClick = function() if type(ns.ff) == "table" then ns.ff._inSecureClick = false end end,
-      shouldShow = function() return standBox:IsShown() and not (ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead()) end,
+      shouldShow = function() return standBox:IsShown() and not (BS and BS.isPlayerDead and BS.isPlayerDead()) end,
       onCombatClick = function()
         if inCombat() then
           if print_ then print_("Open " .. theme.spell .. " waits until combat ends.") end
-        elseif ns.btnSkin and ns.btnSkin.isPlayerDead and ns.btnSkin.isPlayerDead() then
+        elseif BS and BS.isPlayerDead and BS.isPlayerDead() then
           if print_ then print_("Resurrect to load recipes and craft.") end
         end
       end,
@@ -4959,33 +5080,33 @@ function PS.makeWindow(key)
   w.standMsg = standMsg
   w.openProfBtn = openProfBtn
 
-  -- Active Craft Progress Bar (24px riveted Warcraft progress bar)
-  w.progressTrackW = w.rightW - 24
+  -- Active Craft Progress Bar (Director Note 1: textured BarFill.tga via BS.skinBar!)
+  w.progressTrackW = innerW
   local progressTrack = x.newFrame("Frame", nil, rightWell)
-  progressTrack:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -307)
+  progressTrack:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 16, -344)
   progressTrack:SetSize(w.progressTrackW, 24)
   local progressFill = progressTrack:CreateTexture(nil, "BACKGROUND", nil, -3)
-  -- progressFill anchored below via BS.skinBar or fallback
   progressFill:Hide()
   local progressGlow = makeAddTex(progressTrack, PS.GLOW_TEX, "BACKGROUND", -2, gc[1], gc[2], gc[3])
   progressGlow:SetPoint("CENTER", progressTrack, "LEFT", 24, 0)
-  progressGlow:SetSize(96, 36)
+  progressGlow:SetSize(96, 34)
   local progressText = progressTrack:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   progressText:SetPoint("CENTER", progressTrack, "CENTER", 0, 0)
   progressText:SetText("Ready")
   progressText:SetTextColor(st.ivory[1], st.ivory[2], st.ivory[3])
-  if ns.btnSkin and ns.btnSkin.styleText then ns.btnSkin.styleText(progressText, "chip") end
-  if ns.btnSkin and ns.btnSkin.skinBar then
-    local pk = ns.btnSkin.skinBar(progressTrack, progressFill, {
+  if BS and BS.styleText then BS.styleText(progressText, "chip") end
+  if BS and BS.skinBar then
+    local pk = BS.skinBar(progressTrack, progressFill, {
+      slate = true,
       fillColor = st.progFill,
-      edgeColor = (st.btnPrimary and st.btnPrimary.edge) or st.trayEdge,
-      sparkColor = st.glowRgb or st.ringRgb,
+      edgeColor = S.rightEdge or st.trayEdge,
+      sparkColor = st.glowRgb or acc,
       label = progressText,
     })
-    w.progressTrackW = pk and pk:GetTrackWidth() or (w.rightW - 26)
-    ns.btnSkin.setBarProgress(progressTrack, 0, { hide = true })
+    w.progressTrackW = pk and pk:GetTrackWidth() or (innerW - 2)
+    BS.setBarProgress(progressTrack, 0, { hide = true })
   else
-    paintBox(progressTrack, { 0.04, 0.036, 0.032, 0.96 }, { 0.58, 0.46, 0.26, 0.92 })
+    paintBox(progressTrack, { 0.047, 0.059, 0.078, 0.96 }, { 0.157, 0.184, 0.243, 0.96 })
     progressFill:SetPoint("TOPLEFT", progressTrack, "TOPLEFT", 1, -1)
     progressFill:SetPoint("BOTTOMLEFT", progressTrack, "BOTTOMLEFT", 1, 1)
     progressFill:SetWidth(2)
@@ -4994,8 +5115,8 @@ function PS.makeWindow(key)
   end
   w.progressTrack, w.progressFill, w.progressGlow, w.progressText = progressTrack, progressFill, progressGlow, progressText
 
-  -- 1-click Track Missing Mats button (replaces idle "Missing reagents in bags" static bar via MatTrack.lua)
-  local trackBtn = makeCraftBtn(rightWell, w.rightW - 24, 24, "Track Missing Mats", st.btnBronze, function()
+  -- 1-click Track Missing Mats button (replaces idle "Missing reagents in bags" bar cleanly)
+  local trackBtn = makeCraftBtn(rightWell, innerW, 24, "Track Missing Mats", st.btnBronze, function()
     if w.selectedRecipe then
       clickSound()
       toggleRecipeTrackMats(w, w.selectedRecipe)
@@ -5003,7 +5124,7 @@ function PS.makeWindow(key)
     end
   end)
   if trackBtn then
-    trackBtn:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 12, -307)
+    trackBtn:SetPoint("TOPLEFT", rightWell, "TOPLEFT", 16, -344)
     local tbHook = trackBtn.HookScript or trackBtn.SetScript
     tbHook(trackBtn, "OnEnter", function(self)
       if not GameTooltip then return end
@@ -5023,32 +5144,19 @@ function PS.makeWindow(key)
   end
   w.trackMatsBtn = trackBtn
 
-  -- Footer Session Counter Plaque & Hint
-  local footRule = rightWell:CreateTexture(nil, "BORDER")
-  footRule:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", 10, 34)
-  footRule:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", w.compactFooterAction and -40 or -10, 34)
-  footRule:SetHeight(1)
-  ui.paint(footRule, st.bannerRule)
-
-  -- Clean engraved centered session footer text beneath footRule (no second outlined plaque box)
-  local footW = w.compactFooterAction and (w.rightW - 50) or (w.rightW - 24)
-  w.sessionPlaqueW = footW
+  -- Clean centered session footer text cleanly below the docked craft bar
+  local footInset = w.compactFooterAction and 42 or 16
+  w.sessionPlaqueW = w.rightW - footInset * 2
   w.sessionText = rightWell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  -- symmetric insets: with the Disenchant icon in the corner the text keeps +/-40 so it stays centred
-  -- under the well (and under Track Missing Mats) instead of drifting 14u left
-  local footInset = w.compactFooterAction and 40 or 12
-  w.sessionText:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", footInset, 11)
-  w.sessionText:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -footInset, 11)
+  w.sessionText:SetPoint("BOTTOMLEFT", rightWell, "BOTTOMLEFT", footInset, 14)
+  w.sessionText:SetPoint("BOTTOMRIGHT", rightWell, "BOTTOMRIGHT", -footInset, 14)
   w.sessionText:SetJustifyH("CENTER")
   try(w.sessionText.SetWordWrap, w.sessionText, false)
-  w.sessionText:SetTextColor(st.goldTitle[1], st.goldTitle[2], st.goldTitle[3])
-  if ns.btnSkin and ns.btnSkin.styleText then
-    ns.btnSkin.styleText(w.sessionText, "chip", { color = st.goldTitle })
+  w.sessionText:SetTextColor(st.softSilver[1], st.softSilver[2], st.softSilver[3])
+  if BS and BS.styleText then
+    BS.styleText(w.sessionText, "chip", { color = st.softSilver })
   end
   updateSessionPlaque(w)
-  -- sessionText initialized above
-
-  -- M1: footerHint removed so session/batch plaque spans cleanly beside the action button
 
   -- Build pluggable themed FX textures (0 idle CPU)
   buildThemeFx(w, theme, baseLvl)
@@ -5075,13 +5183,13 @@ function PS.makeWindow(key)
       PS.closeSession(theme.key)
     end)
   end
-  if ns.btnSkin and ns.btnSkin.addResizeGrip then
-    ns.btnSkin.addResizeGrip(f, "prof_" .. theme.key, { offsetX = -10, offsetY = 10 })
+  if BS and BS.addResizeGrip then
+    BS.addResizeGrip(f, "prof_" .. theme.key, { offsetX = -10, offsetY = 10 })
   end
-  if ns.btnSkin and ns.btnSkin.attachProfTabs then
-    w.profTabs = ns.btnSkin.attachProfTabs(f, theme.key, {
-      offsetX = safeNum(theme.wallX, 10),
-      startY = PS.PROF_TABS_Y,
+  if BS and BS.attachProfTabs then
+    w.profTabs = BS.attachProfTabs(f, theme.key, {
+      offsetX = 0,
+      startY = BS.PROF_TABS_Y or PS.PROF_TABS_Y,
       dragHandles = { drag, signWrap },
       legacyPosKey = posKey,
       close = function() PS.closeSession(theme.key) end,
@@ -5124,7 +5232,7 @@ function PS._drawRecipeRows(w, st, sel, vis, inAdTab, upW)
       if w.leftScroll:IsShown() then w.leftScroll:Hide() end
     end
   end
-  local rowW = maxOff > 0 and (w.leftW - 38) or (w.leftW - 24)
+  local rowW = maxOff > 0 and (w.leftW - 22) or (w.leftW - 12)
   local shown, nums, itemW, nested = list:Place(rowW)
   local rw = itemW or rowW
   local BS = ns.btnSkin
@@ -5137,6 +5245,7 @@ function PS._drawRecipeRows(w, st, sel, vis, inAdTab, upW)
       BS.setWidthIf(row, rw)
       local picked = (sel and r.name == sel.name) and true or false
       local isAd = (r.isTradeAd == true)
+      local craftable = (r.numAvailable > 0)
       if picked then
         if not row.pickFill:IsShown() then row.pickFill:Show() end
         if not row.pickBar:IsShown() then row.pickBar:Show() end
@@ -5153,8 +5262,8 @@ function PS._drawRecipeRows(w, st, sel, vis, inAdTab, upW)
       end
       if row.adBar then
         if isAd then
-          local aa = inAdTab and 1.0 or 0.42
-          if row.adBar._ffA ~= aa then row.adBar._ffA = aa; row.adBar:SetAlpha(aa) end
+          local ba = (inAdTab or picked) and 0.90 or 0.40
+          if row.adBar._ffA ~= ba then row.adBar._ffA = ba; row.adBar:SetAlpha(ba) end
           if not row.adBar:IsShown() then row.adBar:Show() end
         elseif row.adBar:IsShown() then
           row.adBar:Hide()
@@ -5162,51 +5271,68 @@ function PS._drawRecipeRows(w, st, sel, vis, inAdTab, upW)
       end
       local baseBg = (nums[i] % 2 == 1) and st.rowOdd or st.rowEven
       ui.paint(row.bg, (BS and BS.nestedRowColor) and BS.nestedRowColor(baseBg, nested) or baseBg)
+
+      -- Left 3x14 vertical difficulty color pip + crisp single-line ivory name
+      if BS and BS.setDiffPip then
+        BS.setDiffPip(row, r.skillType, craftable, picked)
+      end
+
+      -- Keep hidden legacy fields updated for nil-safety with existing callers
       setTexIfChanged(row.icon.tex, r.icon or w.theme.icon)
-      setDesatIfChanged(row.icon.tex, r.numAvailable <= 0)
-      if r.numAvailable > 0 then
-        setBadge(row.badge, "x" .. r.numAvailable, st.badgeReady, 26, 42)
+      if row.icon:IsShown() then row.icon:Hide() end
+      local dInfo = st.diff[r.skillType] or st.diff.trivial
+      BS.setTextIf(row.sub, r.summary or dInfo.label)
+      if row.sub:IsShown() then row.sub:Hide() end
+
+      -- Right side (bare count -> flat muted AD badge -> hover/fav star)
+      local rightUsed = 8
+      if craftable then
+        local cTxt = tostring(r.numAvailable)
+        BS.setTextIf(row.badge.label, cTxt)
+        if picked then
+          BS.setColorIf(row.badge.label, 1.00, 1.00, 1.00)
+        else
+          BS.setColorIf(row.badge.label, 0.604, 0.643, 0.722)
+        end
+        local sw = safeNum(try(row.badge.label.GetStringWidth, row.badge.label), #cTxt * 7)
+        local bw = max(16, min(36, ceil(sw + 4)))
+        BS.setWidthIf(row.badge, bw)
+        BS.setPointIf(row.badge, "RIGHT", row, "RIGHT", -rightUsed, 0)
         if row.badge._ffA ~= 1.0 then row.badge._ffA = 1.0; row.badge:SetAlpha(1.0) end
         if not row.badge:IsShown() then row.badge:Show() end
+        rightUsed = rightUsed + bw + 4
       elseif row.badge:IsShown() then
         row.badge:Hide()
       end
-      if row.favBtn and BS and BS.setFavStarState then
-        BS.setFavStarState(row.favBtn, r.isFav == true)
-        if not row.favBtn:IsShown() then row.favBtn:Show() end
-      end
-      local adW = 0
+
       if row.adBadge then
-        if isAd and adSt then
-          local badgeSz = (BS and BS.styleTradeAdBadge)
-            and BS.styleTradeAdBadge(row.adBadge, adSt.badgeAd, inAdTab)
-            or 13
-          adW = badgeSz + 5
+        if isAd then
+          local badgeW = (BS and BS.styleTradeAdBadge)
+            and BS.styleTradeAdBadge(row.adBadge, adSt and adSt.badgeAd or nil, inAdTab)
+            or 22
+          BS.setPointIf(row.adBadge, "RIGHT", row, "RIGHT", -rightUsed, 0)
           if not row.adBadge:IsShown() then row.adBadge:Show() end
+          rightUsed = rightUsed + badgeW + 4
         elseif row.adBadge:IsShown() then
           row.adBadge:Hide()
         end
       end
-      local nameW = max(64, rw - 96 - upW)
-      local subW = max(64, rw - 42 - adW)
+
+      if row.favBtn and BS and BS.setFavStarState then
+        local isFav = (r.isFav == true)
+        BS.setFavStarState(row.favBtn, isFav)
+        BS.setPointIf(row.favBtn, "RIGHT", row, "RIGHT", -rightUsed, 0)
+        local fa = isFav and 1.0 or (row._hovered and 0.75 or 0)
+        if row.favBtn._ffA ~= fa then row.favBtn._ffA = fa; row.favBtn:SetAlpha(fa) end
+        if not row.favBtn:IsShown() then row.favBtn:Show() end
+        if isFav or row._hovered then rightUsed = rightUsed + 18 end
+      end
+
+      local nameX = 18
+      local nameW = max(64, rw - nameX - rightUsed - 6)
       BS.setWidthIf(row.name, nameW)
-      BS.setPointIf(row.name, "TOPLEFT", row, "TOPLEFT", 34 + upW, -4)
-      local hasAdPin = (adW > 0 and row.adBadge ~= nil)
-      if row._subHasAd ~= hasAdPin then
-        row._subHasAd = hasAdPin
-        row.sub:ClearAllPoints()
-        row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 34, 4)
-        if hasAdPin then
-          row.sub:SetPoint("RIGHT", row.adBadge, "LEFT", -4, 0)
-        end
-      end
-      BS.setWidthIf(row.sub, subW)
+      BS.setPointIf(row.name, "LEFT", row, "LEFT", nameX, 0)
       BS.setTextIf(row.name, r.name)
-      if BS and BS.setSkillUps then
-        BS.setSkillUps(row, r.skillType, r.numAvailable > 0, picked)
-      end
-      local dInfo = st.diff[r.skillType] or st.diff.trivial
-      BS.setTextIf(row.sub, r.summary or dInfo.label)
       if not row:IsShown() then row:Show() end
     else
       row.recipe = nil
@@ -5322,9 +5448,9 @@ function PS.drawWindow(key, scrollOnly)
           ns.btnSkin.setWidthIf(w.guildAsksBtn, aw)
         end
         if cdShown and w.cooldownBtn then
-          ns.btnSkin.setPointIf(w.guildAsksBtn, "RIGHT", w.cooldownBtn, "LEFT", -5, 0)
+          ns.btnSkin.setPointIf(w.guildAsksBtn, "RIGHT", w.cooldownBtn, "LEFT", -6, 0)
         else
-          ns.btnSkin.setPointIf(w.guildAsksBtn, "TOPRIGHT", w.frame, "TOPRIGHT", -(PS.WIN_W - PS.SAFE_R), PS.TOP_STRIP_Y + safeNum(w.theme.stripOffsetY, 0))
+          ns.btnSkin.setPointIf(w.guildAsksBtn, "TOPRIGHT", w.frame, "TOPRIGHT", -(PS.WIN_W - PS.SAFE_R), PS.TOP_STRIP_Y or -70)
         end
         if w.guildAsksBtn._ffBtnSkin and ns.btnSkin then
           ns.btnSkin.setButtonStyle(w.guildAsksBtn, aSt, true)
@@ -5558,10 +5684,31 @@ function PS.drawWindow(key, scrollOnly)
 
     setTexIfChanged(w.heroIconWrap.tex, sel.icon or w.theme.icon)
     setDesatIfChanged(w.heroIconWrap.tex, sel.numAvailable <= 0)
+    local innerW = w.rightW - 32
+    local showAd = false
+    if w.tradeAdBtn then
+      if sel._isBoP == nil then
+        sel._isBoP = (ns.rpTradeAd and type(ns.rpTradeAd.isRecipeBoP) == "function" and ns.rpTradeAd.isRecipeBoP(sel) == true) or false
+      end
+      local isBoP = sel._isBoP
+      if hasAd and not isBoP then
+        styleTradeAdToggle(w.tradeAdBtn, sel.isTradeAd == true)
+        w.tradeAdBtn:Show()
+        showAd = true
+      else
+        w.tradeAdBtn:Hide()
+      end
+    end
     if w.heroFavBtn and ns.btnSkin and ns.btnSkin.setFavStarState then
       ns.btnSkin.setFavStarState(w.heroFavBtn, sel.isFav == true)
+      if showAd and w.tradeAdBtn then
+        ns.btnSkin.setPointIf(w.heroFavBtn, "RIGHT", w.tradeAdBtn, "LEFT", -6, 0)
+      else
+        ns.btnSkin.setPointIf(w.heroFavBtn, "TOPRIGHT", w.heroBanner, "TOPRIGHT", 0, -3)
+      end
       w.heroFavBtn:Show()
     end
+    ns.btnSkin.setWidthIf(w.heroName, showAd and (innerW - 166) or (innerW - 86))
     ns.btnSkin.setTextIf(w.heroName, sel.name)
     local capped = (maxSkill > 0 and skill >= maxSkill)
     local dInfo = st.diff[sel.skillType] or st.diff.trivial
@@ -5571,7 +5718,7 @@ function PS.drawWindow(key, scrollOnly)
       ns.btnSkin.setPointIf(w.availBadge, "LEFT", w.diffBadge, "RIGHT", 6, 0)
     elseif capped then
       if w.diffBadge:IsShown() then w.diffBadge:Hide() end
-      ns.btnSkin.setPointIf(w.availBadge, "TOPLEFT", w.heroBanner, "TOPLEFT", 64, -28)
+      ns.btnSkin.setPointIf(w.availBadge, "TOPLEFT", w.heroBanner, "TOPLEFT", 58, -43)
     else
       setBadge(w.diffBadge, dInfo.label, dInfo, 52, 82)
       if not w.diffBadge:IsShown() then w.diffBadge:Show() end
@@ -5583,19 +5730,19 @@ function PS.drawWindow(key, scrollOnly)
     else
       setBadge(w.availBadge, "Need mats", st.badgeShort, 66, 98)
     end
-    if w.tradeAdBtn then
-      if sel._isBoP == nil then
-        sel._isBoP = (ns.rpTradeAd and type(ns.rpTradeAd.isRecipeBoP) == "function" and ns.rpTradeAd.isRecipeBoP(sel) == true) or false
-      end
-      local isBoP = sel._isBoP
-      if hasAd and not isBoP then
-        styleTradeAdToggle(w.tradeAdBtn, sel.isTradeAd == true)
-        w.tradeAdBtn:Show()
+    local sumTxt = sel.summary or ""
+    if sel._autoSummary and type(sel.reagents) == "table" and #sel.reagents > 0 then
+      if sel.tools and safeStr(sel.tools.summary) ~= "" then
+        sumTxt = "Requires " .. sel.tools.summary
+      elseif safeStr(sel.cat) ~= "" then
+        sumTxt = sel.cat .. " - " .. w.theme.spell
+      elseif safeStr(sel.header) ~= "" then
+        sumTxt = sel.header .. " - " .. w.theme.spell
       else
-        w.tradeAdBtn:Hide()
+        sumTxt = dInfo.label .. " " .. w.theme.spell
       end
     end
-    ns.btnSkin.setTextIf(w.heroSummary, sel.summary or "")
+    ns.btnSkin.setTextIf(w.heroSummary, sumTxt)
 
     local showReq = false
     if w.reqStrip and ns.btnSkin and ns.btnSkin.updateReqStrip then
@@ -5603,23 +5750,40 @@ function PS.drawWindow(key, scrollOnly)
     end
     local batch = PS.isBatchRecipe(w, sel)
     local targetSpec = TGT.resolveForRecipe(w, sel, freshCache)
-    local stackedCtrl = (targetSpec ~= nil) and batch
-    local boxH, visMax
-    if stackedCtrl then
-      boxH = showReq and 96 or 120
-      visMax = showReq and 3 or 4
-      ns.btnSkin.setPointIf(w.ctrlBox, "TOPLEFT", w.rightWell, "TOPLEFT", 12, -204)
-      ns.btnSkin.setSizeIf(w.ctrlBox, w.rightW - 24, 96)
+    local hasTarget = (targetSpec ~= nil)
+    local rgH = PS.REAGENT_ROW_H or 34
+    local rgGap = PS.REAGENT_ROW_GAP or 4
+    local rgPitch = rgH + rgGap
+    local visMax, boxH
+    if hasTarget then
+      visMax = showReq and 4 or 5
+      boxH = 24 + visMax * rgPitch - rgGap
+      ns.btnSkin.setPointIf(w.progressTrack, "TOPLEFT", w.rightWell, "TOPLEFT", 16, -314)
+      if w.trackMatsBtn then ns.btnSkin.setPointIf(w.trackMatsBtn, "TOPLEFT", w.rightWell, "TOPLEFT", 16, -314) end
+      if w.craftDivider then
+        w.craftDivider:ClearAllPoints()
+        w.craftDivider:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 16, -344)
+        w.craftDivider:SetPoint("TOPRIGHT", w.rightWell, "TOPRIGHT", -16, -344)
+      end
+      ns.btnSkin.setPointIf(w.ctrlBox, "TOPLEFT", w.rightWell, "TOPLEFT", 16, -356)
+      ns.btnSkin.setSizeIf(w.ctrlBox, innerW, 68)
       ns.btnSkin.setPointIf(w.qtyRow, "TOPLEFT", w.ctrlBox, "TOPLEFT", 0, -28)
     else
-      boxH = showReq and (PS.REAGENT_BOX_H - 24) or PS.REAGENT_BOX_H
-      visMax = showReq and 4 or PS.MAX_REAGENTS
-      ns.btnSkin.setPointIf(w.ctrlBox, "TOPLEFT", w.rightWell, "TOPLEFT", 12, -226)
-      ns.btnSkin.setSizeIf(w.ctrlBox, w.rightW - 24, 74)
+      visMax = showReq and 5 or PS.MAX_REAGENTS
+      boxH = 24 + visMax * rgPitch - rgGap
+      ns.btnSkin.setPointIf(w.progressTrack, "TOPLEFT", w.rightWell, "TOPLEFT", 16, -344)
+      if w.trackMatsBtn then ns.btnSkin.setPointIf(w.trackMatsBtn, "TOPLEFT", w.rightWell, "TOPLEFT", 16, -344) end
+      if w.craftDivider then
+        w.craftDivider:ClearAllPoints()
+        w.craftDivider:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 16, -374)
+        w.craftDivider:SetPoint("TOPRIGHT", w.rightWell, "TOPRIGHT", -16, -374)
+      end
+      ns.btnSkin.setPointIf(w.ctrlBox, "TOPLEFT", w.rightWell, "TOPLEFT", 16, -384)
+      ns.btnSkin.setSizeIf(w.ctrlBox, innerW, 40)
       ns.btnSkin.setPointIf(w.qtyRow, "TOPLEFT", w.ctrlBox, "TOPLEFT", 0, 0)
     end
     w._visibleReagentRows = visMax
-    ns.btnSkin.setPointIf(w.reagentBox, "TOPLEFT", w.rightWell, "TOPLEFT", 10, showReq and -102 or -78)
+    ns.btnSkin.setPointIf(w.reagentBox, "TOPLEFT", w.rightWell, "TOPLEFT", 16, showReq and -114 or -88)
     ns.btnSkin.setHeightIf(w.reagentBox, boxH)
     local regs = sel.reagents or {}
     local nRegs = #regs
@@ -5645,15 +5809,15 @@ function PS.drawWindow(key, scrollOnly)
         if not w._regScrollAnchored then
           w._regScrollAnchored = true
           w.reagentScrollTrack:ClearAllPoints()
-          w.reagentScrollTrack:SetPoint("TOPRIGHT", w.reagentBox, "TOPRIGHT", -6, -26)
-          w.reagentScrollTrack:SetPoint("BOTTOMRIGHT", w.reagentBox, "BOTTOMRIGHT", -6, 6)
+          w.reagentScrollTrack:SetPoint("TOPRIGHT", w.reagentBox, "TOPRIGHT", 0, -24)
+          w.reagentScrollTrack:SetPoint("BOTTOMRIGHT", w.reagentBox, "BOTTOMRIGHT", 0, 2)
         end
         w.reagentScrollTrack:SetRange(w.reagentScroll, visMax, nRegs)
       elseif hasRegScroll then
-        local trackH = max(24, boxH - 30)
+        local trackH = max(24, boxH - 26)
         w.reagentScrollTrack:SetSize(8, trackH)
         w.reagentScrollTrack:ClearAllPoints()
-        w.reagentScrollTrack:SetPoint("TOPRIGHT", w.reagentBox, "TOPRIGHT", -5, -25)
+        w.reagentScrollTrack:SetPoint("TOPRIGHT", w.reagentBox, "TOPRIGHT", 0, -24)
         if w.reagentScrollThumb then
           local innerH = max(16, trackH - 2)
           local thumbH = max(18, floor(innerH * (visMax / nRegs) + 0.5))
@@ -5669,15 +5833,13 @@ function PS.drawWindow(key, scrollOnly)
         w.reagentScrollTrack:Hide()
       end
     end
-    local rgH = 21
-    local rgPitch = 22
-    local rowW = (w.rightW - 32) - (hasRegScroll and 12 or 0)
+    local rowW = innerW - (hasRegScroll and 12 or 0)
     for i = 1, PS.MAX_REAGENTS do
       local rr = w.reagentRows[i]
       if rr then
         ns.btnSkin.setSizeIf(rr, rowW, rgH)
-        if rr.name then ns.btnSkin.setWidthIf(rr.name, rowW - 102) end
-        ns.btnSkin.setPointIf(rr, "TOPLEFT", w.reagentBox, "TOPLEFT", 6, -26 - (i - 1) * rgPitch)
+        if rr.name then ns.btnSkin.setWidthIf(rr.name, rowW - 118) end
+        ns.btnSkin.setPointIf(rr, "TOPLEFT", w.reagentBox, "TOPLEFT", 0, -24 - (i - 1) * rgPitch)
       end
     end
 
@@ -5695,12 +5857,13 @@ function PS.drawWindow(key, scrollOnly)
       local reg = (i <= visMax) and regs[regIdx] or nil
       if reg then
         rr.reagent = reg
-        if rr.bg then ui.paint(rr.bg, (regIdx % 2 == 1) and st.rowOdd or st.rowEven) end
         setTexIfChanged(rr.icon.tex, reg.icon or x.QUESTION_ICON)
         ns.btnSkin.setTextIf(rr.name, reg.name)
         local met = (reg.have or 0) >= (reg.count or 1)
-        setBadge(rr.countBadge, tostring(reg.have or 0) .. " / " .. tostring(reg.count or 1),
-          met and st.badgeReady or st.badgeShort, 46, 84)
+        local cTxt = tostring(reg.have or 0) .. " / " .. tostring(reg.count or 1)
+        ns.btnSkin.setTextIf(rr.countBadge.label, cTxt)
+        local cc = met and st.emeraldText or st.coralText
+        ns.btnSkin.setColorIf(rr.countBadge.label, cc[1], cc[2], cc[3])
         rr:Show()
         if GameTooltip and type(GameTooltip.IsOwned) == "function" and try(GameTooltip.IsOwned, GameTooltip, rr) == true then
           local onEnter = rr:GetScript("OnEnter")
@@ -5712,7 +5875,7 @@ function PS.drawWindow(key, scrollOnly)
       end
     end
     if allMet and nRegs > 0 then
-      ns.btnSkin.setTextIf(w.reagentStatus, "All mats ready")
+      ns.btnSkin.setTextIf(w.reagentStatus, "All mats ready - Can craft " .. tostring(sel.numAvailable))
       ns.btnSkin.setColorIf(w.reagentStatus, st.emeraldText[1], st.emeraldText[2], st.emeraldText[3])
     elseif nRegs == 0 then
       ns.btnSkin.setTextIf(w.reagentStatus, "No reagents")
@@ -5733,7 +5896,10 @@ function PS.drawWindow(key, scrollOnly)
     if not batch then
       w.qtyRow:Hide()
       w.craftAllBtn:Hide()
-      if w.craftOneBtn and w.fullBtnW then ns.btnSkin.setSizeIf(w.craftOneBtn, w.fullBtnW, 40) end
+      if w.craftOneBtn and w.fullBtnW then
+        ns.btnSkin.setPointIf(w.craftOneBtn, "BOTTOMLEFT", w.ctrlBox, "BOTTOMLEFT", 0, 0)
+        ns.btnSkin.setSizeIf(w.craftOneBtn, w.fullBtnW, 38)
+      end
       if w.craftOneBtn and w.craftOneBtn.labelText then
         local verb = (safeStr(sel.alternateVerb) ~= "" and sel.alternateVerb)
           or (w.theme.singleCraft and w.theme.verb)
@@ -5745,7 +5911,10 @@ function PS.drawWindow(key, scrollOnly)
     else
       w.qtyRow:Show()
       w.craftAllBtn:Show()
-      if w.craftOneBtn and w.halfBtnW then ns.btnSkin.setSizeIf(w.craftOneBtn, w.halfBtnW, 38) end
+      if w.craftOneBtn and w.halfBtnW then
+        ns.btnSkin.setPointIf(w.craftOneBtn, "BOTTOMLEFT", w.ctrlBox, "BOTTOMLEFT", 144, 0)
+        ns.btnSkin.setSizeIf(w.craftOneBtn, w.halfBtnW, 38)
+      end
       ns.btnSkin.setTextIf(w.maxQtyText, "Max: " .. tostring(sel.numAvailable))
       setBtnEnabled(w.qtyMinusBtn, canCraft and (w.craftQty or 1) > 1, st.btnDisabled)
       setBtnEnabled(w.qtyPlusBtn, canCraft and (w.craftQty or 1) < sel.numAvailable, st.btnDisabled)
@@ -5766,10 +5935,18 @@ function PS.drawWindow(key, scrollOnly)
     w.reagentBox:Show()
     w.ctrlBox:Show()
     TGT.resolveForRecipe(w, nil)
-    ns.btnSkin.setPointIf(w.reagentBox, "TOPLEFT", w.rightWell, "TOPLEFT", 10, -78)
+    local innerW = w.rightW - 32
+    ns.btnSkin.setPointIf(w.reagentBox, "TOPLEFT", w.rightWell, "TOPLEFT", 16, -88)
     ns.btnSkin.setHeightIf(w.reagentBox, PS.REAGENT_BOX_H)
-    ns.btnSkin.setPointIf(w.ctrlBox, "TOPLEFT", w.rightWell, "TOPLEFT", 12, -226)
-    ns.btnSkin.setSizeIf(w.ctrlBox, w.rightW - 24, 74)
+    ns.btnSkin.setPointIf(w.progressTrack, "TOPLEFT", w.rightWell, "TOPLEFT", 16, -344)
+    if w.trackMatsBtn then ns.btnSkin.setPointIf(w.trackMatsBtn, "TOPLEFT", w.rightWell, "TOPLEFT", 16, -344) end
+    if w.craftDivider then
+      w.craftDivider:ClearAllPoints()
+      w.craftDivider:SetPoint("TOPLEFT", w.rightWell, "TOPLEFT", 16, -374)
+      w.craftDivider:SetPoint("TOPRIGHT", w.rightWell, "TOPRIGHT", -16, -374)
+    end
+    ns.btnSkin.setPointIf(w.ctrlBox, "TOPLEFT", w.rightWell, "TOPLEFT", 16, -384)
+    ns.btnSkin.setSizeIf(w.ctrlBox, innerW, 40)
     -- Keep qtyRow anchor in sync with BS.setPointIf cache so stacked Target+Quantity never overlaps on return!
     ns.btnSkin.setPointIf(w.qtyRow, "TOPLEFT", w.ctrlBox, "TOPLEFT", 0, 0)
     setTexIfChanged(w.heroIconWrap.tex, w.theme.icon)
@@ -6338,7 +6515,7 @@ function PS.command(key, rest)
     local w = PS.windows[k]
     local crafted = w and w.sessionCrafted or 0
     if print_ then
-      print_(t.title .. " — override: " .. (PS.replaces(k) and "ON" or "OFF")
+      print_(t.title .. " - override: " .. (PS.replaces(k) and "ON" or "OFF")
         .. ", open: " .. (PS.isOpen(k) and "yes" or "no")
         .. ", session: " .. tostring(crafted) .. " " .. t.sessionUnit .. ".")
     end

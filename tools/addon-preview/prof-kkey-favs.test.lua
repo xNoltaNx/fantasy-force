@@ -364,18 +364,18 @@ end
 
 local function assertPillRowLayout(c, container, searchBox, pillsOrdered, favPill, what)
   local cl, _, cw = FakeGame.rect(c, container)
-  local innerW = cw - 24
 
-  -- Search box gets full clean leftW - 24 width with symmetric 12px margins
+  -- Search box sits left-aligned on the unified top utility strip (14px outer margin)
   local sl, sb, sw = FakeGame.rect(c, searchBox)
-  check(math.abs((sl - cl) - 12) < 0.5 and math.abs((cl + cw - (sl + sw)) - 12) < 0.5,
-    what .. ": Search box keeps full inner width with symmetric 12px margins (w=" .. tostring(sw) .. ", innerW=" .. tostring(innerW) .. ")")
+  check(math.abs((sl - cl) - 14) < 0.5,
+    what .. ": Search box starts at 14px margin on top utility strip (x=" .. tostring(sl - cl) .. ")")
 
-  -- Favs pill is IN the Filter Pills row (same Y as first pill, below Search!)
-  local _, pb0 = FakeGame.rect(c, pillsOrdered[1])
+  -- Filter pills sit cleanly on the same unified top utility strip to the right of Search
+  local firstL, pb0 = FakeGame.rect(c, pillsOrdered[1])
   local _, fpb = FakeGame.rect(c, favPill)
-  check(math.abs(fpb - pb0) < 0.5, what .. ": Favs pill sits on the Filter Pills row (y=" .. tostring(fpb) .. " vs " .. tostring(pb0) .. ")")
-  check(fpb < sb - 5, what .. ": Favs pill sits below Search box (not beside Search)")
+  check(math.abs(fpb - pb0) < 0.5, what .. ": Favs pill sits on the Filter Pills strip (y=" .. tostring(fpb) .. " vs " .. tostring(pb0) .. ")")
+  check(math.abs(pb0 - sb) <= 2.0, what .. ": Filter pills align vertically with Search box on top strip (y=" .. tostring(pb0) .. " vs " .. tostring(sb) .. ")")
+  check(firstL >= sl + sw + 3, what .. ": First filter pill clears Search box on the right")
 
   -- Star icon is 11x11 TEX_FAV_STAR + labeled text
   check(favPill.starTex ~= nil and favPill.starTex:GetTexture() == c.ns.btnSkin.TEX_FAV_STAR,
@@ -383,13 +383,9 @@ local function assertPillRowLayout(c, container, searchBox, pillsOrdered, favPil
   check(favPill.starTex:GetWidth() == 11 and favPill.starTex:GetHeight() == 11,
     what .. ": Favs pill star is 11x11 (got " .. tostring(favPill.starTex:GetWidth()) .. "x" .. tostring(favPill.starTex:GetHeight()) .. ")")
 
-  -- Symmetric 12px margins, zero overflow, zero overlap between adjacent pills
-  local firstL = FakeGame.rect(c, pillsOrdered[1])
+  -- Zero overflow outside frame margins, zero overlap between adjacent pills
   local lastL, _, lastW = FakeGame.rect(c, pillsOrdered[#pillsOrdered])
-  check(math.abs((firstL - cl) - 12) < 0.5, what .. ": first pill starts at x=12 (got " .. tostring(firstL - cl) .. ")")
-  check(math.abs((cl + cw - (lastL + lastW)) - 12) < 0.5,
-    what .. ": last pill ends at inner right margin 12px (right gap=" .. tostring(cl + cw - (lastL + lastW)) .. ")")
-  check((lastL + lastW - firstL) <= innerW + 0.5, what .. ": pills total width <= innerW")
+  check((lastL + lastW) <= cl + cw - 13.5, what .. ": last pill stays inside outer 14px frame margin")
 
   for i = 1, #pillsOrdered - 1 do
     local l1, _, w1 = FakeGame.rect(c, pillsOrdered[i])
@@ -421,7 +417,7 @@ do
         order = { w.filterBtns.ready, w.filterBtns.skillups, w.filterBtns.cat, w.filterBtns.fav, w.filterBtns.all }
       end
       check(w.favToggleBtn == w.filterBtns.fav, key .. ": favToggleBtn == filterBtns.fav")
-      assertPillRowLayout(c, w.leftWell, w.search, order, w.filterBtns.fav, "ProfStudio/" .. key .. (allowAd and "/ad" or "/noad"))
+      assertPillRowLayout(c, w.frame, w.search, order, w.filterBtns.fav, "ProfStudio/" .. key .. (allowAd and "/ad" or "/noad"))
       check(w.filterBtns.fav.label:GetText() == "Favs", key .. ": Favs pill reads 'Favs' when 0, got '" .. tostring(w.filterBtns.fav.label:GetText()) .. "'")
     end
     clean(c, "2a ProfStudio layout ad=" .. tostring(allowAd))
@@ -490,7 +486,7 @@ do
     local order = allowAd
       and { w.pills.ready, w.pills.skillups, w.pills.buffs, w.pills.fav, w.pills.tradead, w.pills.all }
       or  { w.pills.ready, w.pills.skillups, w.pills.buffs, w.pills.fav, w.pills.all }
-    assertPillRowLayout(c, w.leftList, w.search, order, w.pills.fav, "CookingUI" .. (allowAd and "/ad" or "/noad"))
+    assertPillRowLayout(c, w.frame, w.search, order, w.pills.fav, "CookingUI" .. (allowAd and "/ad" or "/noad"))
     check(w.pills.fav.label:GetText() == "Favs", "Cooking Favs starts at 'Favs'")
 
     FakeGame.click(c, w.recipeRows[1].favBtn)
@@ -518,7 +514,7 @@ do
     local order = allowAd
       and { w.filterBtns.ready, w.filterBtns.skillups, w.filterBtns.bandages, w.filterBtns.fav, w.filterBtns.tradead, w.filterBtns.all }
       or  { w.filterBtns.ready, w.filterBtns.skillups, w.filterBtns.bandages, w.filterBtns.fav, w.filterBtns.all }
-    assertPillRowLayout(c, w.leftWell, w.search, order, w.filterBtns.fav, "FirstAidUI" .. (allowAd and "/ad" or "/noad"))
+    assertPillRowLayout(c, w.frame, w.search, order, w.filterBtns.fav, "FirstAidUI" .. (allowAd and "/ad" or "/noad"))
     check(w.filterBtns.fav.label:GetText() == "Favs", "FirstAid Favs starts at 'Favs'")
 
     FakeGame.click(c, w.recipeRows[1].favBtn)

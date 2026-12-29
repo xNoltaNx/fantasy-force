@@ -387,6 +387,7 @@ function P.snapshotTable()
           n.txt = f._text or ""
           n.font = f._font
           n.foc = client.focus == f
+          if f._justifyH then n.jh = f._justifyH end
           if f._textInsets then n.ins = f._textInsets end
           if f._highlighted then n.sela = true f._highlighted = false end
         end

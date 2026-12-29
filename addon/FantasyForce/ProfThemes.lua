@@ -17,7 +17,10 @@ local THEMES = {
   {
     key = "alchemy",
     title = "Alchemist's Apothecary",
-    wallX = 11,
+    subtitle = "Potions, Elixirs & Flasks",
+    accentRgb = { 0.275, 0.788, 0.471 },
+    signBaseY = -13,
+    wallX = 0,
     spell = "Alchemy",
     verb = "Brew",
     pastVerb = "Brewed",
@@ -79,7 +82,10 @@ local THEMES = {
   {
     key = "enchanting",
     title = "Enchanter's Sanctum",
-    wallX = 10,
+    subtitle = "Runes, Formulas & Enchants",
+    accentRgb = { 0.706, 0.478, 1.000 },
+    signBaseY = -28,
+    wallX = 0,
     spell = "Enchanting",
     verb = "Enchant",
     pastVerb = "Enchanted",
@@ -146,10 +152,13 @@ local THEMES = {
   {
     key = "engineering",
     title = "Tinker's Workbench",
-    wallX = 9,
-    titleNudgeX = 50, -- clears both top-left copper gears in EngBg's header cavity (>=10px gap to rightmost tooth at x=127)
-    headerOffsetY = -4, -- EngBg's top riveted copper rail drops 4-5px lower than other frames
-    stripOffsetY = -4, -- keeps balanced spacing between title, tabs, and lower copper divider
+    subtitle = "Devices, Explosives & Schematics",
+    accentRgb = { 0.235, 0.831, 0.941 },
+    signBaseY = -13,
+    wallX = 0,
+
+
+
     spell = "Engineering",
     verb = "Tinker",
     pastVerb = "Tinkered",
@@ -204,7 +213,10 @@ local THEMES = {
   {
     key = "blacksmithing",
     title = "Master's Forge",
-    wallX = 10,
+    subtitle = "Weapons, Armor & Stones",
+    accentRgb = { 0.910, 0.541, 0.220 },
+    signBaseY = -18,
+    wallX = 0,
     spell = "Blacksmithing",
     verb = "Forge",
     pastVerb = "Forged",
@@ -212,8 +224,8 @@ local THEMES = {
     icon = "Interface\\Icons\\Trade_BlackSmithing",
     mediaPrefix = "Interface\\AddOns\\FantasyForce\\Media\\Smith",
     animStyle = "blacksmithing",
-    headerOffsetY = 2, -- SmithBg's tighter 62px cavity: clears top iron rivets without crowding tabs
-    stripOffsetY = 5, -- keeps workbench tabs safely clear above SmithBg's higher lower iron bar
+
+
     matchNames = { "blacksmithing" },
     categoryPill = {
       id = "cat",
@@ -261,7 +273,10 @@ local THEMES = {
   {
     key = "tailoring",
     title = "Weaver's Loom",
-    wallX = 13,
+    subtitle = "Cloth, Bags & Garments",
+    accentRgb = { 0.878, 0.322, 0.424 },
+    signBaseY = -28,
+    wallX = 0,
     spell = "Tailoring",
     verb = "Weave",
     pastVerb = "Woven",
@@ -324,10 +339,13 @@ local THEMES = {
   {
     key = "leatherworking",
     title = "Tanner's Saddlebench",
-    wallX = 10,
-    titleOffsetY = -6, -- clear of LeatherBg's stitched top border; the close button stays
-    skillBarW = 244, -- sits cleanly right of LeatherBg's center brass strap buckle (x=392..448)
-    skillBarOffsetY = -2, -- aligned cleanly in the dark saddle-leather header lane below top stitching, clear of Row 2 tabs
+    subtitle = "Hides, Armor & Kits",
+    accentRgb = { 0.831, 0.604, 0.314 },
+    signBaseY = -26,
+    wallX = 0,
+
+
+
     spell = "Leatherworking",
     verb = "Craft",
     pastVerb = "Crafted",
@@ -390,7 +408,10 @@ local THEMES = {
   {
     key = "smelting",
     title = "Smelter's Crucible",
-    wallX = 14,
+    subtitle = "Ores, Bars & Alloys",
+    accentRgb = { 0.941, 0.604, 0.227 },
+    signBaseY = -18,
+    wallX = 0,
     spell = "Smelting",
     verb = "Smelt",
     pastVerb = "Smelted",
@@ -434,7 +455,10 @@ local THEMES = {
   {
     key = "poisons",
     title = "Venomist's Kit",
-    wallX = 11,
+    subtitle = "Blade Poisons & Mixtures",
+    accentRgb = { 0.322, 0.851, 0.392 },
+    signBaseY = -13,
+    wallX = 0,
     spell = "Poisons",
     verb = "Brew",
     pastVerb = "Brewed",
@@ -511,37 +535,45 @@ local O = { cards = {} }
 ns.profOverview = O
 
 local WIN_W, WIN_H = 840, 592
-local LEFT, TOP, INNER_W, INNER_H = 57, -134, 726, 412 -- the painted cavity, under the header's bar
+local LEFT, TOP, INNER_W, INNER_H = 18, -76, 804, 500 -- Modern Forever Slate overview cavity
 local COL_GAP, SEC_GAP, HEAD_H, BAY_PAD_X, BAY_GAP_TOP, BAY_PAD_BOT = 10, 9, 22, 5, 4, 5
 local PAD, PAD_Y, BAR_H, BTN_H = 14, 12, 22, 25
 local SAVE_KEY = "ProfOverview"
 
 local C = {
-  cardFill = { 0.075, 0.053, 0.038, 0.95 },
-  cardEdge = { 0.80, 0.58, 0.32, 0.94 },
-  dimEdge  = { 0.42, 0.33, 0.22, 0.80 },
-  iconRim  = { 0.03, 0.022, 0.016, 1 },
-  iconEdge = { 0.74, 0.56, 0.30, 1 },
-  rule     = { 0.72, 0.54, 0.28, 0.80, to = { 0.72, 0.54, 0.28, 0.08 }, across = true },
-  gold     = { 1.00, 0.88, 0.46 },
-  ivory    = { 0.95, 0.90, 0.80 },
-  muted    = { 0.76, 0.69, 0.58 },
+  cardFill = { 0.086, 0.102, 0.137, 0.98 },
+  cardEdge = { 0.157, 0.184, 0.243, 1.00 },
+  dimEdge  = { 0.133, 0.157, 0.204, 0.92 },
+  iconRim  = { 0.047, 0.059, 0.078, 1 },
+  iconEdge = { 0.235, 0.275, 0.353, 1 },
+  rule     = { 0.157, 0.188, 0.251, 0.90, to = { 0.157, 0.188, 0.251, 0.14 }, across = true },
+  gold     = { 0.949, 0.957, 0.976 },
+  ivory    = { 0.860, 0.890, 0.950 },
+  muted    = { 0.576, 0.627, 0.722 },
+
+
+
+
+
+
+
+
 }
 local SECONDARY_LOOK = {
   cooking  = {
-    bar    = { 0.54, 0.22, 0.06, 0.96, to = { 0.84, 0.42, 0.12, 0.96 }, across = true },
-    accent = { 0.94, 0.56, 0.20, 0.95 },
-    edge   = { 0.78, 0.52, 0.26, 0.92 },
+    bar    = { 0.56, 0.26, 0.08, 0.96, to = { 0.88, 0.46, 0.16, 0.96 }, across = true },
+    accent = { 1.000, 0.549, 0.220, 0.96 },
+    edge   = { 0.157, 0.184, 0.243, 1.00 },
   },
   firstaid = {
-    bar    = { 0.46, 0.09, 0.12, 0.96, to = { 0.74, 0.18, 0.22, 0.96 }, across = true },
-    accent = { 0.92, 0.32, 0.36, 0.95 },
-    edge   = { 0.74, 0.34, 0.36, 0.90 },
+    bar    = { 0.48, 0.12, 0.14, 0.96, to = { 0.80, 0.24, 0.26, 0.96 }, across = true },
+    accent = { 0.902, 0.314, 0.314, 0.96 },
+    edge   = { 0.157, 0.184, 0.243, 1.00 },
   },
   fishing  = {
-    bar    = { 0.07, 0.28, 0.50, 0.96, to = { 0.16, 0.52, 0.80, 0.96 }, across = true },
-    accent = { 0.32, 0.74, 0.96, 0.95 },
-    edge   = { 0.34, 0.64, 0.82, 0.90 },
+    bar    = { 0.09, 0.32, 0.54, 0.96, to = { 0.20, 0.58, 0.86, 0.96 }, across = true },
+    accent = { 0.251, 0.722, 0.941, 0.96 },
+    edge   = { 0.157, 0.184, 0.243, 1.00 },
   },
 }
 local CLASS_LOOK = {
@@ -559,59 +591,57 @@ local function classBayStyle()
   local g = (rc and rc.g) or (cl.rgb and cl.rgb[2]) or 0.68
   local b = (rc and rc.b) or (cl.rgb and cl.rgb[3]) or 0.94
   local st = {
-    fill      = { r * 0.10 + 0.02, g * 0.10 + 0.02, b * 0.12 + 0.03, 0.95 },
-    edge      = { r * 0.74 + 0.14, g * 0.74 + 0.14, b * 0.76 + 0.14, 0.92 },
-    spine     = { r, g, b, 1.0 },
-    headBg    = { r * 0.24 + 0.03, g * 0.24 + 0.03, b * 0.26 + 0.04, 0.96,
-                  to = { r * 0.09 + 0.02, g * 0.09 + 0.02, b * 0.11 + 0.03, 0.90 }, across = true },
-    rule      = { r * 0.82 + 0.10, g * 0.82 + 0.10, b * 0.84 + 0.10, 0.82,
-                  to = { r, g, b, 0.12 }, across = true },
-    title     = { min(1, r * 0.65 + 0.38), min(1, g * 0.65 + 0.38), min(1, b * 0.65 + 0.38) },
-    sub       = { min(1, r * 0.45 + 0.42), min(1, g * 0.45 + 0.42), min(1, b * 0.45 + 0.42) },
-    cardFill  = { r * 0.08 + 0.025, g * 0.08 + 0.025, b * 0.10 + 0.035, 0.96 },
-    cardEdge  = { r * 0.72 + 0.14, g * 0.72 + 0.14, b * 0.74 + 0.14, 0.90 },
+    fill      = { 0.059, 0.071, 0.094, 0.98 },
+    edge      = { 0.153, 0.176, 0.227, 1.00 },
+    spine     = { r, g, b, 0.96 },
+    headBg    = { 0.082, 0.098, 0.133, 0.98 },
+    rule      = { r, g, b, 0.45, to = { r, g, b, 0.08 }, across = true },
+    title     = { min(1, r * 0.55 + 0.45), min(1, g * 0.55 + 0.45), min(1, b * 0.55 + 0.45) },
+    sub       = { 0.576, 0.627, 0.722 },
+    cardFill  = { 0.086, 0.102, 0.137, 0.98 },
+    cardEdge  = { 0.157, 0.184, 0.243, 1.00 },
     accent    = { r, g, b, 0.95 },
     icon      = cl.icon or "INV_Misc_Book_07",
     tag       = cl.tag or "Class Abilities",
-    btn       = { fill = { r * 0.24 + 0.04, g * 0.24 + 0.04, b * 0.28 + 0.06, 0.98 },
-                  edge = { r * 0.78 + 0.14, g * 0.78 + 0.14, b * 0.82 + 0.14, 0.98 },
-                  text = { min(1, r * 0.40 + 0.62), min(1, g * 0.40 + 0.62), min(1, b * 0.40 + 0.62) } },
+    btn       = { fill = { r * 0.24 + 0.06, g * 0.24 + 0.07, b * 0.26 + 0.09, 0.98 },
+                  edge = { r * 0.75 + 0.15, g * 0.75 + 0.15, b * 0.78 + 0.15, 0.96 },
+                  text = { 0.96, 0.97, 1.00 } },
   }
   O._classBayCache = { cls = cls, st = st }
   return st
 end
 local BAY_STYLES = {
   primary = {
-    fill     = { 0.092, 0.064, 0.038, 0.94 },
-    edge     = { 0.90, 0.68, 0.28, 0.94 },
-    spine    = { 0.98, 0.78, 0.34, 1.0 },
-    headBg   = { 0.26, 0.17, 0.068, 0.98, to = { 0.10, 0.068, 0.036, 0.92 }, across = true },
-    rule     = { 0.92, 0.70, 0.30, 0.86, to = { 0.92, 0.70, 0.30, 0.12 }, across = true },
-    title    = { 1.00, 0.90, 0.48 },
-    sub      = { 0.88, 0.74, 0.46 },
-    cardFill = { 0.074, 0.052, 0.036, 0.96 },
-    cardEdge = { 0.82, 0.60, 0.30, 0.94 },
+    fill     = { 0.059, 0.071, 0.094, 0.98 },
+    edge     = { 0.153, 0.176, 0.227, 1.00 },
+    spine    = { 0.824, 0.690, 0.376, 0.96 },
+    headBg   = { 0.082, 0.098, 0.133, 0.98 },
+    rule     = { 0.824, 0.690, 0.376, 0.42, to = { 0.824, 0.690, 0.376, 0.06 }, across = true },
+    title    = { 0.949, 0.957, 0.976 },
+    sub      = { 0.576, 0.627, 0.722 },
+    cardFill = { 0.086, 0.102, 0.137, 0.98 },
+    cardEdge = { 0.157, 0.184, 0.243, 1.00 },
     icon     = "Trade_BlackSmithing",
     tag      = "Core Specialties",
   },
   secondary = {
-    fill     = { 0.038, 0.062, 0.072, 0.94 },
-    edge     = { 0.36, 0.66, 0.72, 0.92 },
-    spine    = { 0.44, 0.84, 0.88, 1.0 },
-    headBg   = { 0.075, 0.18, 0.21, 0.98, to = { 0.042, 0.082, 0.096, 0.92 }, across = true },
-    rule     = { 0.42, 0.76, 0.80, 0.86, to = { 0.42, 0.76, 0.80, 0.12 }, across = true },
-    title    = { 0.70, 0.95, 0.97 },
-    sub      = { 0.56, 0.78, 0.82 },
-    cardFill = { 0.048, 0.062, 0.070, 0.96 },
-    cardEdge = { 0.42, 0.64, 0.68, 0.90 },
+    fill     = { 0.059, 0.071, 0.094, 0.98 },
+    edge     = { 0.153, 0.176, 0.227, 1.00 },
+    spine    = { 0.349, 0.678, 0.878, 0.96 },
+    headBg   = { 0.082, 0.098, 0.133, 0.98 },
+    rule     = { 0.349, 0.678, 0.878, 0.42, to = { 0.349, 0.678, 0.878, 0.06 }, across = true },
+    title    = { 0.949, 0.957, 0.976 },
+    sub      = { 0.576, 0.627, 0.722 },
+    cardFill = { 0.086, 0.102, 0.137, 0.98 },
+    cardEdge = { 0.157, 0.184, 0.243, 1.00 },
     icon     = "Spell_Fire_Fire",
     tag      = "Camp & Survival",
   },
 }
 local BTN = {
-  main  = { fill = { 0.40, 0.11, 0.06, 0.98 }, edge = { 0.94, 0.70, 0.30, 0.98 }, text = { 1.00, 0.92, 0.56 } },
-  other = { fill = { 0.21, 0.13, 0.07, 0.98 }, edge = { 0.78, 0.58, 0.28, 0.96 }, text = { 1.00, 0.91, 0.62 } },
-  chip  = { fill = { 0.10, 0.07, 0.045, 0.96 }, edge = { 0.54, 0.39, 0.20, 0.95 }, text = { 0.92, 0.86, 0.75 } },
+  main  = { fill = { 0.165, 0.224, 0.314, 0.98 }, edge = { 0.376, 0.510, 0.710, 0.98 }, text = { 0.96, 0.98, 1.00 } },
+  other = { fill = { 0.118, 0.141, 0.188, 0.98 }, edge = { 0.243, 0.286, 0.376, 0.96 }, text = { 0.88, 0.91, 0.96 } },
+  chip  = { fill = { 0.098, 0.114, 0.153, 0.96 }, edge = { 0.180, 0.212, 0.278, 0.96 }, text = { 0.667, 0.714, 0.800 } },
 }
 
 -- line: the game's own number for the skill. acts, its buttons: opens (a profession window's key), cast (a spell), or
@@ -814,7 +844,7 @@ local function makeAct(card, act, i)
   try(b.SetFrameLevel, b, num(try(card.GetFrameLevel, card), 30) + 4)
   b:SetScript("OnEnter", function(self) if not inCombat() then aim(self) end end) -- a set tagged since it opened
   ui.tip(b, act.label, actTip(act, card.def.name))
-  BS.skinButton(b, { kind = "button", fill = b.look.fill, edge = b.look.edge, text = b.look.text, label = fs })
+  BS.skinButton(b, { kind = "button", slate = true, fill = b.look.fill, edge = b.look.edge, text = b.look.text, label = fs })
   BS.attachSecureOverlay(O.window.frame, b, "FantasyForceProfBook_" .. card.def.key .. "_" .. i, {
     clicks = "LeftButtonUp",
     dragHandles = { O.window.drag },
@@ -860,7 +890,9 @@ local function cardLook(def, kind)
   if kind == "primary" then
     local theme = PT[def.theme or def.key]
     local p = theme and theme.palette or {}
-    return BAY_STYLES.primary.cardFill, p.bannerRule or BAY_STYLES.primary.cardEdge, p.accentBar or BAY_STYLES.primary.spine, p.skillFill
+    local acc = (BS.slateAccent and BS.slateAccent(def.theme or def.key)) or (theme and theme.accentRgb)
+    local topAcc = acc and { acc[1], acc[2], acc[3], 0.96 } or BAY_STYLES.primary.spine
+    return BAY_STYLES.primary.cardFill, BAY_STYLES.primary.cardEdge, topAcc, p.skillFill
   elseif kind == "secondary" then
     local sl = SECONDARY_LOOK[def.key] or {}
     return BAY_STYLES.secondary.cardFill, sl.edge or BAY_STYLES.secondary.cardEdge, sl.accent or BAY_STYLES.secondary.spine, sl.bar
@@ -880,12 +912,12 @@ local function makeCard(def, kind)
   try(card.SetFrameLevel, card, w.level + 3)
   local cFill, cEdge, cAccent, barFill = cardLook(def, kind)
   card.edgeColor = cEdge
-  BS.skinSubPanel(card, { fill = cFill, edge = kind == "empty" and C.dimEdge or cEdge, cornerSize = 18, inset = 6 })
+  BS.skinSlatePane(card, { fill = cFill, edge = kind == "empty" and C.dimEdge or cEdge })
   if cAccent and kind ~= "empty" then
     local bar = card:CreateTexture(nil, "ARTWORK", nil, 3)
     bar:SetHeight(2)
-    bar:SetPoint("TOPLEFT", card, "TOPLEFT", 7, -3)
-    bar:SetPoint("TOPRIGHT", card, "TOPRIGHT", -7, -3)
+    bar:SetPoint("TOPLEFT", card, "TOPLEFT", 1, -1)
+    bar:SetPoint("TOPRIGHT", card, "TOPRIGHT", -1, -1)
     ui.paint(bar, cAccent)
     card.topAccent = bar
   end
@@ -930,7 +962,7 @@ local function makeCard(def, kind)
   card.hint:SetText("")
   if not def.norank and kind ~= "class" then
     card.bar, card.fill, card.barText = BS.makeSkillCartouche(card, {
-      key = def.key, w = 204, h = BAR_H, fontSize = 13, fillColor = barFill, baseLvl = w.level - 3,
+      key = def.key, w = 204, h = BAR_H, fontSize = 13, fillColor = barFill, baseLvl = w.level - 3, slate = true,
     })
     card.bar.auraTex:Hide() -- its glow is for the top of a window
   end
@@ -1100,7 +1132,7 @@ local function drawCard(card, isKnown, rank, most, name)
     local c = isKnown and C.gold or C.muted
     BS.setColorIf(card.name, c[1], c[2], c[3])
     if card.topAccent then card.topAccent:SetAlpha(isKnown and 0.92 or 0.25) end
-    BS.skinSubPanel(card, { edge = isKnown and (card.edgeColor or C.cardEdge) or C.dimEdge })
+    BS.skinSlatePane(card, { edge = isKnown and (card.edgeColor or C.cardEdge) or C.dimEdge })
   end
 end
 
@@ -1269,16 +1301,14 @@ local function makeWindow()
   f:EnableMouse(true)
   savedPlace(f)
   if ui.addDropShadow then ui.addDropShadow(f, { pad = 26, oy = -5, alpha = 0.66 }) end
-  BS.paintSplitBg(f, "Interface\\AddOns\\FantasyForce\\Media\\CookBg", {
-    mode = "healedFrame", splitV = 0.217, topH = 129, botV = 0.929, botH = 42, frameValue = BS.PROF_FRAME_VALUE,
-  })
+  BS.paintProfSlateFrame(f, { key = "overview", overview = true })
   local w = { frame = f, bays = {}, heads = {}, level = num(try(f.GetFrameLevel, f), 28) }
   O.window = w
 
   local drag = x.newFrame("Frame", nil, f)
   drag:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
   drag:SetPoint("TOPRIGHT", f, "TOPRIGHT", -124, 0)
-  drag:SetHeight(112)
+  drag:SetHeight(62)
   drag:EnableMouse(true)
   drag:RegisterForDrag("LeftButton")
   drag:SetScript("OnDragStart", function() f:StartMoving() end)
@@ -1290,23 +1320,26 @@ local function makeWindow()
   end)
   w.drag = drag
 
-  w.icon = borderedIcon(f, 36, "INV_Misc_Book_09")
-  w.icon:SetPoint("LEFT", f, "TOPLEFT", LEFT + 2, -70)
-  w.title = text(f, "title", 24, { 1.00, 0.90, 0.46 })
-  w.title:SetPoint("LEFT", w.icon, "RIGHT", 14, 0)
+  w.icon = borderedIcon(f, 34, "INV_Misc_Book_09")
+  w.subtitle = text(f, "body", 11, BS.SLATE.subText)
+  w.subtitle:SetPoint("TOPLEFT", f, "TOPLEFT", 62, -36)
+  w.subtitle:SetText("Profession Overview & Quick Actions")
+  w.icon:SetPoint("LEFT", f, "TOPLEFT", 18, -31)
+  w.title = text(f, "title", 18, BS.SLATE.titleText)
+  w.title:SetPoint("TOPLEFT", f, "TOPLEFT", 62, -13)
   w.title:SetText("All Professions")
 
   local close = x.newFrame("Button", nil, f)
   if close then
     close:SetSize(24, 24)
-    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -54, -35)
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, -19)
     close:SetScript("OnClick", function() O.close() end)
     ui.tip(close, "Close", "Close All Professions.")
     BS.skinClose(close)
   end
   w.closeBtn = close
   w.blizzardBtn = BS.makeBlizzardIconBtn(f, {
-    anchorTo = close, gap = -6, style = BTN.chip, onClick = function() O.showBlizzardUI() end,
+    anchorTo = close, gap = -8, slate = true, style = BTN.chip, onClick = function() O.showBlizzardUI() end,
     tipTitle = "Blizzard UI", tipText = "Open the game's own professions book this time.",
   })
 
@@ -1362,7 +1395,7 @@ local function makeWindow()
 
   if ui.closeOnEscape then ui.closeOnEscape(f, true, function() O.close() end) end
   BS.addResizeGrip(f, "prof_overview", { offsetX = -10, offsetY = 10 })
-  w.profTabs = BS.attachProfTabs(f, "overview", { offsetX = 6, startY = BS.PROF_TABS_Y or -170, dragHandles = { drag }, legacyPosKey = SAVE_KEY, close = function() O.close(true) end, hide = function() O.close(true) end })
+  w.profTabs = BS.attachProfTabs(f, "overview", { offsetX = 0, startY = BS.PROF_TABS_Y, dragHandles = { drag }, legacyPosKey = SAVE_KEY, close = function() O.close(true) end, hide = function() O.close(true) end })
   return w
 end
 

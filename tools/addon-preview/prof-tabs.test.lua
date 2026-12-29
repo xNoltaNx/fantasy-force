@@ -167,12 +167,12 @@ do
     if #known == 0 then
       check(#tabs(w, true) == 0 and clampL == 0 and clampR == 0, "none known: no tabs")
     else
-      check(#tabs(w, true) == 2 and keys(w) == "cooking" and clampL == 0 and clampR == 36 - 6, "one known: it and All Professions")
+      check(#tabs(w, true) == 2 and keys(w) == "cooking" and clampL == 0 and clampR == 36, "one known: it and All Professions")
     end
     c.spells.Cooking, c.spells.Alchemy = true, true
     c.fire("SPELLS_CHANGED")
     check(keys(w) == "alchemy,cooking" and shown(overlay(c, tabs(w)[1])), "a second one learned: both")
-    check(clampL == 0 and clampR == 36 - 6, "the tabs stay on the screen with the window: " .. tostring(clampR))
+    check(clampL == 0 and clampR == 36, "the tabs stay on the screen with the window: " .. tostring(clampR))
     c.spells.Alchemy = nil
     local ov = overlay(c, tabs(w)[1])
     c.fire("SKILL_LINES_CHANGED")
@@ -184,20 +184,7 @@ do
   end
 end
 
--- ------------------------------------------------- where they are, on the painted right wall --
--- how far in from its frame's right the background's paint ends, sy down it (as paintSplitBg lays the picture out)
-local BG = { alchemy = "Alch", enchanting = "Ench", engineering = "Eng", blacksmithing = "Smith", tailoring = "Tailor",
-  leatherworking = "Leather", smelting = "Smelt", cooking = "Cook", firstaid = "Aid" }
-local LAY = { cooking = { 129, 0.217, 0.929, 42 }, firstaid = { 188, 0.333, 0.890, 56 } }
-local function rightWallAt(tga, key, fw, fh, sy)
-  local topH, sv, bv, botH = table.unpack(LAY[key] or { 154, 0.308, 0.903, 48 })
-  local v = sy < topH and sv * sy / topH or sv + (bv - sv) * (sy - topH) / (fh - botH - topH)
-  local tw, th = 1024, 512
-  local row = th - 1 - math.min(th - 1, math.floor(v * th)) -- drawn from the bottom up
-  for x = tw - 1, tw - 61, -1 do
-    if tga:byte(18 + (row * tw + x) * 4 + 4) >= 200 then return (tw - 1 - x) * fw / tw end
-  end
-end
+-- ------------------------------------------------- where they are, flush on the uniform 840x592 slate right edge --
 do
   local all = {}
   for _, k in ipairs({ "alchemy", "blacksmithing", "cooking", "firstaid", "smelting", "tailoring" }) do all[#all + 1] = k end
@@ -206,11 +193,11 @@ do
     local w = window(c, key)
     w.frame:Show()
     local fl, fb, fw, fh = FakeGame.rect(c, w.frame)
+    check(fw == 840 and fh == 592, key .. ": uniform 840x592 base size")
+    check(w.profTabs and w.profTabs.offsetX == 0, key .. ": unified offsetX = 0 side tabs")
     local list = tabs(w, true)
     check(#list == 7, key .. ": six and All Professions")
-    local tga = HOST_readMedia(BG[key] .. "Bg.tga")
     local prev
-    local rows, chips = 0, 0
     for _, t in ipairs(list) do
       local pt, _, relPt = t:GetPoint(1)
       check(pt == "TOPLEFT" and relPt == "TOPRIGHT", key .. ": anchored on right edge")
@@ -221,13 +208,8 @@ do
       check(top >= 112 and top + th <= fh - 48, key .. ": under the art flourish, above the bottom rail: " .. top)
       if prev then check(math.abs(top - prev - 40) < 0.01, key .. ": 4 apart") end
       prev = top
-      -- its left edge on the right wall's own, as painted: no gap but at a chip in it, and no more than a few of its 36 over it
       local tuck = t.active and 2 or 0
-      for sy = math.ceil(top), math.floor(top + th), 5 do
-        local over = (fl + fw - rightWallAt(tga, key, fw, fh, sy)) - (l + tuck)
-        rows, chips = rows + 1, chips + (over < -0.6 and 1 or 0)
-        check(over >= -3.5 and over <= 4, key .. ", " .. t.prof.key .. ": flush with the right wall " .. sy .. " down: " .. over)
-      end
+      check(math.abs((fl + fw) - (l + tuck)) < 0.5, key .. ", " .. t.prof.key .. ": flush with straight slate right edge")
       -- clear of the crest, sign, and right-side art flourish (dangleWrap)
       for _, part in ipairs({ "crestWrap", "signWrap", "dangleWrap" }) do
         if w[part] then
@@ -236,9 +218,14 @@ do
         end
       end
     end
-    check(chips <= rows * 0.08, key .. ": on the right wall, " .. chips .. " of " .. rows .. " rows off it")
     w.frame:Hide()
   end
+  -- ProfOverview also shares uniform 840x592 + offsetX = 0 side tabs
+  local O = c.ns.profOverview
+  O.open()
+  check(O.window.frame:GetWidth() == 840 and O.window.frame:GetHeight() == 592, "overview: uniform 840x592 base size")
+  check(O.window.profTabs and O.window.profTabs.offsetX == 0, "overview: unified offsetX = 0 side tabs")
+  O.close()
   clean(c, "placed")
 end
 
@@ -253,13 +240,14 @@ do
       local ov = overlay(c, t)
       if t.prof.key == key then
         lit = lit + 1
-        check(t.active and shown(t.shine) and t.rim._colorTex[1] == 1 and t.rim._colorTex[2] > 0.8, key .. ": its own tab gold and glowing")
+        local rimSum = (t.rim._colorTex[1] or 0) + (t.rim._colorTex[2] or 0) + (t.rim._colorTex[3] or 0)
+        check(t.active and shown(t.shine) and rimSum > 1.2, key .. ": its own tab accented and glowing")
         check(x == -(w.profTabs.offsetX + 2) and t.icon._vertex[1] == 1, key .. ": 2 into the frame from the right, its picture bright")
         check(t:GetAttribute("type") == nil and not shown(ov), key .. ": and nothing to click")
         local casts = #(c.casts or {})
         check(clickAt(c, t) == t and #(c.casts or {}) == casts and openNow(c) == key, key .. ": a click on it changes nothing")
       else
-        check(not t.active and not shown(t.shine) and t.rim._colorTex[1] < 0.2 and x == -w.profTabs.offsetX, key .. ": the others quiet")
+        check(not t.active and not shown(t.shine) and t.rim._colorTex[1] < 0.35 and x == -w.profTabs.offsetX, key .. ": the others quiet")
         check(t.icon._vertex[1] < 1, key .. ": their pictures a little darker")
         check(rawget(ov, "_secure") and ov:GetParent() == c.env.UIParent and shown(ov), key .. ": a secure button over each, on UIParent")
         check(ov._clicks[1] == "LeftButtonUp" and #ov._clicks == 1, key .. ": the left button's release")

@@ -1554,6 +1554,7 @@ export const SCENES = {
       },
     }
     local COOK = client.ns.cookingUI
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     if client.ns.rpTradeAd then
       local cp = client.ns.rpTradeAd.prefs("Cooking")
       cp.hidden["Tender Wolf Steak"] = true
@@ -1637,6 +1638,7 @@ export const SCENES = {
       },
     }
     local COOK = client.ns.cookingUI
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     COOK.sessionCooked = 14
     client.env.GetTradeSkillTools = function() return "Cooking Fire", false end
     client.openTradeSkill({
@@ -2048,6 +2050,7 @@ export const SCENES = {
       },
     }
     local FA = client.ns.firstAidUI
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     if client.ns.rpTradeAd then
       local fp = client.ns.rpTradeAd.prefs("First Aid")
       for _, h in ipairs({ "Runecloth Bandage", "Heavy Mageweave Bandage", "Mageweave Bandage", "Heavy Silk Bandage", "Silk Bandage", "Heavy Wool Bandage", "Wool Bandage", "Heavy Linen Bandage", "Linen Bandage", "Strong Anti-Venom", "Anti-Venom" }) do
@@ -2125,6 +2128,7 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Alchemy",
       skill = 300,
@@ -2192,12 +2196,14 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     if client.ns.rpTradeAd then
       local ep = client.ns.rpTradeAd.prefs("Enchanting")
       ep.hidden["Enchant Bracer - Healing Power"] = true
       ep.hidden["Enchant Bracer - Greater Intellect"] = true
       ep.hidden["Enchant Cloak - Superior Defense"] = true
     end
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openCraft({
       prof = "Enchanting",
       skill = 300,
@@ -2280,6 +2286,7 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Engineering",
       skill = 300,
@@ -2351,6 +2358,7 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Blacksmithing",
       skill = 300,
@@ -2420,6 +2428,7 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Tailoring",
       skill = 300,
@@ -2487,6 +2496,7 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.env.GetTradeSkillTools = function() return "Loom", false end
     client.openTradeSkill({
       prof = "Tailoring",
@@ -2549,6 +2559,7 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Leatherworking",
       skill = 300,
@@ -2618,6 +2629,7 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Smelting",
       skill = 300,
@@ -2685,6 +2697,7 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     if client.ns.rpTradeAd then
       local ep = client.ns.rpTradeAd.prefs("Enchanting")
       ep.hidden["Enchant Bracer - Healing Power"] = true
@@ -2694,6 +2707,7 @@ export const SCENES = {
       ep.pinned["Enchant Weapon - Spell Power"] = true
       ep.pinned["Enchant Chest - Greater Stats"] = true
     end
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openCraft({
       prof = "Enchanting",
       skill = 300,
@@ -2814,6 +2828,7 @@ export const SCENES = {
       ap.hidden["Major Healing Potion"] = true
     end
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Alchemy",
       skill = 300,
@@ -2900,6 +2915,7 @@ export const SCENES = {
       },
     }
     local FA = client.ns.firstAidUI
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     if client.ns.rpTradeAd then
       local fp = client.ns.rpTradeAd.prefs("First Aid")
       for _, h in ipairs({ "Runecloth Bandage", "Heavy Mageweave Bandage", "Mageweave Bandage", "Heavy Silk Bandage", "Silk Bandage", "Heavy Wool Bandage", "Wool Bandage", "Heavy Linen Bandage", "Linen Bandage", "Strong Anti-Venom", "Anti-Venom" }) do
@@ -3294,6 +3310,7 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     if client.ns.rpTradeAd then
       local ep = client.ns.rpTradeAd.prefs("Enchanting")
       ep.hidden["Enchant Bracer - Healing Power"] = true
@@ -3303,6 +3320,7 @@ export const SCENES = {
       ep.pinned["Enchant Weapon - Spell Power"] = true
       ep.pinned["Enchant Chest - Greater Stats"] = true
     end
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openCraft({
       prof = "Enchanting", skill = 300, max = 300,
       list = {
@@ -3407,6 +3425,7 @@ export const SCENES = {
     client.db().requests[r2] = { id = r2, asker = "Morwen Hollowmere", prof = "Alchemy", key = "Alchemy#i13452", item = 13452, name = "Elixir of the Mongoose", qty = 4, state = "open", created = now - 60, updated = now - 60 }
     if client.ns.ff and client.ns.ff.asks and client.ns.ff.asks.changed then client.ns.ff.asks.changed() end
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Alchemy", skill = 300, max = 300,
       list = {
@@ -3475,6 +3494,7 @@ export const SCENES = {
     client.db().requests[r1] = { id = r1, asker = "Pip Ashwhistle", prof = "Tailoring", key = "Tailoring#i14155", item = 14155, name = "Mooncloth Bag", qty = 2, state = "open", created = now - 90, updated = now - 90 }
     if client.ns.ff and client.ns.ff.asks and client.ns.ff.asks.changed then client.ns.ff.asks.changed() end
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Tailoring", skill = 300, max = 300,
       list = {
@@ -3544,6 +3564,7 @@ export const SCENES = {
     client.db().requests[r1] = { id = r1, asker = "Grukka Stonefist", prof = "Blacksmithing", key = "Blacksmithing#i18262", item = 18262, name = "Elemental Sharpening Stone", qty = 4, state = "open", created = now - 80, updated = now - 80 }
     if client.ns.ff and client.ns.ff.asks and client.ns.ff.asks.changed then client.ns.ff.asks.changed() end
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Blacksmithing", skill = 300, max = 300,
       list = {
@@ -3612,6 +3633,7 @@ export const SCENES = {
     client.db().requests[r1] = { id = r1, asker = "Orla Tidesong", prof = "Leatherworking", key = "Leatherworking#i15138", item = 15138, name = "Onyxia Scale Cloak", qty = 1, state = "open", created = now - 70, updated = now - 70 }
     if client.ns.ff and client.ns.ff.asks and client.ns.ff.asks.changed then client.ns.ff.asks.changed() end
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Leatherworking", skill = 300, max = 300,
       list = {
@@ -3680,6 +3702,7 @@ export const SCENES = {
     client.db().requests[r1] = { id = r1, asker = "Brakka Longsight", prof = "Engineering", key = "Engineering#i15993", item = 15993, name = "Thorium Grenade", qty = 10, state = "open", created = now - 50, updated = now - 50 }
     if client.ns.ff and client.ns.ff.asks and client.ns.ff.asks.changed then client.ns.ff.asks.changed() end
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Engineering", skill = 300, max = 300,
       list = {
@@ -3746,6 +3769,7 @@ export const SCENES = {
       },
     }
     local PS = client.ns.profStudio
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     client.openTradeSkill({
       prof = "Smelting", skill = 300, max = 300,
       list = {
@@ -3815,6 +3839,7 @@ export const SCENES = {
       },
     }
     local FA = client.ns.firstAidUI
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     FA.sessionCrafted = 20
     client.openTradeSkill({
       prof = "First Aid", skill = 300, max = 300,
@@ -3892,6 +3917,7 @@ export const SCENES = {
       },
     }
     local COOK = client.ns.cookingUI
+    client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
     COOK.sessionCooked = 14
     client.openTradeSkill({
       prof = "Cooking", skill = 300, max = 300,
@@ -3949,6 +3975,65 @@ SCENES['all-professions'] = allProfessions('MAGE', ['Mining', 'Smelting', 'Find 
   ['Fishing', 140, 150]]);
 SCENES['all-professions-rogue'] = allProfessions('ROGUE', ['Skinning', 'Cooking', 'Basic Campfire', 'Poisons', 'Pick Lock'],
   [['Skinning', 300, 300], ['Cooking', 63, 75], ['Poisons', 120, 150], ['Lockpicking', 88, 100]]);
+
+SCENES['poisons'] = ['/ff bank', `
+  panel.frame:Hide()
+  if client.env.Minimap then client.env.Minimap:Hide() end
+  if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+  if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+  if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+  if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+  if client.ns.rp then client.ns.rp.showIcon(false) end
+  client.env.UnitClass = function() return "Rogue", "ROGUE" end
+  client.spells = { Poisons = true, ["Pick Lock"] = true, Cooking = true, ["First Aid"] = true, Fishing = true }
+  client.opts.items = client.opts.items or {}
+  local poisonItems = {
+    [8928]  = { name = "Instant Poison VI", quality = 1, ilvl = 60, icon = "Interface\\\\Icons\\\\Ability_Poisons" },
+    [20844] = { name = "Deadly Poison V", quality = 1, ilvl = 60, icon = "Interface\\\\Icons\\\\Ability_Rogue_DualWeild" },
+    [3776]  = { name = "Crippling Poison II", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\Ability_PoisonSting" },
+    [9186]  = { name = "Mind-numbing Poison III", quality = 1, ilvl = 52, icon = "Interface\\\\Icons\\\\Spell_Nature_NullifyDisease" },
+    [10922] = { name = "Wound Poison IV", quality = 1, ilvl = 56, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_16" },
+    [5530]  = { name = "Blinding Powder", quality = 1, ilvl = 34, icon = "Interface\\\\Icons\\\\INV_Misc_Ammo_Gunpowder_02" },
+    [8924]  = { name = "Dust of Deterioration", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\INV_Misc_Dust_02" },
+    [8923]  = { name = "Essence of Agony", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\INV_Potion_19" },
+    [5173]  = { name = "Deathweed", quality = 1, ilvl = 45, icon = "Interface\\\\Icons\\\\INV_Misc_Flower_03" },
+    [8925]  = { name = "Crystal Vial", quality = 1, ilvl = 50, icon = "Interface\\\\Icons\\\\INV_Potion_100" },
+    [3820]  = { name = "Fadeleaf", quality = 1, ilvl = 35, icon = "Interface\\\\Icons\\\\INV_Misc_Herb_12" },
+    [18816] = { name = "Perdition's Blade", quality = 4, ilvl = 77, equipLoc = "INVTYPE_WEAPON", itemType = "Weapon", subType = "Daggers", icon = "Interface\\\\Icons\\\\INV_Sword_48" },
+    [18805] = { name = "Core Hound Tooth", quality = 4, ilvl = 70, equipLoc = "INVTYPE_WEAPON", itemType = "Weapon", subType = "Daggers", icon = "Interface\\\\Icons\\\\INV_Weapon_ShortBlade_11" },
+  }
+  for k, v in pairs(poisonItems) do client.opts.items[k] = v end
+  client.opts.equipped = { [16] = { 18816 }, [17] = { 18805 } }
+  client.opts.bags = {
+    [0] = {
+      { id = 8928, count = 4 }, { id = 8924, count = 18 }, { id = 8923, count = 10 },
+      { id = 5173, count = 12 }, { id = 8925, count = 20 }, { id = 3820, count = 8 },
+    },
+  }
+  local PS = client.ns.profStudio
+  client.env.C_Texture = nil -- offline stills lack WoW's .blp flipbook atlases, so render BarFill.tga textured fill
+  client.openTradeSkill({
+    prof = "Poisons", skill = 285, max = 300,
+    list = {
+      { name = "Lethal & Utility Poisons", skillType = "header" },
+      { id = 11340, name = "Instant Poison VI", item = 8928, skillType = "optimal", reagents = { { id = 8924, count = 4 }, { id = 8925, count = 1 } } },
+      { id = 25351, name = "Deadly Poison V", item = 20844, skillType = "optimal", reagents = { { id = 5173, count = 7 }, { id = 8925, count = 1 } } },
+      { id = 11399, name = "Mind-numbing Poison III", item = 9186, skillType = "medium", reagents = { { id = 8924, count = 2 }, { id = 8923, count = 2 }, { id = 8925, count = 1 } } },
+      { id = 13227, name = "Wound Poison IV", item = 10922, skillType = "medium", reagents = { { id = 8923, count = 2 }, { id = 5173, count = 2 }, { id = 8925, count = 1 } } },
+      { id = 11400, name = "Crippling Poison II", item = 3776, skillType = "easy", reagents = { { id = 8923, count = 3 }, { id = 8925, count = 1 } } },
+      { id = 6510,  name = "Blinding Powder", item = 5530, skillType = "trivial", reagents = { { id = 3820, count = 1 } } },
+    },
+  })
+  P.tick()
+  local w = PS.getWindow("poisons")
+  if client.ns.btnSkin and client.ns.btnSkin.toggleRecipeFavorite then
+    client.ns.btnSkin.toggleRecipeFavorite("poisons", { recipeID = 11340, name = "Instant Poison VI" })
+  end
+  w._sortDirty = true
+  w.sessionCrafted = 8
+  w.pickedKey = "Instant Poison VI"
+  PS.drawWindow("poisons")
+`, ['client.ns.profStudio.window.frame', 'client.ns.profStudio.window.crestWrap', 'client.ns.profStudio.window.signWrap', 'client.ns.profStudio.window.dangleWrap']];
 
 // A recipe list in the game's categories (BtnSkin.lua's makeCatList), one of them folded.
 SCENES['prof-categories'] = ['/ff bank', SCENES.leatherworking[1].replace('client.openTradeSkill({', `

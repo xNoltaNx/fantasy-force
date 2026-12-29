@@ -140,18 +140,18 @@ local function near(t, v)
   return math.abs(c[1] - v) < 0.001 and math.abs(c[2] - v) < 0.001 and math.abs(c[3] - v) < 0.001
 end
 
--- ----------------------------------------------------------- the painted frames at 75% --
+-- ----------------------------------------------------------- Modern Forever Slate shell + top flourishes at 87% --
 do
   local c = mk()
   local BS = c.ns.btnSkin
   check(BS.PROF_FRAME_VALUE == 0.75 and BS.PROF_DECO_VALUE == 0.87, "75% and 87%")
-  local function frameArt(f, what)
-    check(#f._ffBgArt >= 3, what .. ": its painted pieces")
-    for _, t in ipairs(f._ffBgArt) do check(near(t, 0.75), what .. ": at 75%") end
+  local function slateShell(f, what)
+    check(f._ffSlateFrame ~= nil, what .. ": uses Modern Forever Slate shell")
+    check(f:GetWidth() == 840 and f:GetHeight() == 592, what .. ": uniform 840x592 base size")
   end
   for _, key in ipairs(WINDOWS) do
     local w = open(c, key)
-    frameArt(w.frame, key)
+    slateShell(w.frame, key)
     for _, part in ipairs({ "crestTex", "signTex", "dangleTex" }) do check(near(w[part], 0.87), key .. ": " .. part .. " at 87%") end
     -- what's in it isn't touched
     local r, g, b = w.recipeRows[1].icon.tex._vertex and table.unpack(w.recipeRows[1].icon.tex._vertex)
@@ -159,8 +159,8 @@ do
     check(w.frame:GetAlpha() == 1, key .. ": nor the window faded")
   end
   c.ns.profOverview.open()
-  frameArt(c.ns.profOverview.window.frame, "All Professions")
-  -- a window that doesn't ask for it keeps its own
+  slateShell(c.ns.profOverview.window.frame, "All Professions")
+  -- a window that asks for paintSplitBg keeps its value helper working
   local f = c.env.CreateFrame("Frame", nil, c.env.UIParent)
   f:SetSize(400, 300)
   BS.paintSplitBg(f, "Interface\\AddOns\\FantasyForce\\Media\\CookBg", { mode = "healedFrame" })
@@ -507,7 +507,7 @@ local function layout(c, O, what)
   for k, card in pairs(O.cards) do
     if shown(card) then
       local l, b, w, h = FakeGame.rect(c, card)
-      check(l >= fl + 57 and l + w <= fl + 840 - 57 and b >= fb + 46 and b + h <= fb + fh - 130, what .. ": " .. k .. " in the cavity")
+      check(l >= fl + 16 and l + w <= fl + 840 - 16 and b >= fb + 14 and b + h <= fb + fh - 74, what .. ": " .. k .. " in the slate interior")
       cards[#cards + 1] = { k, l, b, l + w, b + h }
       local parts = {}
       for i, btnF in ipairs(card.acts) do if shown(btnF) then parts["button " .. i] = btnF end end
@@ -695,7 +695,7 @@ do
   local t = w.profTabs.tabs
   check(t.overview.active and shown(t.overview) and shown(t.smelting) and shown(t.enchanting) and shown(t.cooking) and shown(t.firstaid), "the same tabs on it")
   local pt, _, relPt, tx, ty = t.overview:GetPoint(1)
-  check(pt == "TOPLEFT" and relPt == "TOPRIGHT" and tx == -8 and ty == -170, "right edge, from 170 down")
+  check(pt == "TOPLEFT" and relPt == "TOPRIGHT" and tx == -2 and ty == -114, "right edge, unified offsetX=0 from -114 down")
   clickAt(c, t.enchanting)
   check(openNow(c) == "enchanting" and not O.isOpen(), "a tab on it opens that one")
   clean(c, "its window")

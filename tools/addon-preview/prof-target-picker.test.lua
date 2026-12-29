@@ -347,22 +347,25 @@ do
   check(ovEnch:GetAttribute("type") == "macro" and ovEnch:GetAttribute("macrotext") == "/use item:20749\n/use 16",
     "Apply overlay macrotext is '/use item:20749\\n/use 16', got " .. tostring(ovEnch:GetAttribute("macrotext")))
 
-  -- Geometry zero-overlap check on Enchanting apply-mode (targetRow + qtyRow + hero buttons + progressTrack + Disenchant)
+  -- Geometry zero-overlap check on Enchanting apply-mode (reagentBox -> progressTrack -> targetRow -> docked qtyRow + hero buttons)
   do
     local _, regY = select(4, w.reagentBox:GetPoint(1))
     local regBot = regY - w.reagentBox:GetHeight()
+    local _, progY = select(4, w.progressTrack:GetPoint(1))
+    local progBot = progY - w.progressTrack:GetHeight()
     local _, ctrlY = select(4, w.ctrlBox:GetPoint(1))
     local ctrlBot = ctrlY - w.ctrlBox:GetHeight()
     local _, qtyRelY = select(4, w.qtyRow:GetPoint(1))
     local tgtBot = ctrlY - w.targetRow:GetHeight()
     local qtyTop = ctrlY + qtyRelY
-    local qtyBot = qtyTop - w.qtyRow:GetHeight()
     local btnTop = ctrlBot + w.craftOneBtn:GetHeight()
-    local _, progY = select(4, w.progressTrack:GetPoint(1))
-    check(regBot >= ctrlY + 6, "apply mode: reagentBox >= 6px above ctrlBox (" .. regBot .. " vs " .. ctrlY .. ")")
+    local ql, _, qw = FakeGame.rect(c, w.qtyRow)
+    local bl = FakeGame.rect(c, w.craftOneBtn)
+    check(regBot >= progY + 6, "apply mode: reagentBox >= 6px above progressTrack (" .. regBot .. " vs " .. progY .. ")")
+    check(progBot >= ctrlY + 6, "apply mode: progressTrack >= 6px above ctrlBox (" .. progBot .. " vs " .. ctrlY .. ")")
     check(tgtBot >= qtyTop + 4, "apply mode: targetRow >= 4px above qtyRow (" .. tgtBot .. " vs " .. qtyTop .. ")")
-    check(qtyBot >= btnTop + 6, "apply mode: qtyRow >= 6px above hero buttons (" .. qtyBot .. " vs " .. btnTop .. ")")
-    check(ctrlBot >= progY + 6, "apply mode: ctrlBox >= 6px above progressTrack (" .. ctrlBot .. " vs " .. progY .. ")")
+    check(tgtBot >= btnTop + 4, "apply mode: targetRow >= 4px above hero buttons (" .. tgtBot .. " vs " .. btnTop .. ")")
+    check(ql + qw + 6 <= bl, "apply mode: docked qtyRow sits cleanly left of hero buttons (" .. (ql + qw) .. " vs " .. bl .. ")")
   end
 
   -- Combat lockdown hides overlay & clears macro, restores after combat!

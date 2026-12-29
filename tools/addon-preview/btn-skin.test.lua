@@ -446,23 +446,25 @@ do
   local wPl = BS.setPlaqueText(pl, "Cooked this session: 14 dishes")
   check(wPl >= 204 and pl:GetWidth() == wPl, "BS.setPlaqueText auto-sizes cleanly >= 204px (got " .. tostring(wPl) .. ")")
 
-  -- 5c. Integration across ALL 10 bespoke panels (Cooking, 7 ProfStudio, FirstAid, Fishing)
+  -- 5c. Integration across ALL 11 bespoke panels (Cooking, 8 ProfStudio, FirstAid, Overview, Fishing)
   local COOK = c.ns.cookingUI
   local cw = COOK.makeWindow()
-  check(cw.skillBar._ffBarSkin ~= nil and cw.skillBar:GetHeight() == 30 and cw.skillBar._ffCartouche == true, "CookingUI skillBar skinned as unified 30px inline header skill bar")
-  check(cw.castBar._ffBarSkin ~= nil and cw.castBar:GetHeight() == 24, "CookingUI castBar skinned at 24px")
+  check(cw.frame:GetWidth() == 840 and cw.frame:GetHeight() == 592, "CookingUI uniform 840x592")
+  check(cw.skillBar._ffBarSkin ~= nil and cw.skillBar:GetHeight() == 30 and cw.skillBar._ffCartouche == true, "CookingUI skillBar skinned as unified 30px centered header skill bar")
+  check(cw.castBar._ffBarSkin ~= nil and cw.castBar:GetHeight() == 24 and cw.castFill:GetTexture() == BS.TEX_BAR_FILL, "CookingUI castBar skinned at 24px with textured BarFill.tga")
   check(cw.sessionText ~= nil and cw.sessionPill == nil, "CookingUI footer uses clean engraved sessionText without second plaque box")
-  check(cw.frame._ffBgHealedFrame == true, "CookingUI uses healedFrame full-width background mode")
+  check(cw.frame._ffSlateFrame ~= nil, "CookingUI uses Modern Forever Slate shell")
   check(cw.reagentScrollTrack and type(cw.reagentScrollTrack.SetRange) == "function", "CookingUI uses interactive BS.makeScrollBar for reagents")
   check(cw.toastWrap._ffPlaqueSkin ~= nil, "CookingUI floating toast skinned as plaque")
 
   local PS = c.ns.profStudio
   for _, key in ipairs(PS.keys()) do
     local pw = PS.makeWindow(key)
+    check(pw.frame:GetWidth() == 840 and pw.frame:GetHeight() == 592, key .. " uniform 840x592")
     check(pw.skillBar._ffBarSkin ~= nil, key .. " skillBar skinned with BS.skinBar")
-    check(pw.progressTrack._ffBarSkin ~= nil, key .. " progressTrack skinned with BS.skinBar")
+    check(pw.progressTrack._ffBarSkin ~= nil and pw.progressFill:GetTexture() == BS.TEX_BAR_FILL, key .. " progressTrack skinned with textured BarFill.tga")
     check(pw.sessionText ~= nil and pw.sessionPill == nil, key .. " footer uses clean engraved sessionText without second plaque box")
-    check(pw.frame._ffBgHealedFrame == true, key .. " uses healedFrame full-width background mode")
+    check(pw.frame._ffSlateFrame ~= nil, key .. " uses Modern Forever Slate shell")
     check(pw.reagentScrollTrack and type(pw.reagentScrollTrack.SetRange) == "function", key .. " uses interactive BS.makeScrollBar for reagents")
     check(pw.favToggleBtn ~= nil and pw.filterBtns.fav == pw.favToggleBtn, key .. " has labeled Favs filter pill")
     check(pw.craftToastWrap and pw.craftToastWrap._ffPlaqueSkin ~= nil, key .. " craftToastWrap skinned with BS.skinPlaque")
@@ -470,12 +472,19 @@ do
 
   local FA = c.ns.firstAidUI
   local fw = FA.makeWindow()
+  check(fw.frame:GetWidth() == 840 and fw.frame:GetHeight() == 592, "FirstAidUI uniform 840x592")
   check(fw.skillBar._ffBarSkin ~= nil, "FirstAidUI skillBar skinned with BS.skinBar")
-  check(fw.progressTrack._ffBarSkin ~= nil, "FirstAidUI progressTrack skinned with BS.skinBar")
+  check(fw.progressTrack._ffBarSkin ~= nil and fw.progressFill:GetTexture() == BS.TEX_BAR_FILL, "FirstAidUI progressTrack skinned with textured BarFill.tga")
   check(fw.sessionText ~= nil and fw.sessionPill == nil, "FirstAidUI footer uses clean engraved sessionText without second plaque box")
-  check(fw.frame._ffBgHealedFrame == true, "FirstAidUI uses healedFrame full-width background mode")
+  check(fw.frame._ffSlateFrame ~= nil, "FirstAidUI uses Modern Forever Slate shell")
   check(fw.reagentScrollTrack and type(fw.reagentScrollTrack.SetRange) == "function", "FirstAidUI uses interactive BS.makeScrollBar for reagents")
   check(fw.craftToastWrap and fw.craftToastWrap._ffPlaqueSkin ~= nil, "FirstAidUI craftToastWrap skinned with BS.skinPlaque")
+
+  local PO = c.ns.profOverview
+  if PO and PO.makeWindow then
+    local ow = PO.makeWindow()
+    check(ow.frame:GetWidth() == 840 and ow.frame:GetHeight() == 592 and ow.frame._ffSlateFrame ~= nil, "ProfOverview uses uniform 840x592 Modern Forever Slate shell")
+  end
 
   local FM = c.ns.fishingMode
   FM.makeTacklebox()

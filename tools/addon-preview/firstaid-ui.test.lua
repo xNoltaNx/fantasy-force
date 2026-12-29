@@ -496,7 +496,7 @@ do
   local c = makeClient()
   local FA = c.ns.firstAidUI
   local BS = c.ns.btnSkin
-  check(FA.MAX_REAGENTS == 4, "FA.MAX_REAGENTS bumped to 4 for multi-reagent WoW Forever recipes")
+  check(FA.MAX_REAGENTS == 6, "FA.MAX_REAGENTS == 6 for spacious Modern Forever Slate reagents")
 
   c.opts.items[8925]  = { name = "Crystal Vial", quality = 1, icon = "Interface\\Icons\\INV_Potion_100" }
   c.opts.items[3713]  = { name = "Soothing Spices", quality = 1, icon = "Interface\\Icons\\INV_Misc_Herb_07" }
@@ -531,7 +531,7 @@ do
   check(w.openProfBtn:GetHeight() == 38 and w.openProfBtn._ffBtnSkin.hero == true, "Open First Aid is 38px hero")
   check(w.craftOneBtn.labelText._fontFile == BS.GAME_FONT, "First Aid hero buttons use crisp FRIZQT__.TTF font")
 
-  -- All 4 reagents shown AND strictly bounded with >= 8px vertical clearance above Quantity & 38px hero buttons!
+  -- All 4 reagents shown AND strictly bounded above textured progressTrack and docked bottom craft bar!
   for i = 1, 4 do
     check(w.reagentRows[i] and shown(w.reagentRows[i]), "Reagent row " .. i .. " visible")
   end
@@ -539,19 +539,20 @@ do
   local regBoxBot = regBoxY - w.reagentBox:GetHeight()
   local _, r4Y = select(4, w.reagentRows[4]:GetPoint(1))
   local r4Bot = regBoxY + r4Y - w.reagentRows[4]:GetHeight()
-  local _, ctrlY = select(4, w.ctrlBox:GetPoint(1))
-  local ctrlBot = ctrlY - w.ctrlBox:GetHeight()
-  local qtyBot = ctrlY - w.qtyRow:GetHeight()
-  local btnTop = ctrlBot + w.craftOneBtn:GetHeight()
   local _, progY = select(4, w.progressTrack:GetPoint(1))
-  check(r4Bot >= regBoxBot, "4th reagent fits cleanly inside reagentBox: " .. tostring(r4Bot) .. " >= " .. tostring(regBoxBot))
-  check(regBoxBot >= ctrlY + 8, "reagentBox has >= 8px clear gap above Quantity row: " .. tostring(regBoxBot) .. " vs " .. tostring(ctrlY))
-  check(qtyBot >= btnTop + 8, "Quantity row has >= 8px clear gap above 38px hero buttons: " .. tostring(qtyBot) .. " vs " .. tostring(btnTop))
-  check(ctrlBot >= progY + 6, "38px hero buttons have >= 6px clear gap above mending progress bar: " .. tostring(ctrlBot) .. " vs " .. tostring(progY))
+  local progBot = progY - w.progressTrack:GetHeight()
+  local _, ctrlY = select(4, w.ctrlBox:GetPoint(1))
+  local ql, _, qw = FakeGame.rect(c, w.qtyRow)
+  local b1l = FakeGame.rect(c, w.craftOneBtn)
+  check(r4Bot >= regBoxBot - 0.5, "4th reagent fits cleanly inside reagentBox: " .. tostring(r4Bot) .. " >= " .. tostring(regBoxBot))
+  check(regBoxBot >= progY + 6, "reagentBox has >= 6px clear gap above progressTrack: " .. tostring(regBoxBot) .. " vs " .. tostring(progY))
+  check(progBot >= ctrlY + 10, "textured progressTrack has >= 10px clear gap above docked craft bar: " .. tostring(progBot) .. " vs " .. tostring(ctrlY))
+  check(ql + qw + 6 <= b1l, "docked qtyRow sits cleanly left of 38px hero buttons: " .. tostring(ql + qw) .. " vs " .. tostring(b1l))
+  check(w.progressFill and w.progressFill:GetTexture() == BS.TEX_BAR_FILL, "FirstAid progressTrack keeps textured BarFill.tga fill")
 
-  -- Uncluttered Line 1: AD badge sits BOTTOMRIGHT on Line 2
+  -- Modern Slate single-line 24px row: AD pill sits RIGHT inline before count
   local adPt = w.recipeRows[1].adBadge:GetPoint(1)
-  check(adPt == "BOTTOMRIGHT", "First Aid Trade Ad badge sits BOTTOMRIGHT on Line 2, got " .. tostring(adPt))
+  check(adPt == "RIGHT", "First Aid Trade Ad pill sits RIGHT inline on 24px row, got " .. tostring(adPt))
 
   -- Uncached reagent auto-load via GET_ITEM_INFO_RECEIVED
   local reqIds = {}
@@ -582,7 +583,7 @@ do
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0, "Build 41 FirstAidUI polish: zero taint & zero blocked")
 end
 
--- ---------------------------- 8. Scrollable 6-Reagent Field Satchel List --
+-- ---------------------------- 8. Scrollable 7-Reagent Field Satchel List --
 do
   local c = makeClient()
   local FA = c.ns.firstAidUI
@@ -595,6 +596,7 @@ do
         reagents = {
           { id = 14047, count = 2 }, { id = 4338, count = 2 }, { id = 4306, count = 2 },
           { id = 2592, count = 2 }, { id = 2589, count = 2 }, { id = 19441, count = 1 },
+          { id = 14530, count = 1 },
         } },
       { id = 99711, name = "Heavy Runecloth Bandage", item = 14530, skillType = "trivial",
         reagents = { { id = 14047, count = 2 } } },
@@ -609,12 +611,12 @@ do
       break
     end
   end
-  check(#w.selectedRecipe.reagents == 6, "FirstAidUI stores all 6 reagents")
-  check(w.reagentTitle:GetText() == "Reagents 1-4 of 6", "Header reads 'Reagents 1-4 of 6'")
-  check(w.reagentScrollTrack:IsShown(), "Scrollbar shown for 6 reagents")
-  w.reagentRows[1]:GetScript("OnMouseWheel")(w.reagentRows[1], -2)
-  check(w.reagentScroll == 2 and w.reagentTitle:GetText() == "Reagents 3-6 of 6", "Scrolls cleanly to 3-6 of 6")
-  check(w.reagentRows[4].reagent.id == 19441, "Row 4 binds reagent #6")
+  check(#w.selectedRecipe.reagents == 7, "FirstAidUI stores all 7 reagents")
+  check(w.reagentTitle:GetText() == "Reagents 1-6 of 7", "Header reads 'Reagents 1-6 of 7', got " .. tostring(w.reagentTitle:GetText()))
+  check(w.reagentScrollTrack:IsShown(), "Scrollbar shown for 7 reagents")
+  w.reagentRows[1]:GetScript("OnMouseWheel")(w.reagentRows[1], -1)
+  check(w.reagentScroll == 1 and w.reagentTitle:GetText() == "Reagents 2-7 of 7", "Scrolls cleanly to 2-7 of 7")
+  check(w.reagentRows[6].reagent.id == 14530, "Row 6 binds reagent #7")
   for i = 1, FA.LIST_ROWS do
     if w.recipeRows[i].recipe and w.recipeRows[i].recipe.name == "Heavy Runecloth Bandage" then
       FakeGame.click(c, w.recipeRows[i])
@@ -726,8 +728,8 @@ do
     "FirstAid favorite persisted in FantasyForceCharDB.profFavs.firstaid")
   local sl, sb, sw = FakeGame.rect(c, w.search)
   local fl, fb, fw = FakeGame.rect(c, w.favToggleBtn)
-  local cl, _, cw = FakeGame.rect(c, w.leftWell)
-  check((sl + sw) <= (cl + cw) - 11.5 and fb < sb and (fl + fw) <= (cl + cw) - 11.5, "FirstAid Search and Favs filter pill sit cleanly without overlap")
+  local frameL, _, frameW = FakeGame.rect(c, w.frame)
+  check((sl + sw) < fl and (fl + fw) <= (frameL + frameW) - 13.5, "FirstAid Search and Favs filter pill sit cleanly on top strip without overlap")
   FakeGame.click(c, w.filterBtns.fav)
   check(#w.visibleRecipes == 1 and w.visibleRecipes[1].name == favName, "FirstAid Fav filter isolates favorited bandage")
   check(w.heroFavBtn and w.heroFavBtn:IsShown(), "FirstAid hero header has favorite star")
@@ -747,7 +749,7 @@ do
   local c = makeClient()
   local FA = c.ns.firstAidUI
   local manyAid = {}
-  for i = 1, 11 do
+  for i = 1, 18 do
     manyAid[i] = {
       id = 75000 + i,
       name = "Field Dressing " .. string.format("%02d", i),
@@ -760,26 +762,13 @@ do
   c.openTradeSkill({ prof = "First Aid", skill = 300, max = 300, list = manyAid })
   run(0.1)
   local w = FA.window
-  check(w.frame._ffBgCleanFrame == true, "FirstAidUI uses cleanFrame background (zero ghost spine)")
-  check(w.leftWell._ffSubPanelSkin ~= nil and w.rightWell._ffSubPanelSkin ~= nil and w.reagentBox._ffSubPanelSkin ~= nil,
-    "FirstAidUI leftWell, rightWell, and reagentBox use sculpted 9-slice _ffSubPanelSkin")
+  check(w.frame._ffSlateFrame ~= nil, "FirstAidUI uses Modern Forever Slate shell")
+  check(w.leftWell._ffSlatePane ~= nil and w.rightWell._ffSlatePane ~= nil,
+    "FirstAidUI leftWell and rightWell use flat Modern Slate panes")
   check(w.skillBar._ffCartouche == true and w.skillBar:GetWidth() == 340 and w.skillBar:GetHeight() == 30,
-    "FirstAidUI uses the 340x30 inline header skill bar")
+    "FirstAidUI uses the 340x30 centered header skill bar")
   check(w.skillBar._ffBarSkin.gameArt and w.skillFill:GetAtlas() == "Skillbar_Fill_Flipbook_FirstAid", "in the game's bar art")
-  do
-    local kl, kb, kw, kh = FakeGame.rect(c, w.skillBar)
-    local tl, tb, tw, th = FakeGame.rect(c, w.titleText)
-    local bl, bb, _, bh = FakeGame.rect(c, w.blizzardBtn)
-    local _, c1b, _, c1h = FakeGame.rect(c, w.clothChips[1])
-    local vis = (w.skillBar._ffBarSkin.gameArt and w.skillBar._ffBarSkin.gameArt.bezel) or w.skillBar
-    local _, vb, _, vh = FakeGame.rect(c, vis)
-    check(tl + tw <= kl, "skill bar clears Field Medic's Satchel title on the left")
-    check(kl + kw <= bl - 10, "skill bar clears Blizzard UI button on the right")
-    check(c1b + c1h <= kb + 0.5 and c1b + c1h <= vb - 3, "skill bar sits cleanly above the cloth strip")
-    check(math.abs((vb + vh / 2) - (bb + bh / 2)) <= 1, "skill bar bezel aligns vertically with header buttons")
-  end
-  local pt, relTo, relPt = w.skillBar:GetPoint(1)
-  check(pt == "RIGHT" and relTo == w.blizzardBtn and relPt == "LEFT", "FirstAidUI skillBar anchored inline RIGHT -> blizzardBtn LEFT")
+  FakeGame.checkCenteredSkillBar(c, w, "FirstAidUI")
   check(w.skillText:GetText() == "300 / 300", "FirstAidUI cartouche shows '300 / 300', got " .. tostring(w.skillText:GetText()))
   check(w.blizzardBtn:GetWidth() == 22 and w.blizzardBtn:GetHeight() == 22 and w.blizzardBtn.iconTex ~= nil,
     "FirstAidUI uses condensed 22x22 icon-only Blizzard UI button")
@@ -787,27 +776,15 @@ do
   local fl = FakeGame.rect(c, w.frame)
   local ll, _, lw = FakeGame.rect(c, w.leftWell)
   local rl, _, rw = FakeGame.rect(c, w.rightWell)
-  check((ll - fl) >= FA.SAFE_L - 0.5 and (rl + rw - fl) <= FA.SAFE_R + 0.5, "FirstAidUI sculpted wells sit cleanly inside SAFE_L..SAFE_R")
-  check((rl - (ll + lw)) >= 10, "FirstAidUI has clean >= 10px gutter between sculpted panes")
+  check((ll - fl) >= FA.SAFE_L - 0.5 and (rl + rw - fl) <= FA.SAFE_R + 0.5, "FirstAidUI panes sit cleanly inside SAFE_L..SAFE_R")
+  check((rl - (ll + lw)) >= 12, "FirstAidUI has clean >= 12px gutter between panes")
+  local al, _, aw_ = FakeGame.rect(c, w.filterBtns.all)
   local c1l = FakeGame.rect(c, w.clothChips[1])
   local c5l, _, c5w = FakeGame.rect(c, w.clothChips[5])
-  check((c1l - fl) >= FA.SAFE_L - 0.5 and (c5l + c5w - fl) <= FA.SAFE_R + 0.5, "FirstAidUI 5-cloth strip sits strictly inside SAFE_L..SAFE_R")
-  check((c1l - fl) >= 94 and (c5l + c5w - fl) <= (FA.WIN_W - 94) and math.abs((c1l - fl) - (FA.WIN_W - (c5l + c5w - fl))) <= 1.0,
-    "FirstAidUI cloth strip keeps generous symmetric margins clear of crimson walls and inset inside wells")
-  local _, _, _, _, titleY = w.titleText:GetPoint(1)
-  local _, _, _, _, closeY = w.closeBtn:GetPoint(1)
-  check((titleY or 0) <= -106 and (closeY or 0) <= -94, "FirstAidUI title & close button clear upper dashed leather stitching line")
-  local _, _, _, _, chipY = w.clothChips[1]:GetPoint(1)
-  check((chipY or 0) <= -124 and (chipY or 0) >= -129, "FirstAidUI cloth strip sits balanced between Row 1 and lower stitching line")
-  local sl, _, sw = FakeGame.rect(c, w.search)
-  local pl = FakeGame.rect(c, w.filterBtns.ready)
-  local al, _, aw_ = FakeGame.rect(c, w.filterBtns.all)
-  check(math.abs((sl - ll) - 12) < 0.5 and math.abs((ll + lw - (sl + sw)) - 12) < 0.5,
-    "FirstAidUI leftWell Search keeps symmetric 12px inner margins")
-  check(math.abs((pl - ll) - 12) < 0.5 and math.abs((ll + lw - (al + aw_)) - 12) < 0.5,
-    "FirstAidUI leftWell filter pills keep symmetric 12px inner margins")
+  check((al + aw_) < c1l and (c5l + c5w - fl) <= FA.SAFE_R + 0.5,
+    "FirstAidUI top utility strip fits filter pills + 5 cloth chips cleanly inside SAFE_L..SAFE_R with zero overlap")
 
-  check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:IsShown(), "FirstAidUI gold scrollbar visible when 11 > 7 recipes")
+  check(w.leftScroll ~= nil and w.leftScroll._ffScrollSkin ~= nil and w.leftScroll:IsShown(), "FirstAidUI slate scrollbar visible when 18 > 16 recipes")
   local r1l, _, r1w = FakeGame.rect(c, w.recipeRows[1])
   local sbl = FakeGame.rect(c, w.leftScroll)
   check((r1l + r1w) <= sbl - 1, "FirstAidUI recipe rows strictly clear scrollbar")
@@ -817,8 +794,7 @@ do
   check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "FirstAidUI R2 verification clean")
 end
 
--- ---------------------------------------- skill-up chevrons and coloured names --
--- (FakeGame.checkSkillUps: each row's chevrons, its name's colour, and nothing overlapping)
+-- ---------------------------------------- Modern Slate 24px single-line rows & difficulty pips --
 for _, noAtlas in ipairs({ false, true }) do
   local c = makeClient({ noAtlas = noAtlas })
   local FA = c.ns.firstAidUI
@@ -831,14 +807,14 @@ for _, noAtlas in ipairs({ false, true }) do
     c.openTradeSkill({ prof = "First Aid", skill = 300, max = 300, list = list })
     run(0.2)
     FakeGame.click(c, FA.window.filterBtns.all)
-    local seen = FakeGame.checkSkillUps(c, FA.window.recipeRows, "skillType", noAtlas)
+    local seen = FakeGame.checkDiffPips(c, FA.window.recipeRows, "skillType")
     for _, d in ipairs({ "optimal", "medium", "easy", "trivial" }) do
       check(seen[d .. (have and "+" or "-")], "a " .. d .. " recipe was on the list, mats " .. tostring(have))
     end
     c.closeTradeSkill()
     run(0.1)
   end
-  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "chevrons: clean")
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0 and #c.errors == 0, "diffPips: clean")
 end
 
 -- A skill-up while it's up (counted at once, with a flash; none on opening), a batch's words once, and the opening
