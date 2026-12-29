@@ -1495,10 +1495,27 @@ function AP.drawSoon(sec)
   end)
 end
 
-function AP.openPanel()
+local function placePanel(win, beside)
+  win:ClearAllPoints()
+  if beside and beside.IsShown and beside:IsShown() then
+    local sw = num(try(UIParent.GetWidth, UIParent), 1024)
+    local br = num(try(beside.GetRight, beside), 0)
+    if br > 0 and br + W + 12 <= sw then
+      win:SetPoint("TOPLEFT", beside, "TOPRIGHT", 8, 0)
+    else
+      win:SetPoint("TOPRIGHT", beside, "TOPLEFT", -8, 0)
+    end
+  else
+    win:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
+  end
+end
+
+function AP.openPanel(beside)
   if AP.frame == nil then makePanel() end
   if not AP.frame then return end
+  AP.beside = beside or nil
   AP.message = nil
+  placePanel(AP.frame, beside)
   AP.frame:Show()
   try(AP.frame.Raise, AP.frame)
   AP.draw()
@@ -1506,10 +1523,11 @@ end
 
 function AP.closePanel()
   if AP.frame then AP.frame:Hide() end
+  AP.beside = nil
 end
 
-function AP.togglePanel()
-  if AP.frame and AP.frame:IsShown() then AP.closePanel() else AP.openPanel() end
+function AP.togglePanel(beside)
+  if AP.frame and AP.frame:IsShown() then AP.closePanel() else AP.openPanel(beside) end
 end
 
 -- ------------------------------------------------------------------- events --

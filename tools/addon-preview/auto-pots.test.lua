@@ -788,6 +788,35 @@ do
   check(shown(AP.frame), "the button opens the panel")
   FakeGame.click(U, o.autoPots)
   check(not shown(AP.frame), "and closes it")
+
+  -- RP Hub (/rp edit / right-click RP icon): Auto-Potions beside Smart Buffs + cascade-close + /rp pots
+  slash("/rp pots")
+  check(shown(AP.frame), "/rp pots opens Auto-Potions")
+  slash("/rp pots")
+  check(not shown(AP.frame), "second /rp pots closes Auto-Potions")
+  U.ns.rp.openHub()
+  local p = U.ns.rp.edit
+  check(p and shown(p.frame) and p.autoPotsBtn and shown(p.autoPotsBtn), "RP Hub shows p.autoPotsBtn")
+  local hubCtrls = { p.wheelSpells, p.pieKey, p.buffKey, p.smartBuffsBtn, p.autoPotsBtn,
+    p.nestedLabel, p.nested.buttons[1], p.talk }
+  for i, ctrl in ipairs(hubCtrls) do
+    within(U, ctrl, p.wheelCard, "RP Hub wheelCard control " .. i .. " inside wheelCard")
+    for j = 1, i - 1 do
+      apart(U, hubCtrls[j], ctrl, "RP Hub wheelCard controls " .. j .. " vs " .. i)
+    end
+  end
+  FakeGame.click(U, p.autoPotsBtn)
+  check(shown(AP.frame) and AP.beside == p.frame, "RP Hub Auto-Potions opens docked beside RpEdit")
+  apart(U, AP.frame, p.frame, "Auto-Potions clear of RpEdit")
+  FakeGame.click(U, p.frame.CloseButton)
+  check(not shown(p.frame) and not shown(AP.frame), "Closing RpEdit cascade-closes Auto-Potions")
+  U.ns.rp.openHub()
+  FakeGame.click(U, p.autoPotsBtn)
+  FakeGame.enterCombat(U)
+  FakeGame.click(U, p.frame.CloseButton)
+  check(not shown(p.frame) and not shown(AP.frame), "Closing RpEdit in combat cascade-closes Auto-Potions")
+  FakeGame.leaveCombat(U)
+
   check(#FakeGame.tainted(U) == 0, "no taint: " .. joined(FakeGame.tainted(U)))
   check(#U.blocked == 0, "nothing blocked: " .. joined(U.blocked))
 end

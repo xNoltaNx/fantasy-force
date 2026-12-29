@@ -2551,6 +2551,10 @@ function rp.makeEditor()
     if bm and bm.frame and bm.frame:IsShown() and (bm.beside == win or bm.beside == nil) then
       if type(bm.close) == "function" then pcall(bm.close) else pcall(bm.frame.Hide, bm.frame) end
     end
+    local ap = ns.autoPots
+    if ap and ap.frame and ap.frame:IsShown() and (ap.beside == win or ap.beside == nil) then
+      if type(ap.closePanel) == "function" then pcall(ap.closePanel) else pcall(ap.frame.Hide, ap.frame) end
+    end
     local cl = ns.RpChaseLoot
     if cl and cl.ui and cl.ui.frame and cl.ui.frame:IsShown() and p._chaseBeside then
       p._chaseBeside = false
@@ -2632,12 +2636,20 @@ function rp.makeEditor()
   end, "Your class's spells on the RP wheel: tick to put one on, untick to take it off (its lines kept).")
   p.pieKey = rp.pieKeySpot(wheelCard, 12, -62, 278)
   p.buffKey = rp.buffKeySpot(wheelCard, 12, -90, 278)
-  p.smartBuffsBtn = ui.button(wheelCard, 12, -118, 278, "Smart Buffs", function()
+  local hasPots = ns.autoPots and type(ns.autoPots.togglePanel) == "function"
+  p.smartBuffsBtn = ui.button(wheelCard, 12, -118, hasPots and 136 or 278, "Smart Buffs", function()
     if ns.rpBuffMenu and type(ns.rpBuffMenu.toggle) == "function" then
       local why = ns.rpBuffMenu.toggle(p.frame)
       if why then rp.status(why) end
     end
   end, "Choose which buffs Smart Buff keeps up and reorder their cast priority (/rp buffs).")
+  if hasPots then
+    p.autoPotsBtn = ui.button(wheelCard, 154, -118, 136, "Auto-Potions", function()
+      if ns.autoPots and type(ns.autoPots.togglePanel) == "function" then
+        ns.autoPots.togglePanel(p.frame)
+      end
+    end, "Configure smart consumable macros: Heal, Mana, Bandage, Food, Drink, and Utility (/ff pots, /rp pots).")
+  end
   p.nested = rp.nestedSpot(wheelCard, 12, -148)
   p.nestedLabel = p.nested and p.nested.label
   p.talk = rp.talkSpot(wheelCard, 10, -194)
@@ -3167,6 +3179,7 @@ rp.COMMANDS = {
   { "/rp edit", "Add, change or delete lines and situations" },
   { "/rp voice", "Find your character's voice: Honorable, Grim, Jovial ..." },
   { "/rp buffs", "Open the Smart Buffs preferences menu (toggle buffs & reorder priority)" },
+  { "/rp pots", "Open the Auto-Potions smart consumable macros menu (/ff pots)" },
   { "/rp fw [<name>|tanks|tanks+self|self|healers|all|pinned|clear]",
     "Who Smart Buff's Fear Ward goes on; alone, pins the friend you target, else says who" },
   { "/rp tt [the same]", "Who Smart Buff's Thorns goes on" },
@@ -3340,6 +3353,12 @@ if type(SlashCmdList) == "table" then
           said = ns.rpBuffMenu.toggle()
         else
           said = "Smart Buffs menu isn't loaded here."
+        end
+      elseif p.verb == "pots" then
+        if ns.autoPots and type(ns.autoPots.togglePanel) == "function" then
+          ns.autoPots.togglePanel()
+        else
+          said = "Auto-Potions isn't loaded here."
         end
       elseif p.verb == "diag" then
         said = rp.diag(p.rest)
