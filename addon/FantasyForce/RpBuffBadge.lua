@@ -515,7 +515,7 @@ function BB.scan()
         if okRowPick and type(rowPick) == "table" and type(rowPick.line) == "string" and rowPick.line ~= "" then
           local refresh = B.refreshWindow(entry)
           local checkSpec = entry.kin and { auras = entry.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable, reagents = spec.reagents, conflicts = spec.conflicts } or spec
-          local okCand, list = pcall(B.candidates, checkSpec, baseSpell, true)
+          local okCand, list = pcall(B.entryCandidates, checkSpec, baseSpell, entry, true)
           local covered = entry.kin and kinCovered[entry.kin] or nil
           if entry.kin and not covered then
             covered = {}
@@ -913,6 +913,14 @@ function BB.nextPollDelay()
       if due > 0 and due + 0.05 < wait then wait = due + 0.05 end
     end
   end
+  -- a buff passed by while its cooldown runs (Fear Ward) is needed again the moment it ends, badge hidden or not
+  local ok, queue = pcall(B.effectiveQueue)
+  for _, entry in ipairs(ok and queue or {}) do
+    if entry.skipOnCooldown then
+      local rem = B.realCooldownLeft(entry.spell)
+      if rem > 0 and rem + 0.10 < wait then wait = rem + 0.10 end
+    end
+  end
   return wait
 end
 
@@ -1239,6 +1247,7 @@ if ev then
     "GROUP_LEFT",
     "PLAYER_TARGET_CHANGED",
     "SPELLS_CHANGED",
+    "SPELL_UPDATE_COOLDOWN",
     "PLAYER_SPECIALIZATION_CHANGED",
     "PLAYER_REGEN_ENABLED",
     "PLAYER_REGEN_DISABLED",

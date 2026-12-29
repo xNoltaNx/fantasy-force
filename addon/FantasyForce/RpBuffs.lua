@@ -591,6 +591,13 @@ local function itemCooldown(item)
   return running(try(fn, item))
 end
 
+-- Seconds left on a spell's own cooldown; 0 when it's ready, the game doesn't say, or only the global one runs.
+function B.realCooldownLeft(spell)
+  local start, dur = spellCooldown(spell)
+  if not start or dur <= B.GCD then return 0 end
+  return start + dur - now()
+end
+
 -- What the player is casting and channeling now, by name (nil: nothing, or the game doesn't say), and when the cast
 -- (else the channel) began, in GetTime's seconds (nil when it doesn't say).
 local function castingNow()
@@ -725,14 +732,8 @@ end
 -- Those it may go on, in order, once each: { r ... } (B.read's) whose class and level take it, in reach; whether any who
 -- need it are out of reach; the first in reach needing it who's too low for every rank you know (nil: none); and all
 -- of your group whose class takes it, in reach or not, for B.groupFor.
-function B.candidates(spec, spell, groupOnly)
+local function collect(spec, spell, units, subs)
   local out, seen, away, low, all = {}, {}, false, nil, {}
-  local units, subs
-  if spec.selfOnly then
-    units, subs = { "player" }, {}
-  else
-    units, subs = B.units(groupOnly)
-  end
   for _, unit in ipairs(units) do
     local r = B.read(unit, spec, spell)
     if r and not seen[r.name] then
@@ -747,6 +748,109 @@ function B.candidates(spec, spell, groupOnly)
     end
   end
   return out, away, low, all
+end
+function B.candidates(spec, spell, groupOnly)
+  if spec.selfOnly then return collect(spec, spell, { "player" }, {}) end
+  return collect(spec, spell, B.units(groupOnly))
+end
+
+-- A name as pins compare it: no realm ("Grom-Forever" is Grom), no spaces round it; "" for none or a secret one.
+local function baseName(v)
+  return (sstr(v):match("^%s*([^%-%s]*)"))
+end
+
+-- You and your group, in B.units' order, once each (your own raid unit is you): { unit, name ("": hidden), class, tank,
+-- healer }. A marker (the raid's or party's main tank, a group role) tells the tanks and healers, the main tanks first
+-- in the second return's order; only with no one marked as one do class, form and Righteous Fury.
+local function hasAura(rec, ...)
+  rec.auras = rec.auras or B.auras(rec.unit)
+  for i = 1, select("#", ...) do
+    if rec.auras[(select(i, ...))] then return true end
+  end
+  return false
+end
+local function looksTank(rec)
+  return rec.class == "WARRIOR" or (rec.class == "DRUID" and hasAura(rec, "Bear Form", "Dire Bear Form"))
+    or (rec.class == "PALADIN" and hasAura(rec, "Righteous Fury"))
+end
+local function looksHealer(rec)
+  return rec.class == "PRIEST" or rec.class == "SHAMAN"
+    or (rec.class == "DRUID" and not hasAura(rec, "Bear Form", "Dire Bear Form", "Cat Form"))
+    or (rec.class == "PALADIN" and not hasAura(rec, "Righteous Fury"))
+end
+function B.groupRoles()
+  local list, tanks, marked, healers = {}, {}, {}, {}
+  local me = sstr((try(UnitName, "player")))
+  for _, unit in ipairs(B.units(true)) do
+    if unit == "player" or sbool(try(UnitExists, unit), false) then
+      local name = sstr((try(UnitName, unit)))
+      local rec
+      if unit ~= "player" then
+        local mine = try(UnitIsUnit, unit, "player")
+        if secret(mine) or mine == nil then mine = me ~= "" and name == me end
+        if mine then rec = list[1] end
+      end
+      if not rec then
+        local _, class = try(UnitClass, unit)
+        rec = { unit = unit, name = name, class = sstr(class):upper() }
+        list[#list + 1] = rec
+      end
+      local slot = tonumber(unit:match("^raid(%d+)$"))
+      if slot and sstr((select(10, try(GetRaidRosterInfo, slot)))) == "MAINTANK" then rec.main = true end
+      if sbool(try(GetPartyAssignment, "MAINTANK", unit), false) then rec.main = true end
+      local role = sstr((try(UnitGroupRolesAssigned, unit)))
+      if role == "TANK" then rec.tank = true elseif role == "HEALER" then rec.healer = true end
+    end
+  end
+  for _, rec in ipairs(list) do if rec.main then rec.tank = true tanks[#tanks + 1] = rec end end
+  for _, rec in ipairs(list) do
+    if rec.tank and not rec.main then marked[#marked + 1] = rec end
+    if rec.healer then healers[#healers + 1] = rec end
+  end
+  for _, rec in ipairs(marked) do tanks[#tanks + 1] = rec end
+  if #tanks == 0 then
+    for _, rec in ipairs(list) do if looksTank(rec) then rec.tank = true tanks[#tanks + 1] = rec end end
+  end
+  if #healers == 0 then
+    for _, rec in ipairs(list) do if looksHealer(rec) then rec.healer = true healers[#healers + 1] = rec end end
+  end
+  return list, tanks, healers
+end
+
+-- The units an assigned buff (B.getBuffTarget's) may go on, in order: nobody else, whoever needs it.
+local function targetUnits(target)
+  local out = {}
+  if target.mode == "self" then return { "player" } end
+  if target.mode == "pinned" then
+    local units = B.units(true)
+    table.insert(units, 2, "target")
+    local names = {}
+    for i, unit in ipairs(units) do names[i] = baseName((try(UnitName, unit))):lower() end
+    for _, pin in ipairs(target.pinned) do
+      for i, unit in ipairs(units) do
+        if names[i] == pin:lower() then out[#out + 1] = unit end
+      end
+    end
+    return out
+  end
+  local _, tanks, healers = B.groupRoles()
+  for _, rec in ipairs(target.mode == "healers" and healers or tanks) do out[#out + 1] = rec.unit end
+  if target.mode == "tanks_self" then out[#out + 1] = "player" end
+  return out
+end
+
+-- B.candidates for a Smart Buff entry: only those its target assignment names, in its order. B.pick and the badge's
+-- scan both ask here, so they agree. No fourth return then (an empty one): a group version would reach the others too.
+function B.entryCandidates(spec, spell, entry, groupOnly)
+  if type(entry) == "table" and entry.targetable and not spec.selfOnly then
+    local target = B.getBuffTarget(entry.id, entry)
+    if target.mode ~= "everyone" then
+      local _, subs = B.units(true)
+      local out, away, low = collect(spec, spell, targetUnits(target), subs)
+      return out, away, low, {}
+    end
+  end
+  return B.candidates(spec, spell, groupOnly)
 end
 
 -- What the game says of casting spell now, as it says it: usable, noMana (C_Spell.IsSpellUsable by name, then by ID,
@@ -870,11 +974,15 @@ function B.pick(e, up, groupOnly)
   if spec.needUsable and not isUsableNow(spell) then
     return { spell = spell, why = spell .. " isn't ready.", tip = spell .. " isn't ready.", away = false }
   end
+  if spec.skipOnCooldown and B.realCooldownLeft(spell) > 0 then
+    local why = spell .. " is on cooldown."
+    return { spell = spell, why = why, tip = why, onCooldown = true, away = false }
+  end
   local refresh = B.refreshWindow(up)
   if up and up.kin then
     spec = { auras = up.kin, who = spec.who, group = spec.group, selfOnly = spec.selfOnly, needUsable = spec.needUsable, reagents = spec.reagents, conflicts = spec.conflicts }
   end
-  local list, away, low, all = B.candidates(spec, spell, groupOnly)
+  local list, away, low, all = B.entryCandidates(spec, spell, up, groupOnly)
   local need = 0
   for _, r in ipairs(list) do
     if r.need and not B.isStrongerBlocked(spell, r, spec) then need = need + 1 end
@@ -1035,8 +1143,9 @@ local DETECT_INVIS = { "Detect Greater Invisibility", "Detect Invisibility", "De
 local BLESSED = type(C.BLESSED) == "table" and C.BLESSED or nil
 local OPTIONAL_BUFFS = {
   PRIEST = {
-    { id = "buff:Fear Ward", spell = "Fear Ward", label = "Fear Ward",
-      spec = { auras = { "Fear Ward" } } },
+    { id = "buff:Fear Ward", spell = "Fear Ward", label = "Fear Ward", refresh = 120,
+      targetable = true, defaultTargetMode = "tanks_self",
+      spec = { auras = { "Fear Ward" }, skipOnCooldown = true } },
   },
   MAGE = {
     { id = "buff:Dampen Magic", spell = "Dampen Magic", label = "Dampen Magic",
@@ -1065,6 +1174,9 @@ local OPTIONAL_BUFFS = {
       kin = BLESSED, refresh = 60 },
   },
 }
+
+-- C.BUFF_UP's rows that take a target assignment (an optional buff's row says so itself), by spell.
+local UP_TARGETS = { ["Thorns"] = { targetable = true, defaultTargetMode = "everyone" } }
 
 B.BUFF_DESCS = {
   ["Inner Fire"] = "Increases your armor and attack power (self-buff).",
@@ -1188,6 +1300,7 @@ local function makeBuffEntry(row, defaultOn)
   local groupSpell = spec.group and spec.group.spell or nil
   local groupBy = spec.group and spec.group.by or (groupSpell and "group" or nil)
   local label = row.label or spell
+  local aim = UP_TARGETS[spell] or row
   return {
     id = row.id or ("buff:" .. (type(row.spell) == "string" and row.spell or label)),
     kind = "buff",
@@ -1201,6 +1314,9 @@ local function makeBuffEntry(row, defaultOn)
     auras = spec.auras,
     spec = (type(C.BUFFS) == "table" and C.BUFFS[spell]) and nil or spec,
     selfOnly = spec.selfOnly and true or false,
+    targetable = aim.targetable,
+    defaultTargetMode = aim.defaultTargetMode,
+    skipOnCooldown = spec.skipOnCooldown, -- passed by while its own cooldown runs (B.pick); the badge looks again at its end
     desc = B.BUFF_DESCS[label] or B.BUFF_DESCS[spell],
   }
 end
@@ -1395,6 +1511,113 @@ function B.resetBuffPrefs()
   refreshBadge()
   refreshMenuUI()
   return true
+end
+
+-- ----------------------------------------------------------------- targets --
+-- Who a targetable buff goes on (Fear Ward, Thorns), per character: rpBuffPrefs.targets[id] = { mode, pinned = { names,
+-- the first first } }, there only once changed. In the menu's order.
+B.TARGET_MODES = { "tanks_self", "tanks", "self", "healers", "everyone", "pinned" }
+B.TARGET_MODE_LABELS = { tanks_self = "Tanks + Self", tanks = "Tanks", self = "Self", healers = "Healers",
+  everyone = "Everyone", pinned = "Pinned" }
+
+local function targetEntry(id)
+  local entry = resolveEntry(B.menuEntries(), id)
+  return entry and entry.targetable and entry or nil
+end
+
+-- { mode, pinned }, a copy: what's saved, else its default. Never writes.
+function B.getBuffTarget(id, entry)
+  entry = entry or targetEntry(id)
+  local targets = B.prefs(false).targets
+  local saved = type(targets) == "table" and targets[entry and entry.id or id] or nil
+  if type(saved) ~= "table" then saved = {} end
+  local pinned = {}
+  for _, name in ipairs(type(saved.pinned) == "table" and saved.pinned or {}) do
+    if baseName(name) ~= "" then pinned[#pinned + 1] = baseName(name) end
+  end
+  local mode = type(saved.mode) == "string" and B.TARGET_MODE_LABELS[saved.mode] and saved.mode
+  return { mode = mode or entry and entry.defaultTargetMode or "everyone", pinned = pinned }
+end
+
+-- Its target in a few words: "Tanks + Self", "Pin: Grom", "Pin (2)", "Pinned (none)".
+function B.targetSummary(id, entry)
+  local target = B.getBuffTarget(id, entry)
+  if target.mode ~= "pinned" then return B.TARGET_MODE_LABELS[target.mode] end
+  if #target.pinned == 0 then return "Pinned (none)" end
+  return #target.pinned == 1 and "Pin: " .. target.pinned[1] or "Pin (" .. #target.pinned .. ")"
+end
+
+local function saveTarget(entry, target)
+  local p = B.prefs(true)
+  if type(p.targets) ~= "table" then p.targets = {} end
+  p.targets[entry.id] = target
+  refreshBadge()
+  refreshMenuUI()
+  return true
+end
+
+local function pinIndex(target, name)
+  name = baseName(name):lower()
+  for i, pin in ipairs(target.pinned) do
+    if pin:lower() == name then return i end
+  end
+  return nil
+end
+
+-- Each change is saved and applied at once. False: not a buff that takes a target, or nothing to change.
+function B.setBuffTargetMode(id, mode)
+  local entry = targetEntry(id)
+  if not entry or secret(mode) or not B.TARGET_MODE_LABELS[mode or ""] then return false end
+  local target = B.getBuffTarget(id, entry)
+  target.mode = mode
+  return saveTarget(entry, target)
+end
+
+function B.addPinnedTarget(id, name)
+  local entry, pin = targetEntry(id), baseName(name)
+  if not entry or pin == "" then return false end
+  local target = B.getBuffTarget(id, entry)
+  if not pinIndex(target, pin) then target.pinned[#target.pinned + 1] = (pin:gsub("^%l", string.upper)) end
+  target.mode = "pinned"
+  return saveTarget(entry, target)
+end
+
+function B.removePinnedTarget(id, name)
+  local entry = targetEntry(id)
+  local target = entry and B.getBuffTarget(id, entry)
+  local i = target and pinIndex(target, name)
+  if not i then return false end
+  table.remove(target.pinned, i)
+  return saveTarget(entry, target)
+end
+
+function B.movePinnedTarget(id, name, dir)
+  local entry = targetEntry(id)
+  local target = entry and B.getBuffTarget(id, entry)
+  local i = target and pinIndex(target, name)
+  if not i or (dir ~= -1 and dir ~= 1) or not target.pinned[i + dir] then return false end
+  target.pinned[i], target.pinned[i + dir] = target.pinned[i + dir], target.pinned[i]
+  return saveTarget(entry, target)
+end
+
+function B.clearPinnedTargets(id, fallbackMode)
+  local entry = targetEntry(id)
+  if not entry then return false end
+  local mode = not secret(fallbackMode) and B.TARGET_MODE_LABELS[fallbackMode or ""] and fallbackMode
+  return saveTarget(entry, { mode = mode or entry.defaultTargetMode or "everyone", pinned = {} })
+end
+
+-- Pins the friendly player you target. Whether it did, and the line to show.
+function B.pinCurrentTarget(id)
+  local entry = targetEntry(id)
+  if not entry then return false, "You don't know that buff." end
+  local name = baseName((try(UnitName, "target")))
+  if name == "" or not sbool(try(UnitExists, "target"), false) or not sbool(try(UnitIsPlayer, "target"), false)
+    or not B.friend("target") then
+    return false, "Target a friendly player first."
+  end
+  B.addPinnedTarget(id, name)
+  return true, entry.label .. ": " .. name .. " is pinned #" .. pinIndex(B.getBuffTarget(id, entry), name) .. "."
 end
 
 -- Evaluates a single self-buff entry from B.effectiveQueue().

@@ -1601,7 +1601,7 @@ function FakeGame.newClient(o)
     end
     return nil
   end
-  local function me() return { name = ownName, class = o.class, race = race, sub = client.sub or 1, auras = client.playerAuras or client.auras, me = true } end
+  local function me() return { name = ownName, class = o.class, race = race, sub = client.sub or 1, auras = client.playerAuras or client.auras, role = client.role, assigned = client.assigned, me = true } end
   function client.unit(unit)
     if unit == nil or unit == "player" then return me() end
     local g = client.group
@@ -1791,11 +1791,18 @@ function FakeGame.newClient(o)
     if not g or #(g.members or {}) == 0 then return 0 end
     return #g.members + 1
   end
-  -- name, rank, subgroup, level, class (its name), class file, zone, online, dead
+  -- name, rank, subgroup, level, class (its name), class file, zone, online, dead, role ("MAINTANK": m.assigned; yours:
+  -- client.assigned)
   env.GetRaidRosterInfo = function(i)
     local m = client.group and client.group.raid and client.unit("raid" .. tostring(i))
     if not m then return nil end
-    return m.name, 0, m.sub or 1, 60, m.class, m.class, "", not m.offline, m.dead and true or false
+    return m.name, 0, m.sub or 1, 60, m.class, m.class, "", not m.offline, m.dead and true or false, m.assigned
+  end
+  env.GetPartyAssignment = function(assignment, unit)
+    local m = client.group and client.unit(unit)
+    if not m or m.assigned == nil then return false end
+    if type(env.issecretvalue) == "function" and env.issecretvalue(m.assigned) then return m.assigned end
+    return m.assigned == assignment
   end
   -- a unit's buffs: { name, expirationTime (GetTime's; 0: never ends), duration }, supporting both keyed maps
   -- ({ ["Arcane Intellect"] = 1800 }) and sequential lists ({ "Bear Form" } / { { name = "Bear Form" } })
