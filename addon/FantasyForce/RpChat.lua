@@ -843,18 +843,58 @@ rp.FRIENDLY_TARGET_SITS = {
   mark = true, motw = true, thorns = true, innervate = true,
   blessing = true, blessings = true, might = true, wisdom = true, kings = true, protection = true,
   waterwalk = true, buff = true, heal = true, res = true, portal = true, summon = true,
-  slowfall = true, dampen = true, amplify = true,
+  dampen = true, amplify = true,
 }
 
+-- Spells without on = "friend"/"enemy" that are still cast on or explicitly for another player
+-- (dual-target friend/foe spells, services conjured/opened for a friend, lockbox picking, Mind Vision).
+rp.TARGETABLE_NO_ON_SPELLS = {
+  water = true, food = true, conjure = true,
+  portal = true, orgrimmar = true, undercity = true, thunderbluff = true,
+  stormwind = true, ironforge = true, darnassus = true,
+  healthstone = true, soulstone = true, stones = true,
+  mindvision = true, dispelmagic = true, holyshock = true, lockpick = true,
+}
+
+-- True when sit casts a spell/item that cannot be cast on other players (e.g. Priest Levitate, Mage Slow Fall,
+-- Ghost Wolf, mounts, self buffs/cooldowns/forms/racials). Suppresses target RP lines, target banter, and
+-- target-aimed DoEmotes even when another player is currently targeted.
+function rp.isSelfOnlySpell(sit)
+  if type(sit) ~= "table" or not rp.isSpell(sit) then return false end
+  if sit.customSpell then return false end
+  local A = ns.rpActions
+  local ae = A and A.entry(sit) or nil
+  local on = (ae and ae.on) or sit.on
+  if on == "friend" or on == "enemy" then return false end
+  if type(sit.key) == "string" and rp.TARGETABLE_NO_ON_SPELLS[sit.key] then return false end
+  if type(sit.flyout) == "table" then
+    for _, f in ipairs(sit.flyout) do
+      if type(f) == "table" then
+        if f.on == "friend" or f.on == "enemy" then return false end
+        if type(f.key) == "string" and rp.TARGETABLE_NO_ON_SPELLS[f.key] then return false end
+      end
+    end
+  end
+  return true
+end
+
 local function isHostileTargetBlocked(sit)
-  if type(sit) ~= "table" or not rp.FRIENDLY_TARGET_SITS[sit.key] then return false end
+  if type(sit) ~= "table" then return false end
+  local friendly = rp.FRIENDLY_TARGET_SITS[sit.key] == true
+  if not friendly then
+    local A = ns.rpActions
+    local ae = A and A.entry(sit) or nil
+    if (ae and ae.on == "friend") or sit.on == "friend" then friendly = true end
+  end
+  if not friendly then return false end
   local foe = try(UnitCanAttack, "player", "target")
   return (not isSecret(foe)) and foe == true
 end
 
--- Unit token for the targeted or smart-buffed player (nil when unknown, self-cast, secret, or when Grats is naming
--- someone other than your current target, or when targeting a hostile enemy for a friendly social situation).
+-- Unit token for the targeted or smart-buffed player (nil when unknown, self-cast, self-only spell, secret, or when
+-- Grats is naming someone other than your current target, or when targeting a hostile enemy for a friendly situation).
 local function targetUnitFor(sit)
+  if rp.isSelfOnlySpell(sit) then return nil end
   local on = rp.castOn
   if type(on) == "table" and type(on.unit) == "string" and on.unit ~= "" then
     if on.unit == "player" then return nil end
@@ -978,6 +1018,7 @@ end
 -- Who a situation's %t names: Grats' own (rp.gratsWho), Lore's enemy/neutral NPC target (rp.targetEnemyInfo),
 -- else smart-buff cast target (rp.castOn), else your target (rp.target).
 function rp.targetFor(sit)
+  if rp.isSelfOnlySpell(sit) then return nil end
   if type(sit) == "table" and sit.key == "roll" then return nil end
   if type(sit) == "table" and sit.key == "grats" then return rp.gratsWho() end
   if type(sit) == "table" and sit.key == "lore" then

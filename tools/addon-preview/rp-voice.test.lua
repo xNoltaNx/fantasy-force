@@ -377,9 +377,11 @@ do
   end
   check(opt("MAGE", "tpstormwind", "Alliance").spell == "Teleport: Stormwind" and opt("MAGE", "darnassus", "Alliance").spell == "Portal: Darnassus",
     "each city its own spell")
-  check(opt("MAGE", "slowfall").action.on == "friend" and opt("WARLOCK", "breath").action.on == "friend"
+  check(opt("MAGE", "intellect").action.on == "friend" and opt("WARLOCK", "breath").action.on == "friend"
     and opt("DRUID", "revive").action.on == "friend" and opt("HUNTER", "tame").on == "enemy" and opt("ROGUE", "pickpocket").action.on == "enemy",
     "a spell for a friend on your friend, one at a creature at your hostile target")
+  check(opt("MAGE", "slowfall").action.on == nil and opt("PRIEST", "levitate").on == nil,
+    "self-only Classic spells (Slow Fall, Levitate) must not carry on='friend'")
   local steed = opt("PALADIN", "steed").action.spell
   check(steed[1] == "Summon Forsaken Charger" and steed[2] == "Summon Charger" and steed[3] == "Summon Warhorse",
     "a paladin at 60 rides the Charger the game gave: Forsaken, else the Alliance's, else the Warhorse")

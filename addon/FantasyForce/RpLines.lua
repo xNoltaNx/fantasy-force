@@ -881,11 +881,15 @@ local function syncExtras(own, who)
       s.extra = b.extra
       for _, f in ipairs(s.flyout) do
         for _, g in ipairs(b.flyout) do
-          if g.key == f.key and plainest(f) == plainest(g) then f.extra = g.extra end
+          if g.key == f.key and plainest(f) == plainest(g) then
+            f.extra = g.extra
+            f.on = g.on
+          end
         end
       end
     elseif b and plainest(b) and plainest(s) == plainest(b) then
       s.extra = b.extra
+      if type(s.action) == "table" and type(b.action) == "table" then s.action.on = b.action.on end
     end
   end
   return own
