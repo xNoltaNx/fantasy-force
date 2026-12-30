@@ -16,6 +16,12 @@ jobs:
         with:
           fetch-depth: 0 # the packager reads tags and history for the version and changelog
 
+      # Build a concise player-facing CHANGELOG.md from the annotated tag message
+      # (falling back to one-line non-merge commit subjects) so CurseForge never
+      # receives raw multi-paragraph git commit dumps.
+      - name: Build concise changelog
+        run: python3 tools/build-release-changelog.py "${GITHUB_REF_NAME}" CHANGELOG.md
+
       # -t: the addon folder is the top level of the package (its .toc sits there)
       # -m: the .pkgmeta lives one level up, in addon/
       - uses: BigWigsMods/packager@v2
