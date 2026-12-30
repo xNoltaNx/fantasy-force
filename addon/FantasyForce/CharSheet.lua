@@ -1485,7 +1485,7 @@ local function closeOtherProfUIs(prof)
 end
 
 -- Notifies Fishing Mode and closes mismatched Cooking/First Aid UIs when a set is equipped out of combat.
-function C.onSetEquipped(setOrId, speak)
+function C.onSetEquipped(setOrId, speak, opts)
   if inFight() or setOrId == nil then return end
   local set = setOrId
   if type(set) ~= "table" then
@@ -1502,7 +1502,8 @@ function C.onSetEquipped(setOrId, speak)
     pcall(ns.fishingMode.onSetEquipped, set, speak)
   end
   closeOtherProfUIs(prof)
-  pcall(C.applySetCompanion, set.id)
+  local skipItem = type(opts) == "table" and opts.fromMacro == true
+  pcall(C.applySetCompanion, set.id, skipItem and { skipItem = true } or nil)
 end
 
 -- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on
@@ -1527,6 +1528,8 @@ function C.setMacro(set, force)
     end
   end
   if lookLine then parts[#parts + 1] = cond and conditionalClick(lookLine, cond) or lookLine end
+  local petLine = set.id ~= nil and C.petMacro and C.petMacro(set.id, cond) or nil
+  if petLine then parts[#parts + 1] = petLine end
   local pm = prof and PROF_META[prof]
   if pm and pm.spell then
     parts[#parts + 1] = "/cast [" .. (cond or "nocombat") .. "] " .. pm.spell
@@ -1568,8 +1571,11 @@ end
 
 local function safeGuid(v)
   if v == nil or C.secret(v) then return nil end
-  if type(v) == "string" and v ~= "" then return v end
-  if type(v) == "number" then return v end
+  if type(v) == "string" then
+    if v == "" or v:match("^0x0+$") or v:match("^0+$") then return nil end
+    return v
+  end
+  if type(v) == "number" and v ~= 0 then return v end
   return nil
 end
 
@@ -1605,32 +1611,62 @@ end
 local function journalCompanions()
   local out = {}
   local J = C_PetJournal
-  if type(J) ~= "table" or type(J.GetNumPets) ~= "function" or type(J.GetPetInfoByIndex) ~= "function" then
+  if type(J) ~= "table" or (type(J.GetNumPets) ~= "function" and type(J.GetOwnedPetIDs) ~= "function") then
     return out, false
   end
-  local okN, numPets = pcall(J.GetNumPets)
-  local n = okN and safeNum(numPets) or nil
-  if not n or n <= 0 then return out, true end
-  if n > 5000 then n = 5000 end
   local seenGuid, seenKey = {}, {}
-  for i = 1, n do
-    local ok, petID, speciesID, isOwned, customName, _, _, isRevoked, speciesName, icon = pcall(J.GetPetInfoByIndex, i)
-    if ok and safeBool(isOwned) == true and safeBool(isRevoked) ~= true then
-      local guid = safeGuid(petID)
-      local sp = safeNum(speciesID)
-      local nm = safeStr(customName) or safeStr(speciesName)
-      if guid and nm and not seenGuid[guid] then
-        local key = (sp and (tostring(sp) .. ":" .. nm:lower())) or nm:lower()
-        if not seenKey[key] then
-          seenGuid[guid] = true
-          seenKey[key] = true
-          out[#out + 1] = {
-            kind = "journal",
-            guid = guid,
-            speciesID = sp,
-            name = nm,
-            icon = safePetIcon(icon),
-          }
+  local function addEntry(guid, sp, nm, icon)
+    if not guid or not nm or seenGuid[guid] then return end
+    local key = (sp and (tostring(sp) .. ":" .. nm:lower())) or nm:lower()
+    if seenKey[key] then return end
+    seenGuid[guid] = true
+    seenKey[key] = true
+    out[#out + 1] = {
+      kind = "journal",
+      guid = guid,
+      speciesID = sp,
+      name = nm,
+      icon = icon,
+    }
+  end
+  -- Priority 1a: GetOwnedPetIDs() returns all owned pets regardless of Pet Journal search/filter or unopened UI.
+  if type(J.GetOwnedPetIDs) == "function" and type(J.GetPetInfoByPetID) == "function" then
+    local okIds, ownedIds = pcall(J.GetOwnedPetIDs)
+    if okIds and type(ownedIds) == "table" and not C.secret(ownedIds) then
+      local limit = math.min(#ownedIds, 5000)
+      for i = 1, limit do
+        local guid = safeGuid(ownedIds[i])
+        if guid and not seenGuid[guid] then
+          local revoked = false
+          if type(J.PetIsRevoked) == "function" then
+            local okR, rev = pcall(J.PetIsRevoked, guid)
+            if okR and (C.secret(rev) or safeBool(rev) == true) then revoked = true end
+          end
+          if not revoked then
+            local okP, speciesID, customName, _, _, _, _, _, speciesName, icon = pcall(J.GetPetInfoByPetID, guid)
+            if okP then
+              local sp = safeNum(speciesID)
+              local nm = safeStr(customName) or safeStr(speciesName)
+              addEntry(guid, sp, nm, safePetIcon(icon))
+            end
+          end
+        end
+      end
+    end
+  end
+  -- Priority 1b: GetNumPets() / GetPetInfoByIndex() fallback and merge.
+  if type(J.GetNumPets) == "function" and type(J.GetPetInfoByIndex) == "function" then
+    local okN, numPets = pcall(J.GetNumPets)
+    local n = okN and safeNum(numPets) or nil
+    if n and n > 0 then
+      if n > 5000 then n = 5000 end
+      for i = 1, n do
+        local ok, petID, speciesID, isOwned, customName, _, _, isRevoked, speciesName, icon = pcall(J.GetPetInfoByIndex, i)
+        if ok and safeBool(isOwned) == true and safeBool(isRevoked) ~= true then
+          local guid = safeGuid(petID)
+          local sp = safeNum(speciesID)
+          local nm = safeStr(customName) or safeStr(speciesName)
+          addEntry(guid, sp, nm, safePetIcon(icon))
         end
       end
     end
@@ -1739,23 +1775,34 @@ end
 -- Currently summoned companion pet, or nil.
 function C.activeCompanion()
   local J = C_PetJournal
-  if type(J) == "table" and type(J.GetSummonedPetGUID) == "function" then
-    local ok, raw = pcall(J.GetSummonedPetGUID)
-    local guid = ok and safeGuid(raw) or nil
-    if guid then
-      for _, p in ipairs(journalCompanions()) do
-        if p.guid == guid then return p end
-      end
-      if type(J.GetPetInfoByPetID) == "function" then
-        local ok2, sp, custom, _, _, _, _, _, spName, ic = pcall(J.GetPetInfoByPetID, guid)
-        if ok2 then
-          local nm = safeStr(custom) or safeStr(spName)
-          if nm then
-            return { kind = "journal", guid = guid, speciesID = safeNum(sp), name = nm, icon = safePetIcon(ic) }
+  if type(J) == "table" then
+    if type(J.GetSummonedPetGUID) == "function" then
+      local ok, raw = pcall(J.GetSummonedPetGUID)
+      if ok and C.secret(raw) then return nil end
+      local guid = ok and safeGuid(raw) or nil
+      if guid then
+        for _, p in ipairs(journalCompanions()) do
+          if p.guid == guid then return p end
+        end
+        if type(J.GetPetInfoByPetID) == "function" then
+          local ok2, sp, custom, _, _, _, _, _, spName, ic = pcall(J.GetPetInfoByPetID, guid)
+          if ok2 then
+            local nm = safeStr(custom) or safeStr(spName)
+            if nm then
+              return { kind = "journal", guid = guid, speciesID = safeNum(sp), name = nm, icon = safePetIcon(ic) }
+            end
           end
         end
+        return { kind = "journal", guid = guid, name = "Companion" }
       end
-      return { kind = "journal", guid = guid, name = "Companion" }
+    end
+    if type(J.IsCurrentlySummoned) == "function" then
+      for _, p in ipairs(journalCompanions()) do
+        if p.guid then
+          local okS, summoned = pcall(J.IsCurrentlySummoned, p.guid)
+          if okS and safeBool(summoned) == true then return p end
+        end
+      end
     end
   end
   if type(GetNumCompanions) == "function" and type(GetCompanionInfo) == "function" then
@@ -1936,8 +1983,22 @@ function C.companionMatches(pet, active)
   return false
 end
 
+-- Secure macro line for a set's linked Classic bag companion item (C_Container.UseContainerItem is protected on 12.0).
+function C.petMacro(setId, cond)
+  local pet = C.setCompanion(setId)
+  if not pet or pet.kind ~= "item" or not pet.itemID then return nil end
+  local inBag = false
+  for _, e in ipairs(bagCompanions()) do
+    if e.itemID == pet.itemID then inBag = true break end
+  end
+  if not inBag then return nil end
+  local c = cond or "nocombat,nostealth"
+  if not c:find("nostealth", 1, true) then c = c .. ",nostealth" end
+  return "/use [" .. c .. "] item:" .. tostring(pet.itemID)
+end
+
 -- Summons (or dismisses) a vanity companion pet safely. Returns true if a summon/dismiss call was issued.
-function C.summonCompanion(pet)
+function C.summonCompanion(pet, opts)
   if pet == nil then return false end
   if not C.canSummonCompanion() then return false end
   local isDismiss = pet == "dismiss" or (type(pet) == "table" and pet.kind == "dismiss")
@@ -1945,9 +2006,11 @@ function C.summonCompanion(pet)
     local active = C.activeCompanion()
     if not active then return false end
     if active.kind == "journal" and type(C_PetJournal) == "table" then
-      if type(C_PetJournal.DismissSummonedPet) == "function" then
-        return pcall(C_PetJournal.DismissSummonedPet)
-      elseif type(C_PetJournal.SummonPetByGUID) == "function" and active.guid then
+      if type(C_PetJournal.DismissSummonedPet) == "function" and active.guid then
+        local okD = pcall(C_PetJournal.DismissSummonedPet, active.guid)
+        if okD then return true end
+      end
+      if type(C_PetJournal.SummonPetByGUID) == "function" and active.guid then
         return pcall(C_PetJournal.SummonPetByGUID, active.guid)
       end
     elseif active.kind == "critter" then
@@ -1974,11 +2037,25 @@ function C.summonCompanion(pet)
         return false -- already summoned: never call SummonPetByGUID (would dismiss it)
       end
       local target = resolveJournalPet(pet)
-      if not target or not target.guid then return false end
-      if activeGUID ~= nil and activeGUID == target.guid then
+      local targetGuid = target and target.guid or nil
+      if not targetGuid and type(J.FindPetIDByName) == "function" and type(pet.name) == "string" and pet.name ~= "" then
+        local okF, _, foundGuid = pcall(J.FindPetIDByName, pet.name)
+        if okF then targetGuid = safeGuid(foundGuid) end
+      end
+      if not targetGuid then
+        targetGuid = safeGuid(pet.guid)
+      end
+      if not targetGuid then return false end
+      if activeGUID ~= nil and activeGUID == targetGuid then
         return false -- resolved target already summoned: do nothing
       end
-      return pcall(J.SummonPetByGUID, target.guid)
+      if type(J.IsCurrentlySummoned) == "function" then
+        local okI, cur = pcall(J.IsCurrentlySummoned, targetGuid)
+        if okI and (C.secret(cur) or safeBool(cur) == true) then
+          return false -- already summoned or secret: never risk toggling off
+        end
+      end
+      return pcall(J.SummonPetByGUID, targetGuid)
     end
   end
   -- Priority 2: Classic / WotLK Companion API
@@ -1990,8 +2067,9 @@ function C.summonCompanion(pet)
       return pcall(CallCompanion, "CRITTER", target.index)
     end
   end
-  -- Priority 3: Classic Bag Companion Item (out of combat only)
+  -- Priority 3: Classic Bag Companion Item (skip when already handled by secure /use macro or non-hardware event)
   if pet.kind == "item" then
+    if type(opts) == "table" and opts.skipItem == true then return false end
     local useFn = (type(C_Container) == "table" and C_Container.UseContainerItem) or UseContainerItem
     if type(useFn) ~= "function" or lockedDown() or inFight() then return false end
     local bags = bagCompanions()
@@ -2014,10 +2092,10 @@ function C.summonCompanion(pet)
   return false
 end
 
-function C.applySetCompanion(setOrId)
+function C.applySetCompanion(setOrId, opts)
   local pet = C.setCompanion(setOrId)
   if not pet then return false end
-  return C.summonCompanion(pet)
+  return C.summonCompanion(pet, opts)
 end
 
 -- For the RP pie (RpPieSets.lua, RpPieRing.lua) and FishingMode.lua: tied look, profession tag, companion, and secure macros.
@@ -2034,13 +2112,14 @@ ff.recordCombatState = function() return C.recordCombatState() end
 ff.profTownSwapMacro = function(profKey) return C.profTownSwapMacro(profKey) end
 ff.profTownMacro = function(profKey, spellName) return C.profTownMacro(profKey, spellName) end
 ff.combatRestoreMacro = function() return C.combatRestoreMacro() end
-ff.onSetEquipped = function(setOrId, speak) return C.onSetEquipped(setOrId, speak) end
+ff.onSetEquipped = function(setOrId, speak, opts) return C.onSetEquipped(setOrId, speak, opts) end
 ff.companions = function() return C.companions() end
 ff.activeCompanion = function() return C.activeCompanion() end
 ff.setCompanion = function(setOrId) return C.setCompanion(setOrId) end
 ff.setCompanionTag = function(setId, pet, setName) return C.setCompanionTag(setId, pet, setName) end
-ff.summonCompanion = function(pet) return C.summonCompanion(pet) end
-ff.applySetCompanion = function(setOrId) return C.applySetCompanion(setOrId) end
+ff.summonCompanion = function(pet, opts) return C.summonCompanion(pet, opts) end
+ff.applySetCompanion = function(setOrId, opts) return C.applySetCompanion(setOrId, opts) end
+ff.petMacro = function(setId, cond) return C.petMacro(setId, cond) end
 
 function C.drawSetsSoon()
   if C.setsSheet and C.setsSheet:IsVisible() then C.hooked(C.drawSets) end
@@ -2260,7 +2339,10 @@ local function wearMounted()
     gear[slot] = cur
     if curSig then gearSig[slot] = curSig end
   end
-  if not any and not old then return end -- worn already: nothing to put on, nothing to put back
+  if not any and not old then
+    pcall(C.applySetCompanion, set.id, { skipItem = true })
+    return
+  end -- worn already: nothing to put on, nothing to put back
   -- a two-hander takes the other hand's item off with it
   if items[16] and not items[17] then items[17] = 0 elseif items[17] and not items[16] then items[16] = 0 end
   local prior, last = C.wornSet(), C.lastSet -- (prior nil with a piece changed by hand: slot by slot, then)
@@ -2269,6 +2351,7 @@ local function wearMounted()
   FantasyForceCharDB.mountedSwap = { id = set.id, items = items, gear = gear, itemSig = itemSig, gearSig = gearSig,
     last = last, prior = prior and { id = prior.id, name = prior.name, icon = prior.icon } or nil }
   try(C_EquipmentSet.UseEquipmentSet, set.id)
+  pcall(C.applySetCompanion, set.id, { skipItem = true })
   C.drawSetsSoon()
 end
 
@@ -2307,6 +2390,10 @@ local function restoreGear(r)
     local has = setItems(prior.id)
     local hasSig = r.gearSig and setItemSigs(prior.id) or nil
     try(C_EquipmentSet.UseEquipmentSet, prior.id)
+    if not r.petRestored then
+      r.petRestored = true
+      pcall(C.applySetCompanion, prior.id, { skipItem = true })
+    end
     for slot, had in pairs(left) do
       local hadSig = r.gearSig and r.gearSig[slot]
       if has[slot] == had and (not hadSig or not (hasSig and hasSig[slot]) or hasSig[slot] == hadSig) then
@@ -2622,7 +2709,7 @@ function C.ensureSetsEquipButton()
     end
     C.pendingSet, C.pendingTries, C.swapOn = nil, nil, nil
     C.chooseSet(S.selected)
-    C.onSetEquipped(S.selected)
+    C.onSetEquipped(S.selected, nil, { fromMacro = true })
     local line = C.applySetTalents(S.selected, { afterSwap = true })
     if line then C.say(nil, line) end
     C.drawSetsSoon()

@@ -117,7 +117,7 @@ S.KIND = G.kind({
   -- looked at again just before the key's release: you may have mounted, landed or begun a cast with the pie open
   macro = function(item) return S.macroFor(item.set) end,
   -- the key let go on one: its /equipset ran in that click; the rest after a fight, and its talents and look
-  released = function(item) S.wentOn(item.set, true) end,
+  released = function(item) S.wentOn(item.set, true, true) end,
   clicked = function(rb) S.clickSet(rb.item.set) end,
 })
 
@@ -125,7 +125,7 @@ S.KIND = G.kind({
 -- or in a cast goes on after that (the character page's queue, ns.ff.wearLater, the same for a set picked there); its
 -- tied talents switch, and its look goes on (the character page's, which knows what the game allows when). Says only
 -- what needs saying, in one line. A set held back for its talents never went on (its macro did nothing): why, no more.
-function S.wentOn(set, byKey)
+function S.wentOn(set, byKey, fromMacro)
   local no = S.blocked(set)
   if no then return print_(no) end
   local said = {}
@@ -142,7 +142,7 @@ function S.wentOn(set, byKey)
     if ok and type(line) == "string" and line ~= "" then said[#said + 1] = line end
   end
   if not why and not inCombat() and type(ff.onSetEquipped) == "function" then
-    pcall(ff.onSetEquipped, set)
+    pcall(ff.onSetEquipped, set, nil, fromMacro and { fromMacro = true } or nil)
   end
   if #said > 0 then print_(table.concat(said, " ")) end
 end
@@ -259,7 +259,7 @@ function S.overlay(j)
     if no then return print_(no) end
     if inCombat() then return print_(S.FIGHT_CLICK) end
     wheel.close()
-    S.wentOn(set, false)
+    S.wentOn(set, false, true)
   end)
   return o
 end

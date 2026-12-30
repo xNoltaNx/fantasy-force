@@ -737,4 +737,145 @@ do
   assertClean(c, "section 7 0-Pets Graceful Handling")
 end
 
+-- ============================================================================
+-- 8. WoW 12.0 Live Fixes (DismissSummonedPet(petID), GetOwnedPetIDs, zero GUID,
+--    IsCurrentlySummoned, secure bag-item /use macro, Mounted set pet swap)
+-- ============================================================================
+do
+  local c = mk()
+  local C = c.ns.char
+  local pets = {
+    { guid = "Pet-101", speciesID = 101, owned = true, speciesName = "Sprite Darter", icon = 132541 },
+    { guid = "Pet-102", speciesID = 102, owned = true, speciesName = "Worg Pup", icon = 132195 },
+  }
+  local state = { active = "Pet-101", calls = {}, dismissArgs = {} }
+  c.env.C_PetJournal = {
+    -- Simulates unloaded/filtered Pet Journal (GetNumPets == 0) while GetOwnedPetIDs still lists all owned pets!
+    GetNumPets = function() return 0, 2 end,
+    GetPetInfoByIndex = function() return nil end,
+    GetOwnedPetIDs = function() return { "Pet-101", "Pet-102" } end,
+    GetPetInfoByPetID = function(guid)
+      for _, p in ipairs(pets) do
+        if p.guid == guid then
+          return p.speciesID, p.customName, 1, 0, 100, 0, false, p.speciesName, p.icon, 1
+        end
+      end
+      return nil
+    end,
+    GetSummonedPetGUID = function()
+      return state.active or "0x0000000000000000"
+    end,
+    IsCurrentlySummoned = function(guid)
+      return state.active ~= nil and state.active == guid
+    end,
+    FindPetIDByName = function(name)
+      for _, p in ipairs(pets) do
+        if p.speciesName:lower() == tostring(name or ""):lower() then return p.speciesID, p.guid end
+      end
+      return nil, nil
+    end,
+    SummonPetByGUID = function(guid)
+      state.calls[#state.calls + 1] = guid
+      if state.active == guid then state.active = nil else state.active = guid end
+    end,
+    -- Real WoW 12.0 requires petID argument (throws error if called with nil)!
+    DismissSummonedPet = function(guid)
+      if type(guid) ~= "string" or guid == "" then
+        error("Usage: C_PetJournal.DismissSummonedPet(petID)")
+      end
+      state.dismissArgs[#state.dismissArgs + 1] = guid
+      if state.active == guid then state.active = nil end
+    end,
+  }
+
+  -- 8a. GetOwnedPetIDs enumerates owned pets even when GetNumPets() == 0 (unopened/filtered Pet Journal)
+  local list = C.companions()
+  check(#list == 2 and list[1].guid == "Pet-101" and list[2].guid == "Pet-102",
+    "GetOwnedPetIDs enumerates pets when GetNumPets()==0, got " .. #list)
+
+  -- 8b. DismissSummonedPet receives active.guid (not 0 args!)
+  check(C.summonCompanion({ kind = "dismiss", name = "Dismiss pet" }) == true,
+    "dismiss succeeds with real 12.0 DismissSummonedPet(petID)")
+  check(#state.dismissArgs == 1 and state.dismissArgs[1] == "Pet-101" and state.active == nil,
+    "DismissSummonedPet called with active.guid Pet-101")
+
+  -- 8c. Zero-GUID string "0x0000000000000000" treated as no pet active (never "Companion")
+  check(C.activeCompanion() == nil, "0x0000000000000000 is treated as nil activeCompanion")
+
+  -- 8d. Direct pet.guid / FindPetIDByName fallback even when BOTH GetNumPets() and GetOwnedPetIDs() return empty
+  local realOwned = c.env.C_PetJournal.GetOwnedPetIDs
+  c.env.C_PetJournal.GetOwnedPetIDs = function() return {} end
+  check(C.summonCompanion({ kind = "journal", guid = "Pet-102", speciesID = 102, name = "Worg Pup" }) == true
+    and state.active == "Pet-102",
+    "summons saved journal pet even when journal list is empty/filtered")
+  c.env.C_PetJournal.GetOwnedPetIDs = realOwned
+
+  -- 8e. Classic 12.0 IsCurrentlySummoned detection when GetSummonedPetGUID is absent
+  local realGetSummoned = c.env.C_PetJournal.GetSummonedPetGUID
+  c.env.C_PetJournal.GetSummonedPetGUID = nil
+  local actClassic = C.activeCompanion()
+  check(actClassic and actClassic.guid == "Pet-102", "activeCompanion detects active pet via IsCurrentlySummoned")
+  local callsBefore = #state.calls
+  check(C.summonCompanion({ kind = "journal", guid = "Pet-102", speciesID = 102, name = "Worg Pup" }) == false
+    and #state.calls == callsBefore,
+    "IsCurrentlySummoned prevents double-dismiss when GetSummonedPetGUID is absent")
+  c.env.C_PetJournal.GetSummonedPetGUID = realGetSummoned
+
+  -- 8f. Mounted set auto-swap summons Mounted set's pet and dismount restores prior set's pet
+  c.mounted = false
+  c.env.IsMounted = function() return c.mounted end
+  C.setCompanionTag(1, { kind = "journal", guid = "Pet-101", speciesID = 101, name = "Sprite Darter", icon = 132541 })
+  C.setCompanionTag(2, { kind = "journal", guid = "Pet-102", speciesID = 102, name = "Worg Pup", icon = 132195 })
+  C.setMountedSet(2, "Fire")
+  C.syncMount()
+  run(1)
+  state.active = "Pet-101"
+  c.mounted = true
+  c.fire("PLAYER_MOUNT_DISPLAY_CHANGED")
+  run(1)
+  check(state.active == "Pet-102", "mounting up into Mounted set summons its linked pet Pet-102")
+  c.mounted = false
+  c.fire("PLAYER_MOUNT_DISPLAY_CHANGED")
+  run(1)
+  check(state.active == "Pet-101", "dismounting restores prior set's linked pet Pet-101")
+  assertClean(c, "section 8a-8f PetJournal 12.0 fixes")
+end
+
+-- 8g. Bag companion item uses secure /use [nocombat,nostealth] item:<id> macro on S.equip (zero insecure UseContainerItem!)
+do
+  local c = mk({
+    bags = {
+      [0] = {
+        { id = 2011, count = 1 },
+        { id = 2012, count = 1 },
+        { id = 11474, count = 1 }, -- Sprite Darter Egg [15, 2]
+      },
+    },
+  })
+  local C = c.ns.char
+  c.env.C_PetJournal = nil
+  c.env.GetNumCompanions = nil
+  local insecureUseCalls = 0
+  c.env.C_Container.UseContainerItem = function()
+    insecureUseCalls = insecureUseCalls + 1
+  end
+  local egg = C.companions()[1]
+  check(egg and egg.kind == "item" and egg.itemID == 11474, "finds Sprite Darter Egg bag companion")
+  C.setCompanionTag(2, egg)
+  local sets = C.equipmentSets()
+  local fireSet
+  for _, s in ipairs(sets) do if s.id == 2 then fireSet = s end end
+  local macro = C.setMacro(fireSet)
+  check(type(macro) == "string" and macro:find("/use %[nocombat,nostealth%] item:11474") ~= nil,
+    "setMacro includes secure /use [nocombat,nostealth] item:11474, got: " .. tostring(macro))
+  C.open()
+  C.setColumn("sets")
+  local S = C.setsSheet
+  FakeGame.click(c, setRow(S, "Fire"))
+  FakeGame.click(c, S.equip)
+  run(1)
+  check(insecureUseCalls == 0, "secure S.equip must NOT call protected UseContainerItem in PostClick, got " .. insecureUseCalls)
+  assertClean(c, "section 8g bag item secure macro")
+end
+
 print("char-set-pet: all checks passed")
