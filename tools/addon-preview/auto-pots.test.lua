@@ -1283,4 +1283,66 @@ do
 
   AP.closePanel()
   check(#FakeGame.tainted(O) == 0 and #O.blocked == 0, "no taint and nothing blocked in options suite")
+
+  -- 7i. Rogue Food Stealth option (/use food then /cast [nocombat] !Stealth), hidden for non-Rogues
+  do
+    -- Mage does not see Stealth on Food tab
+    AP.openPanel()
+    FakeGame.click(O, AP.tabs.food)
+    check(not shown(AP.stealthEatCheck), "Mage does not see Stealth option on Food tab")
+    AP.closePanel()
+
+    -- Rogue sees Stealth option on Food tab (not Drink), fits inside card with zero overlap
+    local rDB = { rpVoice = { voice = "grim" }, rpIcon = true, rpRest = 0 }
+    local R = mk("Valeera", "ROGUE", { charDB = rDB, known = { Stealth = true }, bags = bag({ 22895, 20 }, { 8952, 10 }) })
+    local RAP = R.ns.autoPots
+    RAP.putOnBar("food")
+    RAP.openPanel()
+    FakeGame.click(R, RAP.tabs.food)
+    same(RAP.stealthEat(), false, "Rogue Stealth eat defaults OFF")
+    check(shown(RAP.stealthEatCheck), "Rogue sees Stealth option on Food tab")
+    local rCard = {}
+    for _, b in ipairs({ RAP.putBtn, RAP.scopeBtn, RAP.orderBtn, RAP.autoCheck }) do
+      if b and shown(b) then
+        rCard[#rCard + 1] = b
+        if b.label then rCard[#rCard + 1] = b.label end
+      end
+    end
+    for _, b in ipairs(RAP.optChecks or {}) do
+      if b and shown(b) then
+        rCard[#rCard + 1] = b
+        if b.label then rCard[#rCard + 1] = b.label end
+      end
+    end
+    for i, p in ipairs(rCard) do
+      within(R, p, RAP.card, "Rogue Food card part " .. i)
+      for j = 1, i - 1 do apart(R, rCard[j], p, "Rogue Food card parts " .. j .. " and " .. i) end
+    end
+    FakeGame.click(R, RAP.tabs.drink)
+    check(not shown(RAP.stealthEatCheck), "Rogue does not see Stealth option on Drink tab")
+    FakeGame.click(R, RAP.tabs.food)
+
+    -- Default OFF: normal food macro
+    same(body(R, "FF Food"), "#showtooltip item:22895\n/use item:22895", "Rogue Stealth OFF emits plain food macro")
+    -- Click ON: eats food then casts [nocombat] !Stealth on the same press
+    FakeGame.click(R, RAP.stealthEatCheck)
+    same(RAP.stealthEat(), true, "clicking Stealth enables stealth eating")
+    same(body(R, "FF Food"), "#showtooltip item:22895\n/use item:22895\n/cast [nocombat] !Stealth", "Rogue Stealth ON eats then casts !Stealth")
+    same(joined(press(body(R, "FF Food"), { combat = false })), "item:22895 !Stealth", "out of combat: eats and stealths")
+    same(joined(press(body(R, "FF Food"), { combat = true })), "item:22895", "in combat: skips Stealth line")
+
+    -- Empty bags: never casts Stealth when out of food
+    setBags(R)
+    same(body(R, "FF Food"), "#showtooltip item:22895\n/stopmacro", "empty bags stays fallback without Stealth")
+    setBags(R, { 22895, 20 })
+
+    -- Persists across /reload and resets with Reset tab
+    local R2 = mk("Valeera", "ROGUE", { charDB = rDB, known = { Stealth = true }, bags = bag({ 22895, 20 }) })
+    same(R2.ns.autoPots.stealthEat(), true, "Rogue Stealth eat persists across /reload")
+    R2.ns.autoPots.resetSlot("food")
+    same(R2.ns.autoPots.stealthEat(), false, "Reset tab clears Rogue Stealth eat")
+
+    RAP.closePanel()
+    check(#FakeGame.tainted(R) == 0 and #R.blocked == 0, "no taint and nothing blocked for Rogue Stealth food")
+  end
 end

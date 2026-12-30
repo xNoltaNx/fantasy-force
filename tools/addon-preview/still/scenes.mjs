@@ -4413,3 +4413,10 @@ SCENES['auto-pots-bandage'] = ['/ff bank', AUTO_POTS_BASE + `
 SCENES['auto-pots-utility'] = ['/ff bank', AUTO_POTS_BASE + `
   AP.selectTab("utility")
 `, 'client.ns.autoPots.frame'];
+
+
+SCENES['auto-pots-food-rogue'] = ['/ff bank', AUTO_POTS_BASE + `
+  client.env.UnitClass = function() return "Rogue", "ROGUE" end
+  AP.setStealthEat(true)
+  AP.selectTab("food")
+`, 'client.ns.autoPots.frame'];

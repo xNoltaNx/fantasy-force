@@ -541,6 +541,8 @@ function AP.chainBucket(slotKey) return cfgOf(slotKey).chain ~= false end
 function AP.ignoreBuff(slotKey) return cfgOf(slotKey or AP.tab).ignoreBuff ~= false end
 function AP.preferConjured(slotKey) return cfgOf(slotKey or AP.tab).preferConjured ~= false end
 function AP.ignoreCombo(slotKey) return cfgOf(slotKey or AP.tab).ignoreCombo == true end
+local function canStealthEat() return playerClass() == "ROGUE" or AP.knowsSpell("Stealth") end
+function AP.stealthEat() return cfgOf("food").stealthEat == true end
 
 -- The third bucket's modifier.
 local function thirdModifier(mod) return mod == "alt" and "shift" or "alt" end
@@ -1203,7 +1205,11 @@ function AP.body(slotKey, plan)
   if plan.fallback then return "#showtooltip " .. nameOf(plan.fallback) .. "\n/stopmacro" end
   if plan.slot.bagKind then
     local step = plan.primary.steps[1]
-    return "#showtooltip " .. nameOf(step) .. "\n" .. useLine(step, {})
+    local text = "#showtooltip " .. nameOf(step) .. "\n" .. useLine(step, {})
+    if plan.slot.key == "food" and AP.stealthEat() and canStealthEat() then
+      text = text .. "\n/cast [nocombat] !Stealth"
+    end
+    return text
   end
   local function most(b) return b and (b.chain and #b.steps or 1) or 0 end
   local m1, m2, m3 = most(plan.primary), most(plan.secondary), most(plan.tertiary)
@@ -1488,6 +1494,11 @@ end
 
 function AP.setIgnoreCombo(slotKey, on)
   cfgOf(slotKey or AP.tab, true).ignoreCombo = on and true or nil
+  changed()
+end
+
+function AP.setStealthEat(on)
+  cfgOf("food", true).stealthEat = on and true or nil
   changed()
 end
 
@@ -1999,9 +2010,11 @@ local function makePanel()
     "Use free conjured food/water before paid items even if another item is higher level. Off: pick purely by Order.")
   AP.ignoreComboCheck = ui.check(AP.card, 6, -85, "Ignore combo", function(on) AP.setIgnoreCombo(AP.tab, on) end,
     "Skip food+drink items that restore both health and mana (like Enriched Manna Biscuit) so you save them.")
+  AP.stealthEatCheck = ui.check(AP.card, 6, -85, "Stealth", function(on) AP.setStealthEat(on) end,
+    "Rogue: eat and enter Stealth on the same press (/use food, then /cast [nocombat] !Stealth). Eating doesn't trigger the GCD, and !Stealth won't toggle Stealth off if re-pressed.")
   AP.optChecks = {
     AP.swapCheck, AP.mouseoverCheck, AP.stopCastCheck, AP.combatOnlyCheck, AP.useBgCheck,
-    AP.chainCheck, AP.ignoreBuffCheck, AP.preferConjCheck, AP.ignoreComboCheck,
+    AP.chainCheck, AP.ignoreBuffCheck, AP.preferConjCheck, AP.ignoreComboCheck, AP.stealthEatCheck,
   }
 
   AP.showAllCheck = ui.check(pg, PAD - 2, -180, "Show all", function(on)
@@ -2167,7 +2180,11 @@ function AP.draw()
     { AP.ignoreBuffCheck,  isBag,                 AP.ignoreBuff(slot.key), slot.key == "drink" and "Ignore buff drinks" or "Ignore buff food" },
     { AP.preferConjCheck,  isBag,                 AP.preferConjured(slot.key) },
     { AP.ignoreComboCheck, isBag,                 AP.ignoreCombo(slot.key) },
+    { AP.stealthEatCheck,  slot.key == "food" and canStealthEat(), AP.stealthEat() },
   }
+  local shownCnt = 0
+  for _, opt in ipairs(visOpts) do if opt[2] then shownCnt = shownCnt + 1 end end
+  local gap = shownCnt >= 4 and 9 or 12
   local ox = 6
   for _, opt in ipairs(visOpts) do
     local cb, on, val, lbl = opt[1], opt[2], opt[3], opt[4]
@@ -2179,7 +2196,7 @@ function AP.draw()
       cb:SetPoint("TOPLEFT", AP.card, "TOPLEFT", ox, -87)
       local lw = num(try(cb.label and cb.label.GetStringWidth, cb.label), 60)
       try(cb.SetHitRectInsets, cb, 0, -(lw + 4), 0, 0)
-      ox = ox + 24 + 2 + floor(lw + 0.99) + 12
+      ox = ox + 24 + 2 + floor(lw + 0.99) + gap
     end
   end
   AP.showAllCheck:SetChecked(AP.db().showAll and true or false)
