@@ -2326,6 +2326,10 @@ G.FLYOUT = G.kind({
       if ns.rpBuffs.isBuff(item.opt, pick) and not ns.rpBuffs.castConfirmed(pick, sent, item.opt, blocked) then return end
       if ns.rpBuffs.oomCast(item.opt, pick, sent, preOom) then return end
     end
+    if item.opt and CRAFTING_PROFS[item.opt.key] and not inCombat()
+      and type(ns.ff) == "table" and type(ns.ff.applyProfSetCompanion) == "function" then
+      pcall(ns.ff.applyProfSetCompanion, item.opt.key)
+    end
     -- a line naming its target names the one it went on (rp.targetFor)
     local was = rp.castOn
     rp.castOn = pick
@@ -2379,6 +2383,10 @@ G.FLYOUT = G.kind({
       wheel.close()
       ns.btnSkin.openProfBrowse(rb.opt.key)
       return
+    end
+    if mouse ~= "RightButton" and rb.known and rb.opt and CRAFTING_PROFS[rb.opt.key] and not inCombat()
+      and type(ns.ff) == "table" and type(ns.ff.applyProfSetCompanion) == "function" then
+      pcall(ns.ff.applyProfSetCompanion, rb.opt.key)
     end
     A.optionClick(rb, mouse)
   end,

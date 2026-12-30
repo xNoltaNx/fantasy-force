@@ -182,8 +182,8 @@ function S.clickSet(set)
     pcall(ns.fishingMode.recordCombatState)
   end
   if type(ff.swapBlock) ~= "function" or ff.swapBlock() == nil then try(C_EquipmentSet.UseEquipmentSet, set.id) end
-  wheel.close()
   S.wentOn(set, false)
+  wheel.close()
 end
 
 -- The Sets slice's tooltip (the pie open to click).
@@ -258,8 +258,8 @@ function S.overlay(j)
     local no = S.blocked(set)
     if no then return print_(no) end
     if inCombat() then return print_(S.FIGHT_CLICK) end
-    wheel.close()
     S.wentOn(set, false, true)
+    wheel.close()
   end)
   return o
 end
@@ -279,14 +279,14 @@ function S.syncOverlays()
     local cur = G.cur
     if cur and cur.mode == "tap" and cur.slice and cur.slice.sit and cur.slice.sit.sets then
       for j, rb in ipairs(G.buttons or {}) do
-        if rb.item and rb.item.set and rb.p >= 1 then
+        if rb.item and rb.item.set and rb.p >= (wheel.MOUSE_AT or 0.7) then
           want[j] = { visual = rb, set = rb.item.set, macro = rb.item.macro or S.macroFor(rb.item.set), slice = false }
         end
       end
     elseif not cur then
       for i = 1, #(wheel.list or {}) do
         local b = wheel.slices[i]
-        if b and b.sit and b.sit.sets and b.sit.only and b.p >= 1 then
+        if b and b.sit and b.sit.sets and b.sit.only and b.p >= (wheel.MOUSE_AT or 0.7) then
           want[1] = { visual = b, set = b.sit.only, macro = S.macroFor(b.sit.only), slice = true }
           break
         end

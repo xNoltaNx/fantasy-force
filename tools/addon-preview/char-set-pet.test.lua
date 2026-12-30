@@ -838,6 +838,32 @@ do
   c.fire("PLAYER_MOUNT_DISPLAY_CHANGED")
   run(1)
   check(state.active == "Pet-101", "dismounting restores prior set's linked pet Pet-101")
+
+  -- 8f2. Gear-identical Mounted set (Town shares Raid's chest) still swaps pet on mount and restores on dismount
+  C.chooseSet(1)
+  C.setCompanionTag(3, { kind = "journal", guid = "Pet-102", speciesID = 102, name = "Worg Pup", icon = 132195 })
+  C.setMountedSet(3, "Town")
+  state.active = "Pet-101"
+  c.mounted = true
+  c.fire("PLAYER_MOUNT_DISPLAY_CHANGED")
+  run(1)
+  check(state.active == "Pet-102", "gear-identical Mounted set still summons its pet Pet-102 on mount")
+  c.mounted = false
+  c.fire("PLAYER_MOUNT_DISPLAY_CHANGED")
+  run(1)
+  check(state.active == "Pet-101", "dismounting from gear-identical Mounted set restores prior set pet Pet-101")
+
+  -- 8f3. Profession town swap summons profession set's companion when resting (and never outside town)
+  C.setProfessionTag(2, "cooking")
+  C.setCompanionTag(2, { kind = "journal", guid = "Pet-102", speciesID = 102, name = "Worg Pup", icon = 132195 })
+  state.active = "Pet-101"
+  c.env.IsResting = function() return false end
+  check(C.applyProfSetCompanion("cooking") == false and state.active == "Pet-101",
+    "applyProfSetCompanion skips outside town")
+  c.env.IsResting = function() return true end
+  check(C.applyProfSetCompanion("cooking") == true and state.active == "Pet-102",
+    "applyProfSetCompanion summons profession set's pet in town")
+
   assertClean(c, "section 8a-8f PetJournal 12.0 fixes")
 end
 

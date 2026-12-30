@@ -1109,6 +1109,9 @@ function FM.enter(opts)
     FM._internalSwap = true
     try(C_EquipmentSet and C_EquipmentSet.UseEquipmentSet, fishSet.id)
     FM._internalSwap = false
+    if type(ff.applySetCompanion) == "function" then
+      pcall(ff.applySetCompanion, fishSet.id, { skipItem = true })
+    end
     -- Look swaps only via secure button/macro (never direct insecure ChangeToOutfit)
   end
 
@@ -1205,6 +1208,9 @@ function FM.exit(arg)
     -- and the set you were in, all of it on or not, is the one you're in again
     local back = restoredSet and db.combatSet or db.combatActive
     if type(ff.chooseSet) == "function" then pcall(ff.chooseSet, back and back.id or nil) end
+    if back and back.id ~= nil and type(ff.applySetCompanion) == "function" then
+      pcall(ff.applySetCompanion, back.id, { skipItem = true })
+    end
   end
 
   -- Restore exact previous SoftTargetInteract CVar
@@ -1257,8 +1263,9 @@ function FM.exitFromButton(skipEquip)
 end
 
 function FM.exitFromPie(usedEquipSet)
+  local res = FM.exit(usedEquipSet)
   wheel.close()
-  return FM.exit(usedEquipSet)
+  return res
 end
 
 -- ------------------------------------------------ Combat Gear slice & Professions flip --

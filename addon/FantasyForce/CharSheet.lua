@@ -1420,6 +1420,8 @@ function C.profTownSwapMacro(profKey)
   local macro = appendMacroLine(nil, "/equipset [" .. cond .. "] " .. set.name)
   local lookLine = conditionalClick(C.lookMacro(set.id, true), cond)
   if lookLine then macro = appendMacroLine(macro, lookLine) end
+  local petLine = C.petMacro and C.petMacro(set.id, cond) or nil
+  if petLine then macro = appendMacroLine(macro, petLine) end
   return macro
 end
 
@@ -1460,6 +1462,10 @@ function C.combatRestoreMacro()
   local lookCond = (combatSet and not restoreBlocked and C.talentCond(combatSet.id)) or "nocombat"
   local lookLine = conditionalClick(rawLook, lookCond)
   if lookLine then macro = appendMacroLine(macro, lookLine) end
+  if combatSet and not restoreBlocked and C.petMacro then
+    local petLine = C.petMacro(combatSet.id, lookCond)
+    if petLine then macro = appendMacroLine(macro, petLine) end
+  end
   return macro
 end
 
@@ -2098,6 +2104,16 @@ function C.applySetCompanion(setOrId, opts)
   return C.summonCompanion(pet, opts)
 end
 
+-- Applies a crafting profession set's linked non-item companion pet when opening that profession in town (resting).
+function C.applyProfSetCompanion(profKey)
+  if inFight() or told(IsResting) ~= true then return false end
+  local key = normProfKey(profKey)
+  if not key or key == "fishing" then return false end
+  local set = C.setForProfession(key)
+  if not set or C.talentSwitchBlock(set.id) then return false end
+  return C.applySetCompanion(set.id, { skipItem = true })
+end
+
 -- For the RP pie (RpPieSets.lua, RpPieRing.lua) and FishingMode.lua: tied look, profession tag, companion, and secure macros.
 ff.setLook = function(id) return C.setLook(id) end
 ff.applySetLook = function(id) return C.applySetLook(id) end
@@ -2119,6 +2135,7 @@ ff.setCompanion = function(setOrId) return C.setCompanion(setOrId) end
 ff.setCompanionTag = function(setId, pet, setName) return C.setCompanionTag(setId, pet, setName) end
 ff.summonCompanion = function(pet, opts) return C.summonCompanion(pet, opts) end
 ff.applySetCompanion = function(setOrId, opts) return C.applySetCompanion(setOrId, opts) end
+ff.applyProfSetCompanion = function(profKey) return C.applyProfSetCompanion(profKey) end
 ff.petMacro = function(setId, cond) return C.petMacro(setId, cond) end
 
 function C.drawSetsSoon()
@@ -2139,6 +2156,7 @@ local MOUNT_SETTLE = 1
 local mountSeen   -- mounted when last looked (nil: not looked yet)
 local mountWant   -- just mounted, the set still to go on
 local mountTimer, mountSettling
+local mountPriorPetSet
 local taxiSeen = false
 
 -- Extracts "itemID:enchantID" from an item link so duplicate base itemIDs with different enchants (e.g., Mithril Spurs
@@ -2340,6 +2358,8 @@ local function wearMounted()
     if curSig then gearSig[slot] = curSig end
   end
   if not any and not old then
+    local cur = C.activeSet()
+    mountPriorPetSet = (cur and cur.id ~= set.id) and cur.id or nil
     pcall(C.applySetCompanion, set.id, { skipItem = true })
     return
   end -- worn already: nothing to put on, nothing to put back
@@ -2445,8 +2465,8 @@ function C.syncMount()
   end
   local r = mountSwap()
   if on then C.pendingDismountRestore = false end
-  if not (on and mountWant) and not (r and not on) then return end
-  if not on then C.pendingDismountRestore = true end
+  if not (on and mountWant) and not (r and not on) and not (not on and mountPriorPetSet ~= nil) then return end
+  if not on and r then C.pendingDismountRestore = true end
   local why = C.swapBlock()
   if why == "busy" then mountAgain(SWAP.busy) end
   if why then return end -- a fight, dead: PLAYER_REGEN_ENABLED, PLAYER_ALIVE and PLAYER_UNGHOST look again
@@ -2454,9 +2474,14 @@ function C.syncMount()
     mountWant = false
     if r then r.restoring, r.tries = nil, nil end
     wearMounted()
-  else
+  elseif r then
     C.pendingDismountRestore = false
+    mountPriorPetSet = nil
     restoreGear(r)
+  elseif mountPriorPetSet ~= nil then
+    local prevId = mountPriorPetSet
+    mountPriorPetSet = nil
+    pcall(C.applySetCompanion, prevId, { skipItem = true })
   end
 end
 
