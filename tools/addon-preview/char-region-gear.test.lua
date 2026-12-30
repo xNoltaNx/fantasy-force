@@ -528,14 +528,31 @@ do
   local c = mk({ zone = "Orgrimmar" })
   local RG = c.ns.regionGear
 
-  -- No rules yet; carry Briarwood Reed (91001) in bags. Enter Swamp -> toast offers 1-click Enable & Equip!
+  -- No rules yet; carry Briarwood Reed (91001) in bags. Enter Swamp -> subtle zone-style message strip!
   c.travel("Swamp of Sorrows", "")
   check(shown(RG.toast), "discovery toast must appear for unconfigured matching bag item")
   check(RG.toast.item and RG.toast.item.itemID == 91001, "toast must name Briarwood Reed")
+  check(not RG.toast:IsMouseEnabled(), "toast container must be click-through like zone message, not a heavy box")
+  check(RG.toast.headline and tostring(RG.toast.headline:GetText() or ""):lower():find("|cff" .. RG.regionColor("marsh").hex:lower(), 1, true) ~= nil,
+    "toast headline colors Marsh in its biome color")
+  check(RG.toast.settingsBtn ~= nil and RG.toast.settingsBtn:GetWidth() <= 64 and RG.toast.settingsBtn:GetHeight() <= 18,
+    "toast has a small unobtrusive Settings deep-link")
   -- Zero OnUpdate scripts on toast (one-shot ns.after auto-dismiss only)
   check(RG.toast:GetScript("OnUpdate") == nil, "toast must NOT use OnUpdate")
 
-  -- 1-click Enable & Equip!
+  -- Clicking small Settings link deep-links directly into Character Panel -> Sets -> Region drawer!
+  local C = c.ns.char
+  FakeGame.click(c, RG.toast.settingsBtn)
+  run(0.2)
+  check(not shown(RG.toast), "toast hides after clicking Settings deep-link")
+  check(shown(C.frame) and C.setsSheet and shown(C.setsSheet.regionDrawer),
+    "toast Settings deep-link opens Character Panel -> Sets -> Region drawer")
+  C.close()
+
+  -- Re-enter Swamp -> toast returns for 1-click Equip!
+  c.travel("Orgrimmar", "")
+  c.travel("Swamp of Sorrows", "")
+  check(shown(RG.toast), "toast returns when re-entering Swamp before enabling")
   FakeGame.click(c, RG.toast.enableBtn)
   run(0.5)
   check(not shown(RG.toast), "toast hides after Enable & Equip")
@@ -752,6 +769,29 @@ do
   check(shown(RG.banner), "/ff region banner forest shows preview banner")
   check(tostring(RG.banner.headline:GetText() or ""):find("Forest", 1, true) ~= nil,
     "preview banner shows Forest region")
+
+  -- Small Settings deep-link on the swap banner opens Character Panel -> Sets -> Region directly
+  check(RG.banner.settingsBtn ~= nil and RG.banner.settingsBtn:GetWidth() <= 64 and RG.banner.settingsBtn:GetHeight() <= 18,
+    "swap banner has a small unobtrusive Settings deep-link")
+  local C = c.ns.char
+  FakeGame.click(c, RG.banner.settingsBtn)
+  run(0.2)
+  check(not shown(RG.banner), "clicking Settings hides banner")
+  check(shown(C.frame) and C.setsSheet and shown(C.setsSheet.regionDrawer),
+    "banner Settings deep-link opens Character Panel -> Sets -> Region drawer")
+  C.close()
+
+  -- Stacking: when banner and bag-discovery toast appear together, toast shifts below banner cleanly
+  RG.showBanner({
+    kind = "equip",
+    items = { { name = "Embercore Talisman", quality = 4, icon = "Interface\\Icons\\INV_Misc_Gem_Fire_01", regionLabel = "Volcanic", regionKey = "volcanic" } },
+  })
+  RG.showToast({ itemID = 91001, name = "Briarwood Reed", quality = 3, icon = "Interface\\Icons\\INV_Misc_Root_02", biomes = { marsh = true } }, "Marsh", "marsh")
+  local _, _, _, _, bY = RG.banner:GetPoint(1)
+  local _, _, _, _, tY = RG.toast:GetPoint(1)
+  check(tY <= bY - 60, "toast stacks cleanly below active swap banner without overlapping: bY=" .. tostring(bY) .. " tY=" .. tostring(tY))
+  RG.hideBanner()
+  RG.hideToast()
 
   assertClean(c, "8. region swap banner")
 end

@@ -1271,112 +1271,22 @@ local function paintChip(b, fill, edge, textColor)
   b.text:SetTextColor(textColor[1], textColor[2], textColor[3])
 end
 
--- ------------------------------------------------------- 1-click Discovery Toast --
-function RG.ensureToast()
-  if RG.toast then return RG.toast end
-  local f = x.newFrame("Frame", "FantasyForceRegionToast", UIParent)
-  if not f then return nil end
-  f:SetSize(308, 100)
-  f:SetPoint("TOP", UIParent, "TOP", 0, -76)
-  ui.panel(f, { fill = C.INK.tip, edge = STYLE.emEdge }, 0)
-  try(f.SetFrameStrata, f, "DIALOG")
-  try(f.SetClampedToScreen, f, true)
-  try(f.EnableMouse, f, true)
-
-  f.kicker = C.text(f, "body", 10, STYLE.emText)
-  f.kicker:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
-  f.kicker:SetText("REGION GEAR DETECTED")
-
-  f.closeBtn = makeChip(f, 18, 16, "x", function()
-    if f.item then RG._toastDismissed[f.item.itemID] = true end
-    RG.hideToast()
-  end)
-  f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -8)
-  paintChip(f.closeBtn, STYLE.offFill, STYLE.offEdge, C.INK.quiet)
-
-  f.icon = C.tex(f, "ARTWORK", 0)
-  f.icon:SetSize(32, 32)
-  f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
-  f.iconEdge = C.tex(f, "ARTWORK", 1, "Interface\\Common\\WhiteIconFrame")
-  f.iconEdge:SetAllPoints(f.icon)
-
-  f.name = C.text(f, "body", 13, C.INK.gold)
-  f.name:SetPoint("TOPLEFT", f, "TOPLEFT", 52, -28)
-  f.name:SetWidth(244)
-  try(f.name.SetWordWrap, f.name, false)
-
-  f.sub = C.text(f, "body", 11, C.INK.quiet)
-  f.sub:SetPoint("TOPLEFT", f, "TOPLEFT", 52, -46)
-  f.sub:SetWidth(244)
-  try(f.sub.SetWordWrap, f.sub, false)
-
-  f.enableBtn = ui.button(f, 0, 0, 128, "Enable & Equip", function()
-    local it = f.item
-    RG.hideToast()
-    if not it then return end
-    RG.addRule({
-      itemID = it.itemID,
-      name = it.name,
-      icon = it.icon,
-      quality = it.quality,
-      equipLoc = it.equipLoc,
-      slotMode = "auto",
-      biomes = it.biomes,
-      zones = it.zones,
-      water = it.water,
-      autoDetected = true,
-      bonusText = it.bonusText,
-    })
-  end, "Enable automatic swapping for this item in its matching region and equip it now.")
-  f.enableBtn:ClearAllPoints()
-  f.enableBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 10)
-
-  f.ignoreBtn = ui.button(f, 0, 0, 76, "Ignore", function()
-    local it = f.item
-    if it then RG.ignoreItem(it.itemID) else RG.hideToast() end
-  end, "Never prompt for this item again.")
-  f.ignoreBtn:ClearAllPoints()
-  f.ignoreBtn:SetPoint("LEFT", f.enableBtn, "RIGHT", 8, 0)
-
-  f:Hide()
-  RG.toast = f
-  return f
-end
-
-function RG.showToast(item, matchedLabel, matchedKey)
-  if not item then return end
-  local f = RG.ensureToast()
-  if not f then return end
-  f.item = item
-  f.icon:SetTexture(item.icon or x.QUESTION_ICON)
-  local r, g, b = qualColor(item.quality)
-  f.name:SetText(item.name or "Region Item")
-  f.name:SetTextColor(r, g, b)
-  f.iconEdge:SetVertexColor(r, g, b, 0.9)
-  local label = tostring(matchedLabel or RG.regionLabel(item))
-  local rcol = RG.regionColor(matchedKey or label)
-  f.sub:SetText("Bonus active here (|cff" .. rcol.hex .. label .. "|r)")
-  f:Show()
-  RG._toastGen = RG._toastGen + 1
-  local gen = RG._toastGen
-  if ns.after then
-    ns.after(14, function()
-      if RG._toastGen == gen and RG.toast and RG.toast:IsShown() then
-        RG.hideToast()
-      end
-    end)
-  end
-end
-
-function RG.hideToast()
-  if RG.toast and RG.toast:IsShown() then
-    RG.toast:Hide()
-  end
-end
-
--- ------------------------------------------------------- zone-style swap banner --
+-- ------------------------------------------------------- zone-style messages & deep-link --
 local BANNER_BG = { 0.03, 0.04, 0.06 }
 local BANNER_CONTRAST_BG = { 0.10, 0.11, 0.14 }
+local LINK_MUTED = { 0.58, 0.62, 0.70 }
+local LINK_HOVER = { 0.98, 0.86, 0.52 }
+local LINK_EQUIP = { 0.36, 0.92, 0.66 }
+local LINK_EQUIP_HOVER = { 0.64, 1.00, 0.82 }
+local LINK_SEP = { 0.55, 0.58, 0.65 }
+
+function RG.openSettings()
+  RG.hideBanner()
+  RG.hideToast()
+  if type(C.open) == "function" then pcall(C.open) end
+  if type(C.setColumn) == "function" then pcall(C.setColumn, "sets") end
+  if type(C.openRegionDrawer) == "function" then pcall(C.openRegionDrawer) end
+end
 
 local function setBannerFade(t, c, a, way)
   local solid = CreateColor and CreateColor(c[1], c[2], c[3], a)
@@ -1420,24 +1330,71 @@ local function paintTaperStrip(s, col, alpha)
   setBannerFade(s.r, col, alpha, "right")
 end
 
-function RG.ensureBanner()
-  if RG.banner then return RG.banner end
-  local f = x.newFrame("Frame", "FantasyForceRegionBanner", UIParent)
+local function makeInlineLink(parent, label, baseCol, hoverCol, tipText, onClick)
+  local b = x.newFrame("Button", nil, parent)
+  b:SetHeight(16)
+  try(b.EnableMouse, b, true)
+  b.text = C.text(b, "body", 10.5, baseCol)
+  b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+  try(b.text.SetWordWrap, b.text, false)
+  try(b.text.SetShadowOffset, b.text, 1, -1)
+  try(b.text.SetShadowColor, b.text, 0, 0, 0, 0.95)
+  b.text:SetText(label)
+  local tw = num(try(b.text.GetStringWidth, b.text), 0)
+  if tw <= 0 then tw = #label * 5.8 end
+  b:SetWidth(max(24, floor(tw + 6)))
+
+  b.line = C.tex(b, "OVERLAY", 0, "Interface\\Buttons\\WHITE8X8")
+  b.line:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 2, 1)
+  b.line:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 1)
+  b.line:SetHeight(1)
+  b.line:SetVertexColor(hoverCol[1], hoverCol[2], hoverCol[3], 0.78)
+  b.line:Hide()
+
+  b:SetScript("OnEnter", function(self)
+    self.text:SetTextColor(hoverCol[1], hoverCol[2], hoverCol[3])
+    self.line:Show()
+    if tipText and GameTooltip and GameTooltip.SetOwner then
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+      GameTooltip:SetText(tipText, 0.95, 0.92, 0.85, 1, true)
+      GameTooltip:Show()
+    end
+  end)
+  b:SetScript("OnLeave", function(self)
+    self.text:SetTextColor(baseCol[1], baseCol[2], baseCol[3])
+    self.line:Hide()
+    if GameTooltip and GameTooltip.Hide then pcall(GameTooltip.Hide, GameTooltip) end
+  end)
+  if onClick then b:SetScript("OnClick", onClick) end
+  return b
+end
+
+local function makeDotSep(parent)
+  local fs = C.text(parent, "body", 10.5, LINK_SEP)
+  try(fs.SetWordWrap, fs, false)
+  try(fs.SetShadowOffset, fs, 1, -1)
+  try(fs.SetShadowColor, fs, 0, 0, 0, 0.95)
+  fs:SetText("\194\183")
+  return fs
+end
+
+local function makeZonePlate(name, headSize)
+  local f = x.newFrame("Frame", name, UIParent)
   if not f then return nil end
-  f:SetSize(420, 60)
+  f:SetSize(440, 60)
   f:SetPoint("TOP", UIParent, "TOP", 0, -196)
   try(f.SetFrameStrata, f, "LOW")
   try(f.SetClampedToScreen, f, true)
   try(f.EnableMouse, f, false)
 
-  f.bgStrip = makeTaperStrip(f, "BACKGROUND", 0, nil, 0, 112)
+  f.bgStrip = makeTaperStrip(f, "BACKGROUND", 0, nil, 0, 118)
   paintTaperStrip(f.bgStrip, BANNER_BG, 0.72)
 
-  f.glowStrip = makeTaperStrip(f, "BACKGROUND", 1, nil, 0, 112)
-  f.topRule = makeTaperStrip(f, "BORDER", 0, 1, 20, 114, "TOPLEFT", "TOPRIGHT")
-  f.botRule = makeTaperStrip(f, "BORDER", 0, 1, 48, 100, "BOTTOMLEFT", "BOTTOMRIGHT")
+  f.glowStrip = makeTaperStrip(f, "BACKGROUND", 1, nil, 0, 118)
+  f.topRule = makeTaperStrip(f, "BORDER", 0, 1, 20, 120, "TOPLEFT", "TOPRIGHT")
+  f.botRule = makeTaperStrip(f, "BORDER", 0, 1, 48, 106, "BOTTOMLEFT", "BOTTOMRIGHT")
 
-  f.headline = C.text(f, "heading", 16, C.INK.text)
+  f.headline = C.text(f, "heading", headSize or 16, C.INK.text)
   f.headline:SetPoint("TOP", f, "TOP", 0, -9)
   f.headline:SetJustifyH("CENTER")
   try(f.headline.SetWordWrap, f.headline, false)
@@ -1446,7 +1403,7 @@ function RG.ensureBanner()
 
   local row = x.newFrame("Frame", nil, f)
   row:SetHeight(18)
-  row:SetWidth(200)
+  row:SetWidth(240)
   row:SetPoint("BOTTOM", f, "BOTTOM", 0, 10)
   try(row.EnableMouse, row, false)
   f.detailRow = row
@@ -1459,12 +1416,162 @@ function RG.ensureBanner()
   f.iconEdge = C.tex(row, "ARTWORK", 1, "Interface\\Common\\WhiteIconFrame")
   f.iconEdge:SetSize(18, 18)
   f.iconEdge:SetPoint("CENTER", f.icon, "CENTER", 0, 0)
+  return f
+end
+
+-- ------------------------------------------------------- bag discovery zone message --
+function RG.ensureToast()
+  if RG.toast then return RG.toast end
+  local f = makeZonePlate("FantasyForceRegionToast", 15)
+  if not f then return nil end
+  local row = f.detailRow
+
+  f.name = C.text(row, "body", 11.5, C.INK.text)
+  f.name:SetPoint("LEFT", f.icon, "RIGHT", 6, 0)
+  try(f.name.SetWordWrap, f.name, false)
+  try(f.name.SetShadowOffset, f.name, 1, -1)
+  try(f.name.SetShadowColor, f.name, 0, 0, 0, 0.95)
+
+  f.sep1 = makeDotSep(row)
+  f.enableBtn = makeInlineLink(row, "Equip", LINK_EQUIP, LINK_EQUIP_HOVER,
+    "Enable automatic swapping for this item in its matching region and equip it now.",
+    function()
+      local it = f.item
+      RG.hideToast()
+      if not it then return end
+      RG.addRule({
+        itemID = it.itemID,
+        name = it.name,
+        icon = it.icon,
+        quality = it.quality,
+        equipLoc = it.equipLoc,
+        slotMode = "auto",
+        biomes = it.biomes,
+        zones = it.zones,
+        water = it.water,
+        autoDetected = true,
+        bonusText = it.bonusText,
+      })
+    end)
+
+  f.sep2 = makeDotSep(row)
+  f.settingsBtn = makeInlineLink(row, "Settings", LINK_MUTED, LINK_HOVER,
+    "Open Region Gear settings.",
+    function() RG.openSettings() end)
+
+  f.sep3 = makeDotSep(row)
+  f.ignoreBtn = makeInlineLink(row, "Ignore", LINK_MUTED, LINK_HOVER,
+    "Never prompt for this item again.",
+    function()
+      local it = f.item
+      if it then RG.ignoreItem(it.itemID) else RG.hideToast() end
+    end)
+
+  f.sep1:SetPoint("LEFT", f.name, "RIGHT", 7, 0)
+  f.enableBtn:SetPoint("LEFT", f.sep1, "RIGHT", 4, 0)
+  f.sep2:SetPoint("LEFT", f.enableBtn, "RIGHT", 3, 0)
+  f.settingsBtn:SetPoint("LEFT", f.sep2, "RIGHT", 3, 0)
+  f.sep3:SetPoint("LEFT", f.settingsBtn, "RIGHT", 3, 0)
+  f.ignoreBtn:SetPoint("LEFT", f.sep3, "RIGHT", 3, 0)
+
+  local ag = try(f.CreateAnimationGroup, f)
+  if ag then
+    local aIn = try(ag.CreateAnimation, ag, "Alpha")
+    if aIn then
+      try(aIn.SetOrder, aIn, 1)
+      try(aIn.SetFromAlpha, aIn, 0)
+      try(aIn.SetToAlpha, aIn, 1)
+      try(aIn.SetDuration, aIn, 0.25)
+      try(aIn.SetSmoothing, aIn, "OUT")
+    end
+    f.anim = ag
+  end
+
+  f:Hide()
+  RG.toast = f
+  return f
+end
+
+function RG.showToast(item, matchedLabel, matchedKey)
+  if not item then return end
+  local f = RG.ensureToast()
+  if not f then return end
+  f.item = item
+
+  local label = tostring(matchedLabel or RG.regionLabel(item))
+  local rcol = RG.regionColor(matchedKey or label)
+  paintTaperStrip(f.glowStrip, rcol, 0.09)
+  paintTaperStrip(f.topRule, rcol, 0.80)
+  paintTaperStrip(f.botRule, rcol, 0.42)
+  f.headline:SetText("|cff" .. rcol.hex .. label .. "|r |cfff2e8d5Gear in Bags|r")
+
+  local r, g, b = qualColor(item.quality, BANNER_CONTRAST_BG)
+  local itemName = tostring(item.name or "Region Item")
+  f.icon:SetTexture(item.icon or x.QUESTION_ICON)
+  f.iconEdge:SetVertexColor(r, g, b, 0.92)
+  f.name:SetWidth(0)
+  f.name:SetText(itemName)
+  f.name:SetTextColor(r, g, b)
+
+  local nw = num(try(f.name.GetStringWidth, f.name), 0)
+  if nw <= 0 then nw = #itemName * 6.2 end
+  nw = min(210, max(24, floor(nw + 2)))
+  if nw >= 210 then f.name:SetWidth(210) end
+
+  local totalW = 16 + 6 + nw + 7 + 5 + 4
+    + f.enableBtn:GetWidth() + 3 + 5 + 3
+    + f.settingsBtn:GetWidth() + 3 + 5 + 3
+    + f.ignoreBtn:GetWidth()
+  f.detailRow:SetWidth(totalW)
+
+  -- Stack cleanly beneath active swap banner if both appear on the same zone transition
+  local yOff = (RG.banner and RG.banner:IsShown()) and -264 or -196
+  f:ClearAllPoints()
+  f:SetPoint("TOP", UIParent, "TOP", 0, yOff)
+
+  if f.anim then try(f.anim.Stop, f.anim) end
+  try(f.SetAlpha, f, 1)
+  f:Show()
+  if f.anim then try(f.anim.Play, f.anim) end
+
+  RG._toastGen = RG._toastGen + 1
+  local gen = RG._toastGen
+  if ns.after then
+    ns.after(10, function()
+      if RG._toastGen == gen and RG.toast and RG.toast:IsShown() then
+        RG.hideToast()
+      end
+    end)
+  end
+end
+
+function RG.hideToast()
+  local f = RG.toast
+  if not f then return end
+  if f.anim then try(f.anim.Stop, f.anim) end
+  try(f.SetAlpha, f, 1)
+  if f:IsShown() then f:Hide() end
+end
+
+-- ------------------------------------------------------- zone-style swap banner --
+function RG.ensureBanner()
+  if RG.banner then return RG.banner end
+  local f = makeZonePlate("FantasyForceRegionBanner", 16)
+  if not f then return nil end
+  local row = f.detailRow
 
   f.detail = C.text(row, "body", 11.5, C.INK.text)
   f.detail:SetPoint("LEFT", f.icon, "RIGHT", 6, 0)
   try(f.detail.SetWordWrap, f.detail, false)
   try(f.detail.SetShadowOffset, f.detail, 1, -1)
   try(f.detail.SetShadowColor, f.detail, 0, 0, 0, 0.95)
+
+  f.sep = makeDotSep(row)
+  f.settingsBtn = makeInlineLink(row, "Settings", LINK_MUTED, LINK_HOVER,
+    "Open Region Gear settings.",
+    function() RG.openSettings() end)
+  f.sep:SetPoint("LEFT", f.detail, "RIGHT", 7, 0)
+  f.settingsBtn:SetPoint("LEFT", f.sep, "RIGHT", 4, 0)
 
   -- Smooth native WoW fade-in / hold / fade-out (zero OnUpdate scripts)
   local ag = try(f.CreateAnimationGroup, f)
@@ -1553,7 +1660,7 @@ function RG.showBanner(info)
   elseif #items == 2 then
     local second = items[2]
     local n2 = tostring(second.name or "Item")
-    if (#n1 + #n2) <= 38 then
+    if (#n1 + #n2) <= 36 then
       local r2, g2, b2 = qualColor(second.quality, BANNER_CONTRAST_BG)
       detailText = "|cff" .. hex1 .. n1 .. "|r|cff8e929c \194\183 |r|cff" .. rgbHex(r2, g2, b2) .. n2 .. "|r"
       plainLen = #n1 + #n2 + 3
@@ -1571,8 +1678,10 @@ function RG.showBanner(info)
   f.detail:SetText(detailText)
   local tw = num(try(f.detail.GetStringWidth, f.detail), 0)
   if tw <= 0 then tw = plainLen * 6.4 end
-  tw = min(336, max(16, floor(tw + 2)))
+  tw = min(296, max(16, floor(tw + 2)))
+  if tw >= 296 then f.detail:SetWidth(296) end
 
+  local setExtra = 7 + 5 + 4 + f.settingsBtn:GetWidth()
   if first.icon then
     f.icon:SetTexture(first.icon)
     f.icon:Show()
@@ -1580,13 +1689,13 @@ function RG.showBanner(info)
     f.iconEdge:Show()
     f.detail:ClearAllPoints()
     f.detail:SetPoint("LEFT", f.icon, "RIGHT", 6, 0)
-    f.detailRow:SetWidth(16 + 6 + tw)
+    f.detailRow:SetWidth(16 + 6 + tw + setExtra)
   else
     f.icon:Hide()
     f.iconEdge:Hide()
     f.detail:ClearAllPoints()
-    f.detail:SetPoint("CENTER", f.detailRow, "CENTER", 0, 0)
-    f.detailRow:SetWidth(tw)
+    f.detail:SetPoint("LEFT", f.detailRow, "LEFT", 0, 0)
+    f.detailRow:SetWidth(tw + setExtra)
   end
 
   if f.anim then try(f.anim.Stop, f.anim) end
@@ -2407,9 +2516,7 @@ function RG.command(rest)
     RG.setEnabled(false)
     return "Region Gear: auto-swap OFF (overridden slots reverted)."
   elseif arg == "open" then
-    C.open()
-    if C.setColumn then C.setColumn("sets") end
-    C.openRegionDrawer()
+    RG.openSettings()
     return nil
   elseif arg == "scan" then
     RG._toastDismissed = {}
