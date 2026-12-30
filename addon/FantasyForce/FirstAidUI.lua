@@ -1762,8 +1762,8 @@ function FA.makeWindow()
   if not f then return nil end
   f:SetSize(FA.WIN_W, FA.WIN_H)
   f:Hide()
-  try(f.SetFrameStrata, f, "MEDIUM") -- above TradeSkillFrame (level 28), below WorldMapFrame (HIGH/FULLSCREEN)
-  try(f.SetFrameLevel, f, 28)
+  try(f.SetFrameStrata, f, "MEDIUM") -- above Blizzard ProfessionsFrame children (level 60), below WorldMapFrame (HIGH/FULLSCREEN)
+  try(f.SetFrameLevel, f, 60)
   try(f.SetClampedToScreen, f, true)
   try(f.SetDontSavePosition, f, true)
   f:SetMovable(true)
@@ -3591,6 +3591,10 @@ local function onTradeSkillShow()
         after(0.15, function()
           if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
           enforceOverride(true)
+          after(0.25, function()
+            if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+            enforceOverride(true)
+          end)
         end)
       end)
     end
@@ -3685,7 +3689,7 @@ if evFrame then
         if FA.isFirstAidOpen() and not FA.atFirstAid and tradeFrameShown then
           onTradeSkillShow() -- another profession in the game's window, or data arrived after TRADE_SKILL_SHOW
         elseif FA.isFirstAidOpen() then
-          if FA.atFirstAid and not FA.blizzardFallback then enforceOverride(event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") end
+          if FA.atFirstAid and not FA.blizzardFallback then enforceOverride(true) end
           if FA.isOpen() then FA.refreshSoon((event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or "update") end
         elseif FA.atFirstAid and FA.currentProfession() then
           onTradeSkillShow()

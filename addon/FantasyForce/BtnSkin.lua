@@ -486,9 +486,9 @@ local function applyButtonVisualState(btn, skin)
     local isAct = st.active == true
     if skin.fillTex then
       if pressed then
-        paintSolid(skin.fillTex, 1, 1, 1, 0.06)
+        paintSolid(skin.fillTex, 1, 1, 1, 0.14)
       elseif hovered then
-        paintSolid(skin.fillTex, 1, 1, 1, 0.04)
+        paintSolid(skin.fillTex, 1, 1, 1, 0.08)
       else
         paintSolid(skin.fillTex, 0, 0, 0, 0)
       end
@@ -504,9 +504,9 @@ local function applyButtonVisualState(btn, skin)
     if skin.fillTex and skin._fillRGBA then
       local c = skin._fillRGBA
       if pressed then
-        paintSolid(skin.fillTex, c[1] * 0.80, c[2] * 0.80, c[3] * 0.80, c[4])
+        paintSolid(skin.fillTex, c[1] * 0.72, c[2] * 0.72, c[3] * 0.72, c[4])
       elseif hovered then
-        paintSolid(skin.fillTex, clamp01(c[1] * 1.18 + 0.025), clamp01(c[2] * 1.18 + 0.025), clamp01(c[3] * 1.18 + 0.03), c[4])
+        paintSolid(skin.fillTex, clamp01(c[1] * 1.42 + 0.070), clamp01(c[2] * 1.42 + 0.070), clamp01(c[3] * 1.42 + 0.090), c[4])
       else
         paintSolid(skin.fillTex, c[1], c[2], c[3], c[4])
       end
@@ -515,9 +515,9 @@ local function applyButtonVisualState(btn, skin)
       local e = skin._edgeRGBA
       local r, g, b, a = e[1], e[2], e[3], e[4]
       if pressed then
-        r, g, b = r * 0.85, g * 0.85, b * 0.85
+        r, g, b = r * 0.76, g * 0.76, b * 0.76
       elseif hovered then
-        r, g, b, a = clamp01(r * 1.20 + 0.06), clamp01(g * 1.20 + 0.06), clamp01(b * 1.20 + 0.08), clamp01(a + 0.04)
+        r, g, b, a = clamp01(r * 1.38 + 0.16), clamp01(g * 1.38 + 0.16), clamp01(b * 1.38 + 0.18), 1.00
       end
       for _, ed in ipairs(skin.slateEdges) do
         paintSolid(ed, r, g, b, a)
@@ -550,7 +550,7 @@ local function applyButtonVisualState(btn, skin)
   if skin.heroRim and skin._edgeRGBA then
     if hovered and skin._hoverRGB then
       local h = skin._hoverRGB
-      skin.heroRim:SetVertexColor(h[1], h[2], h[3], 0.50)
+      skin.heroRim:SetVertexColor(h[1], h[2], h[3], 0.62)
     else
       local e = skin._edgeRGBA
       skin.heroRim:SetVertexColor(e[1], e[2], e[3], en and 0.28 or 0.08)
@@ -680,10 +680,12 @@ function BS.setButtonStyle(btn, style, enabled)
   end
   local st = skin.style or {}
 
-  -- Release pressed & hover states cleanly if button became disabled
+  -- Release pressed & hover states cleanly if button became disabled; keep hover synced across redraws
   if not en then
     if skin.pressed then setPressedVisual(btn, skin, false) end
     skin.hovered = false
+  elseif not skin.hovered and type(btn.IsMouseOver) == "function" and try(btn.IsMouseOver, btn) == true then
+    skin.hovered = true
   end
 
   if skin.slate or skin.underline then
@@ -712,7 +714,13 @@ function BS.setButtonStyle(btn, style, enabled)
 
   if skin.hlTex then
     skin.hlTex:SetVertexColor(hr, hg, hb)
-    skin.hlTex:SetAlpha(en and ((skin.hoverAlpha or 0.28) * 0.35) or 0)
+    if skin.slate then
+      skin.hlTex:SetAlpha(en and (skin.hero and 0.18 or 0.13) or 0)
+    elseif skin.underline then
+      skin.hlTex:SetAlpha(en and 0.10 or 0)
+    else
+      skin.hlTex:SetAlpha(en and ((skin.hoverAlpha or 0.28) * 0.35) or 0)
+    end
   end
   if skin.hoverWash then
     skin.hoverWash:SetVertexColor(hr, hg, hb)
@@ -789,6 +797,12 @@ function BS.skinButton(btn, opts)
     underlineBar:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 0)
     underlineBar:SetHeight(2)
     underlineBar:Hide()
+    hoverAlpha = 0.10
+    hlTex = btn:CreateTexture(nil, "HIGHLIGHT", nil, 4)
+    hlTex:SetAllPoints(btn)
+    paintSolid(hlTex, 1.00, 1.00, 1.00, 1.00)
+    try(hlTex.SetBlendMode, hlTex, "ADD")
+    hlTex:SetAlpha(0.10)
   elseif isSlate then
     fillTex = btn:CreateTexture(nil, "BACKGROUND", nil, -6)
     fillTex:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
@@ -816,13 +830,15 @@ function BS.skinButton(btn, opts)
       heroRim:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
       heroRim:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -1, -1)
       heroRim:SetHeight(1)
-      paintSolid(heroRim, 1.00, 1.00, 1.00, 0.14)
+      paintSolid(heroRim, 1.00, 1.00, 1.00, 1.00)
     end
-    hoverAlpha = 0.10
+    hoverAlpha = isHero and 0.18 or 0.13
     hlTex = btn:CreateTexture(nil, "HIGHLIGHT", nil, 4)
     hlTex:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
     hlTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
-    paintSolid(hlTex, 1.00, 1.00, 1.00, 0.06)
+    paintSolid(hlTex, 1.00, 1.00, 1.00, 1.00)
+    try(hlTex.SetBlendMode, hlTex, "ADD")
+    hlTex:SetAlpha(hoverAlpha)
   else
     if spec.shadow then
       shadow = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -932,6 +948,14 @@ function BS.skinButton(btn, opts)
 
   -- Keep legacy compatibility pointers cleanly referencing our new textures
   btn.bg = fillTex
+
+  -- Ensure full bounding box receives hover and click cleanly
+  try(btn.EnableMouse, btn, true)
+  try(btn.SetMouseClickEnabled, btn, true)
+  try(btn.SetMouseMotionEnabled, btn, true)
+  if not opts.keepHitRect then
+    try(btn.SetHitRectInsets, btn, 0, 0, 0, 0)
+  end
 
   BS.setButtonStyle(btn, skin.style, skin.enabled)
   attachPressHooks(btn, skin)

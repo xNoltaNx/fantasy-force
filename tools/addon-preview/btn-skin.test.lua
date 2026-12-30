@@ -768,3 +768,51 @@ do
 
   check(#FakeGame.tainted(c) == 0 and #(c.blocked or {}) == 0 and #(c.env.UISpecialFrames or {}) == 0, "R2 shared helpers: zero taint/blocked/UISpecialFrames")
 end
+
+-- ============================================================================
+-- 8. Modern Slate & Underline Button Hover, Highlight, Press & HitRect Integrity
+-- ============================================================================
+do
+  local c = makeClient()
+  local BS = c.ns.btnSkin
+  local host = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+  host:SetSize(400, 120)
+
+  local b = c.env.CreateFrame("Button", nil, host)
+  b:SetSize(136, 38)
+  local lbl = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  lbl:SetPoint("CENTER", b, "CENTER", 0, 0)
+  lbl:SetText("Craft All (20)")
+  local sk = BS.skinButton(b, {
+    kind = "button", slate = true, hero = true,
+    fill = { 0.118, 0.141, 0.188, 0.98 },
+    edge = { 0.243, 0.286, 0.376, 0.96 },
+    text = { 0.90, 0.93, 0.98 },
+    label = lbl,
+  })
+  check(sk.hlTex ~= nil, "slate hero button has native HIGHLIGHT texture")
+  check((sk.hlTex._ffColA or 0) >= 0.99, "slate hlTex uses full-alpha base color so SetAlpha is not crushed")
+  check(sk.hlTex:GetAlpha() >= 0.15, "slate hero hlTex alpha >= 0.15, got " .. tostring(sk.hlTex:GetAlpha()))
+  check(sk.heroRim ~= nil and (sk.heroRim._ffColA or 0) >= 0.99, "slate heroRim uses full-alpha base color")
+
+  local idleR = sk.fillTex._ffColR or 0
+  local idleEdgeR = sk.slateEdges[1]._ffColR or 0
+  b:GetScript("OnEnter")(b)
+  local hoverR = sk.fillTex._ffColR or 0
+  local hoverEdgeR = sk.slateEdges[1]._ffColR or 0
+  check(hoverR > idleR + 0.08, "slate hover noticeably brightens fill (" .. tostring(idleR) .. " -> " .. tostring(hoverR) .. ")")
+  check(hoverEdgeR > idleEdgeR + 0.18, "slate hover noticeably brightens border (" .. tostring(idleEdgeR) .. " -> " .. tostring(hoverEdgeR) .. ")")
+
+  b:GetScript("OnMouseDown")(b, "LeftButton")
+  local pressR = sk.fillTex._ffColR or 0
+  check(pressR < idleR - 0.02, "slate press visibly darkens fill (" .. tostring(idleR) .. " -> " .. tostring(pressR) .. ")")
+  b:GetScript("OnMouseUp")(b, "LeftButton")
+  b:GetScript("OnLeave")(b)
+  check(math.abs((sk.fillTex._ffColR or 0) - idleR) < 0.001, "slate leave restores idle fill cleanly")
+
+  local tab = c.env.CreateFrame("Button", nil, host)
+  tab:SetSize(64, 24)
+  local tsk = BS.skinButton(tab, { kind = "pill", underline = true, fill = { 0, 0, 0, 0 }, edge = { 0.7, 0.5, 1.0, 1 } })
+  check(tsk.hlTex ~= nil and tsk.hlTex:GetAlpha() >= 0.08, "underline workbench tab has visible native HIGHLIGHT layer")
+  check(#FakeGame.tainted(c) == 0 and #(c.blocked or {}) == 0 and #(c.env.UISpecialFrames or {}) == 0, "slate hover regression: zero taint")
+end
