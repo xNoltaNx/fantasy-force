@@ -1944,5 +1944,14 @@ do
   local FM4 = C4.ns.fishingMode
   check(FM4.active and not (FM4.frame and FM4.frame:IsShown()),
     "/reload respects ESC-hidden Tacklebox (does not pop back up)")
+
+  -- 16d. Stale lastProfPanel=="fishing" when db.active is already false clears on /reload AND on non-fishing set swap
+  local C5 = mk({
+    charDB = { rpVoice = { voice = "honorable" }, fishingMode = { active = false }, lastProfPanel = "fishing" },
+  })
+  check(C5.ns.btnSkin.getLastProfPanel() ~= "fishing", "PLAYER_LOGIN with db.active==false clears stale fishing lastProfPanel")
+  C5.ns.btnSkin.setLastProfPanel("fishing")
+  C5.ns.fishingMode.onSetEquipped({ id = 1, name = "Raid" })
+  check(C5.ns.btnSkin.getLastProfPanel() ~= "fishing", "swapping to a non-fishing set clears stale fishing lastProfPanel")
   check(#FakeGame.tainted(C4) == 0 and #C4.blocked == 0 and #C4.errors == 0, "section 16 clean")
 end

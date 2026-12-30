@@ -1259,6 +1259,10 @@ function FM.onSetEquipped(setOrId, speak)
     if FM.isActive() then
       FM.exit({ keepCurrentGear = true })
     else
+      if ns.btnSkin and ns.btnSkin.getLastProfPanel and ns.btnSkin.setLastProfPanel
+        and ns.btnSkin.getLastProfPanel() == "fishing" then
+        ns.btnSkin.setLastProfPanel(nil)
+      end
       FM.recordCombatState()
     end
   end
@@ -3892,6 +3896,10 @@ function FM.onEvent(event, arg1, arg2)
         pcall(rp.redraw)
       end
     else
+      if ns.btnSkin and ns.btnSkin.getLastProfPanel and ns.btnSkin.setLastProfPanel
+        and ns.btnSkin.getLastProfPanel() == "fishing" then
+        ns.btnSkin.setLastProfPanel(nil)
+      end
       FM.recordCombatState()
     end
   end
