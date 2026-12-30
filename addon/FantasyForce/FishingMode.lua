@@ -1130,6 +1130,7 @@ function FM.enter(opts)
   FM.active = true
   FM.pendingExit = false
   db.active = true
+  db.boxHidden = nil
   FM.snapBags()
   FM.makeButton()
   FM.showTacklebox()
@@ -1227,6 +1228,11 @@ function FM.exit(arg)
   db.combatSlots = nil
   db.combatLook = nil
   FM._spokeStart = false; FM.hideTacklebox()
+  db.boxHidden = nil
+  if ns.btnSkin and ns.btnSkin.getLastProfPanel and ns.btnSkin.setLastProfPanel
+    and ns.btnSkin.getLastProfPanel() == "fishing" then
+    ns.btnSkin.setLastProfPanel(nil)
+  end
   if keepCurrentGear then FM.recordCombatState() end
   pcall(rp.redraw)
   return true
@@ -1732,6 +1738,9 @@ local function paintBox(f, fillC, edgeC)
 end
 
 local function closeOnEscapeSafe(f)
+  f:HookScript("OnHide", function()
+    if FM.active then FM.db().boxHidden = true end
+  end)
   if ui.padClient and ui.padClient() then
     ui.closeOnEscape(f, true)
     return
@@ -1743,7 +1752,10 @@ local function closeOnEscapeSafe(f)
   local escBtn = newFrame("Button", name .. "Escape", UIParent)
   if not escBtn then return end
   try(escBtn.RegisterForClicks, escBtn, "AnyUp")
-  escBtn:SetScript("OnClick", function() f:Hide() end)
+  escBtn:SetScript("OnClick", function()
+    if FM.active then FM.db().boxHidden = true end
+    f:Hide()
+  end)
   local function bind()
     if inCombat() then return end
     try(ClearOverrideBindings, f)
@@ -2033,6 +2045,7 @@ function FM.makeTacklebox()
   local closeBtn = newFrame("Button", nil, f)
   closeBtn:SetSize(22, 22)
   closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -INSET_X, -29)
+  closeBtn:SetScript("OnClick", function() pcall(FM.exit, false) end)
   ui.tip(closeBtn, "Exit Fishing Mode", "Restore combat gear & close the Tacklebox.")
   if ns.btnSkin then
     ns.btnSkin.skinClose(closeBtn)
@@ -3704,6 +3717,7 @@ end
 function FM.showTacklebox()
   local f = FM.makeTacklebox()
   if not f then return nil end
+  FM.db().boxHidden = nil
   local wasShown = f:IsShown() and true or false
   if FM.exitBtn then FM.exitBtn:SetText(FM.exitLabel()) end
   f:Show()
@@ -3736,6 +3750,7 @@ function FM.showTacklebox()
 end
 
 function FM.hideTacklebox()
+  if FM.active then FM.db().boxHidden = true end
   if FM.cooler and FM.cooler:IsShown() then
     FM.cooler:Hide()
   end
@@ -3846,13 +3861,36 @@ function FM.onEvent(event, arg1, arg2)
   elseif event == "PLAYER_LOGIN" then
     local db = FM.db()
     if db.active then
-      FM.active = true
-      FM.snapBags()
-      if not inCombat() then
-        FM.makeButton()
-        FM.showTacklebox()
+      local hasPole = FM.equippedPole() ~= nil
+      local wornFish = false
+      if not hasPole then
+        for _, s in ipairs(FM.setsList()) do
+          if s.worn and FM.isFishingSet(s) then wornFish = true break end
+        end
       end
-      pcall(rp.redraw)
+      if not hasPole and not wornFish then
+        -- Stale Fishing Mode flag (player no longer holds a pole or wears a fishing set): clear cleanly.
+        FM.active = false
+        db.active = false
+        db.boxHidden = nil
+        if db.prevSoftInteract ~= nil and type(SetCVar) == "function" then
+          pcall(SetCVar, "SoftTargetInteract", db.prevSoftInteract)
+          db.prevSoftInteract = nil
+        end
+        if ns.btnSkin and ns.btnSkin.getLastProfPanel and ns.btnSkin.setLastProfPanel
+          and ns.btnSkin.getLastProfPanel() == "fishing" then
+          ns.btnSkin.setLastProfPanel(nil)
+        end
+        FM.recordCombatState()
+      else
+        FM.active = true
+        FM.snapBags()
+        if not inCombat() then
+          FM.makeButton()
+          if not db.boxHidden then FM.showTacklebox() end
+        end
+        pcall(rp.redraw)
+      end
     else
       FM.recordCombatState()
     end

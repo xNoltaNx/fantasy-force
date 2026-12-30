@@ -1898,3 +1898,51 @@ do
   FM.exit({ keepCurrentGear = true })
   check(#FakeGame.tainted(C) == 0 and #C.blocked == 0 and #C.errors == 0, "RC25 FishingMode fixes: clean")
 end
+
+-- ============================================================ 16. No stray Gone Fishin' popups after Exit / Escape / Reload ==
+do
+  -- 16a. Exiting Fishing Mode clears lastProfPanel=="fishing" so pressing K later does NOT pop up Gone Fishin'
+  local C = mk()
+  local FM, BS = C.ns.fishingMode, C.ns.btnSkin
+  FM.enter()
+  check(BS.getLastProfPanel() == "fishing", "enter sets lastProfPanel to fishing")
+  FM.exit({ keepCurrentGear = true })
+  check(BS.getLastProfPanel() ~= "fishing", "exit clears lastProfPanel so K will not pop up Gone Fishin'")
+
+  -- 16b. Stale db.active on /reload with no pole or fishing set equipped clears cleanly without popping up Tacklebox
+  local staleDB = {
+    rpVoice = { voice = "honorable" },
+    fishingMode = { active = true, prevSoftInteract = "0" },
+    lastProfPanel = "fishing",
+  }
+  local C2 = mk({
+    charDB = staleDB,
+    equipped = { [5] = { 2001 }, [16] = { 2002 } }, -- normal combat weapon, NO fishing pole!
+    cvars = { SoftTargetInteract = "3" },
+  })
+  local FM2 = C2.ns.fishingMode
+  check(not FM2.active and not (FM2.frame and FM2.frame:IsShown()),
+    "stale db.active without fishing gear clears on /reload instead of popping up Gone Fishin'")
+  check(C2.env.GetCVar("SoftTargetInteract") == "0", "stale db.active restores SoftTargetInteract")
+  check(C2.ns.btnSkin.getLastProfPanel() ~= "fishing", "stale db.active clears fishing lastProfPanel")
+
+  -- 16c. Hiding Tacklebox via Escape keeps Tacklebox hidden across /reload even while holding pole
+  local hiddenDB = { rpVoice = { voice = "honorable" } }
+  local C3 = mk({
+    charDB = hiddenDB,
+    equipped = { [5] = { 2001 }, [16] = { 2002 } },
+    bags = { [0] = { { id = 19970, count = 1 } } },
+  })
+  local FM3 = C3.ns.fishingMode
+  FM3.enter()
+  check(FakeGame.pressEscape(C3) and not FM3.frame:IsShown(), "ESC hides Tacklebox")
+  local C4 = mk({
+    charDB = hiddenDB,
+    equipped = C3.opts.equipped,
+    bags = C3.opts.bags,
+  })
+  local FM4 = C4.ns.fishingMode
+  check(FM4.active and not (FM4.frame and FM4.frame:IsShown()),
+    "/reload respects ESC-hidden Tacklebox (does not pop back up)")
+  check(#FakeGame.tainted(C4) == 0 and #C4.blocked == 0 and #C4.errors == 0, "section 16 clean")
+end

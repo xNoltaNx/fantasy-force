@@ -2157,6 +2157,7 @@ local mountSeen   -- mounted when last looked (nil: not looked yet)
 local mountWant   -- just mounted, the set still to go on
 local mountTimer, mountSettling
 local mountPriorPetSet
+local recentMountSwapId, recentMountSwapUntil
 local taxiSeen = false
 
 -- Extracts "itemID:enchantID" from an item link so duplicate base itemIDs with different enchants (e.g., Mithril Spurs
@@ -2270,19 +2271,29 @@ function C.mountSwapped() return mountSwap() ~= nil end
 
 -- Whether a set going on now is this swap's own doing: the Mounted set, or the one it puts back.
 function C.isMountSwap(id)
-  local r = mountSwap()
   id = tonumber(id)
-  if not r or id == nil then return false end
-  return id == r.id or (r.restoring and r.prior and id == r.prior.id) or false
+  if id == nil then return false end
+  local r = mountSwap()
+  if r and (id == r.id or (r.restoring and r.prior and id == r.prior.id)) then return true end
+  if recentMountSwapId ~= nil and id == recentMountSwapId then
+    local t = type(GetTime) == "function" and tonumber(try(GetTime)) or nil
+    if t and recentMountSwapUntil and t <= recentMountSwapUntil then return true end
+  end
+  return false
 end
 
-local function dropSwap()
+local function dropSwap(keepId)
+  if keepId ~= nil then
+    recentMountSwapId = tonumber(keepId)
+    local t = type(GetTime) == "function" and tonumber(try(GetTime)) or nil
+    recentMountSwapUntil = t and (t + 1.5) or nil
+  end
   FantasyForceCharDB.mountedSwap = nil
   C.pendingDismountRestore = false
 end
 
 local function swapDone(r)
-  dropSwap()
+  dropSwap(r and r.prior and r.prior.id or nil)
   if r.last ~= nil then C.lastSet = r.last end
   pcall(C.recordCombatState)
   if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then pcall(ns.fishingMode.recordCombatState) end
