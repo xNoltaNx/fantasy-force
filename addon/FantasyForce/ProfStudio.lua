@@ -4193,8 +4193,8 @@ function PS.makeWindow(key)
   if not f then return nil end
   f:SetSize(PS.WIN_W, PS.WIN_H)
   f:Hide()
-  try(f.SetFrameStrata, f, "MEDIUM") -- above TradeSkillFrame (level 28), below WorldMapFrame (HIGH/FULLSCREEN)
-  try(f.SetFrameLevel, f, 28)
+  try(f.SetFrameStrata, f, "MEDIUM") -- above Blizzard ProfessionsFrame children (level 60), below WorldMapFrame (HIGH/FULLSCREEN)
+  try(f.SetFrameLevel, f, 60)
   try(f.SetClampedToScreen, f, true)
   try(f.SetDontSavePosition, f, true)
   f:SetMovable(true)
@@ -6597,6 +6597,10 @@ local function onProfessionShow(fromCraft)
           after(0.15, function()
             if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
             enforceOverride(tk, true)
+            after(0.25, function()
+              if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+              enforceOverride(tk, true)
+            end)
           end)
         end)
       else
@@ -6771,7 +6775,7 @@ if evFrame then
         if t and (not PS.session.open or PS.session.key ~= t.key) and tradeFrameShown then
           onProfessionShow(false) -- profession opened or switched in the game's window (or data arrived after TRADE_SKILL_SHOW)
         elseif t then
-          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key, event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") end
+          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key, true) end
           if PS.isOpen(t.key) then PS.refreshSoon(t.key, (event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or nil) end
         elseif PS.session.open and PS.session.api ~= "craft" and prof then
           onProfessionShow(false)
@@ -6788,7 +6792,7 @@ if evFrame then
         if t and (not PS.session.open or PS.session.key ~= t.key) and craftFrameShown then
           onProfessionShow(true)
         elseif t then
-          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key, event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") end
+          if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key, true) end
           if PS.isOpen(t.key) then PS.refreshSoon(t.key, (event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or nil) end
         elseif PS.session.open and PS.session.api == "craft" and prof then
           onProfessionShow(true)

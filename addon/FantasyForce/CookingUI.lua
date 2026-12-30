@@ -2211,8 +2211,8 @@ function COOK.makeWindow()
   if not f then return nil end
   f:SetSize(COOK.WIN_W, COOK.WIN_H)
   f:Hide()
-  try(f.SetFrameStrata, f, "MEDIUM") -- above TradeSkillFrame (level 28), below WorldMapFrame (HIGH/FULLSCREEN)
-  try(f.SetFrameLevel, f, 26)
+  try(f.SetFrameStrata, f, "MEDIUM") -- above Blizzard ProfessionsFrame children (level 60), below WorldMapFrame (HIGH/FULLSCREEN)
+  try(f.SetFrameLevel, f, 60)
   try(f.SetClampedToScreen, f, true)
   try(f.SetDontSavePosition, f, true)
   f:SetMovable(true)
@@ -4467,6 +4467,10 @@ local function onTradeSkillShow()
     after(0.15, function()
       if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
       enforceOverride(true)
+      after(0.25, function()
+        if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+        enforceOverride(true)
+      end)
     end)
     enforceOverride()
     after(0, function()
@@ -4575,7 +4579,7 @@ if evFrame then
           onTradeSkillShow() -- another profession in the game's window, or data arrived after TRADE_SKILL_SHOW
         elseif COOK.isCookingOpen() then
           COOK.atCooking = true
-          if shouldOverride() then enforceOverride(event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") end
+          if shouldOverride() then enforceOverride(true) end
           if COOK.isOpen() then refreshSoon((event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or nil) end
         end
       elseif event == "TRADE_SKILL_CLOSE" then
