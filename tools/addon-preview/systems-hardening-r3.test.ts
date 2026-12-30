@@ -13,6 +13,7 @@ const addonDir = join(here, '..', '..', 'addon', 'FantasyForce');
 const OWNED_FILES = [
   'FantasyForce.lua',
   'CharSheet.lua',
+  'CharRegionGear.lua',
   'RpBugReport.lua',
   'RpWheelSpells.lua',
   'FishingMode.lua',

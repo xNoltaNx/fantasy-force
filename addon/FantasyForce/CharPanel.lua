@@ -2890,6 +2890,9 @@ local function showSlotTooltip(self)
   elseif self.data.use then
     C.useLine(tt, self)
   end
+  if self.data.item and type(C.regionSlotTip) == "function" then
+    pcall(C.regionSlotTip, tt, self.data.slot)
+  end
   try(tt.Show, tt)
   C.hideCompare(tt)
 end

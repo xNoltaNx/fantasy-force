@@ -1510,6 +1510,9 @@ function C.onSetEquipped(setOrId, speak, opts)
   closeOtherProfUIs(prof)
   local skipItem = type(opts) == "table" and opts.fromMacro == true
   pcall(C.applySetCompanion, set.id, skipItem and { skipItem = true } or nil)
+  if ns.regionGear and type(ns.regionGear.onSetChanged) == "function" then
+    pcall(ns.regionGear.onSetChanged, set.id)
+  end
 end
 
 -- Secure macro body for a set: /equipset <name>, plus /click FantasyForceLookBtn_<index> when its tied look isn't on
@@ -2298,6 +2301,9 @@ local function swapDone(r)
   pcall(C.recordCombatState)
   if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then pcall(ns.fishingMode.recordCombatState) end
   C.drawSetsSoon()
+  if ns.regionGear and type(ns.regionGear.onContextChanged) == "function" then
+    pcall(ns.regionGear.onContextChanged, "dismount")
+  end
 end
 
 -- Another set put on by hand while the Mounted one is on: its slots are the player's now, and stay on dismount.
@@ -2767,7 +2773,7 @@ function C.syncSetsEquip()
   if not eq then return end
   local vis = S.equipVisual
   local sheetUp = C.frame and C.frame:IsVisible() and S:IsVisible()
-  local modalUp = (S.card and S.card:IsShown()) or (S.confirm and S.confirm:IsShown()) or (S.petPicker and S.petPicker:IsShown())
+  local modalUp = (S.card and S.card:IsShown()) or (S.confirm and S.confirm:IsShown()) or (S.petPicker and S.petPicker:IsShown()) or (S.regionDrawer and S.regionDrawer:IsShown())
   local want = sheetUp and not modalUp and not C._enteringCombat and not inFight() and vis:IsEnabled()
   if sheetUp then
     local strata = (C.USE and C.USE.strata) or "MEDIUM"
@@ -2985,6 +2991,7 @@ function C.hideSetLayers()
   local S = C.setsSheet
   if not S then return end
   if C.hidePetPicker then C.hidePetPicker() end
+  if C.hideRegionLayers then C.hideRegionLayers() end
   if S.card then S.card:Hide() end
   if S.confirm then S.confirm:Hide() end
 end
@@ -4158,6 +4165,9 @@ if C.sheetWatch then
         if sid then C.chooseSet(sid) end
         C.recordCombatState()
         if sid and not inFight() then closeOtherProfUIs(C.setProfession(sid)) end
+        if ns.regionGear and type(ns.regionGear.onSetChanged) == "function" then
+          pcall(ns.regionGear.onSetChanged, sid)
+        end
       end
     end
     if ev == "EQUIPMENT_SETS_CHANGED" or ev == "EQUIPMENT_SWAP_FINISHED" then C.drawSetsSoon() notifyPie() return end

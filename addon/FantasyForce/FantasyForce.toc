@@ -100,6 +100,7 @@ RpWheelSpells.lua
 CharData.lua
 CharPanel.lua
 CharSheet.lua
+CharRegionGear.lua
 CharTabs.lua
 CombatJuice.lua
 CombatJuiceRogue.lua

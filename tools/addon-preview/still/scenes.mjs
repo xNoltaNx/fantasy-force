@@ -1195,7 +1195,78 @@ const GEAR_SCORE = (after = '') => `
   ${after}
 `;
 
+// the character page's Smart Region Gear: Barrow Deeps (Cavernous + Snowy) with 2 active trinket overrides + 1 detected bag item
+const REGION_GEAR = (after = '') => GEAR_SCORE(`
+  local RG = client.ns.regionGear
+  local items = client.opts.items
+  items[91004] = { name = "Deepstone Lantern", quality = 3, ilvl = 65, equip = "INVTYPE_TRINKET", icon = "Interface\\\\Icons\\\\INV_Misc_Lantern_01",
+    lines = { "Equip: While in Cavernous and Underground areas, increases spell critical strike chance by 3%." } }
+  items[91003] = { name = "Frozen Heart of the Mountain", quality = 3, ilvl = 64, equip = "INVTYPE_TRINKET", icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Ice_01",
+    lines = { "Equip: In Snowy areas, restores 12 mana per 5 sec and increases Frost damage by 30." } }
+  items[91001] = { name = "Briarwood Reed", quality = 3, ilvl = 60, equip = "INVTYPE_TRINKET", icon = "Interface\\\\Icons\\\\INV_Misc_Root_02",
+    lines = { "Equip: While in Marsh and Swamp areas, increases spell damage and healing by 25." } }
+  items[91005] = { name = "Embercore Talisman", quality = 4, ilvl = 68, equip = "INVTYPE_TRINKET", icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Fire_01",
+    lines = { "Equip: While in Volcanic areas, increases Fire and Spell damage by 45." } }
+  client.opts.bags = client.opts.bags or {}
+  client.opts.bags[0] = { { id = 91004, count = 1 }, { id = 91003, count = 1 }, { id = 91001, count = 1 }, { id = 91005, count = 1 } }
+  client.env.C_EquipmentSet = {
+    GetEquipmentSetIDs = function() return { 1, 2, 3 } end,
+    GetEquipmentSetInfo = function(id)
+      if id == 1 then return "Raid", "Interface\\\\Icons\\\\INV_Weapon_Bow_07", 1, false, 16, 14, 2, 0 end
+      if id == 2 then return "PvP", "Interface\\\\Icons\\\\INV_Jewelry_TrinketPVP_02", 2, false, 16, 10, 6, 0 end
+      return "Riding", "Interface\\\\Icons\\\\INV_Misc_Food_54", 3, false, 3, 0, 3, 0
+    end,
+    GetItemIDs = function(id)
+      if id == 1 then return { [13] = 990013, [14] = 990014 } end
+      if id == 2 then return { [13] = 990013, [14] = 990014 } end
+      return { [14] = 91001 }
+    end,
+    GetIgnoredSlots = function() return {} end,
+  }
+  client.env.GetRealZoneText = function() return "Barrow Deeps" end
+  client.env.GetZoneText = function() return "Barrow Deeps" end
+  client.env.GetSubZoneText = function() return "Chillhowl Cavern" end
+  client.env.C_TooltipInfo = {
+    GetBagItem = function(bag, slot)
+      local s = client.opts.bags and client.opts.bags[bag] and client.opts.bags[bag][slot]
+      local it = s and items[s.id]
+      if not it then return nil end
+      local lines = { { leftText = it.name } }
+      for _, ln in ipairs(it.lines or {}) do lines[#lines + 1] = { leftText = ln } end
+      return { lines = lines }
+    end,
+    GetInventoryItem = function(unit, slot)
+      local e = client.opts.equipped and client.opts.equipped[slot]
+      local it = e and items[e[1]]
+      if not it then return nil end
+      local lines = { { leftText = it.name } }
+      for _, ln in ipairs(it.lines or {}) do lines[#lines + 1] = { leftText = ln } end
+      return { lines = lines }
+    end,
+  }
+  C.chooseSet(1)
+  C.setMountedSet(3, "Riding")
+  RG.addRule({ itemID = 91004, biomes = { cavern = true }, slotMode = "auto" })
+  RG.addRule({ itemID = 91003, biomes = { snowy = true }, slotMode = "auto" })
+  RG.addRule({ itemID = 91001, biomes = { marsh = true }, slotMode = "auto", sets = { [1] = "Raid" } })
+  RG.evaluate("scene")
+  RG.hideToast()
+  C.setColumn("sets")
+  C.refresh()
+  ${after}
+`);
+
 export const SCENES = {
+  // Smart Region Gear: Sets tab + slot badges, Region drawer open, Region picker open, and Discovery Toast
+  'char-region-sets': ['/ff char', REGION_GEAR(), 'client.ns.char.frame'],
+  'char-region-drawer': ['/ff char', REGION_GEAR('C.openRegionDrawer()'), 'client.ns.char.frame'],
+  'char-region-picker': ['/ff char', REGION_GEAR(`
+    C.openRegionDrawer()
+    local row = C.setsSheet.regionDrawer.ruleRows[1]
+    if row and row.regionBtn then Fake.click(client, row.regionBtn) end`), 'client.ns.char.statsView'],
+  'char-region-toast': ['/ff char', REGION_GEAR(`
+    C.frame:Hide()
+    RG.showToast({ itemID = 91005, name = "Embercore Talisman", quality = 4, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Fire_01", biomes = { volcanic = true } }, "Volcanic")`), 'client.ns.regionGear.toast'],
   // the gear score on the hero's card, round the hero and as a list (the card's two sizes), its hover, and All stats
   'char-gearscore': ['/ff char', GEAR_SCORE(), 'client.ns.char.frame'],
   'char-gearscore-list': ['/ff char', GEAR_SCORE('C.setView("list")'), 'client.ns.char.frame'],

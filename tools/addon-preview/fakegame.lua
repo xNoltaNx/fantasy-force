@@ -193,7 +193,7 @@ function FakeGame.newClient(o)
   ADDON_FILES["@RpRaceWorldLore.lua"] = true
   ADDON_FILES["@RpContextSignals.lua"] = true
   ADDON_FILES["@CharData.lua"], ADDON_FILES["@CharPanel.lua"] = true, true
-  ADDON_FILES["@CharSheet.lua"], ADDON_FILES["@CharTabs.lua"] = true, true
+  ADDON_FILES["@CharSheet.lua"], ADDON_FILES["@CharRegionGear.lua"], ADDON_FILES["@CharTabs.lua"] = true, true, true
   ADDON_FILES["@Tithe.lua"] = true
   ADDON_FILES["@TitheData.lua"] = true
   ADDON_FILES["@MatTrack.lua"] = true

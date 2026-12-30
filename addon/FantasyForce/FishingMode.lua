@@ -1234,6 +1234,9 @@ function FM.exit(arg)
     ns.btnSkin.setLastProfPanel(nil)
   end
   if keepCurrentGear then FM.recordCombatState() end
+  if ns.regionGear and type(ns.regionGear.onContextChanged) == "function" then
+    pcall(ns.regionGear.onContextChanged, "fishing-exit")
+  end
   pcall(rp.redraw)
   return true
 end
