@@ -4323,3 +4323,93 @@ SCENES['talk-group-tavern'] = ['/ff bank', RP + `
   end
   P.crop(fs, 56, 120)
 `, 'P.rpCrop'];
+
+
+const AUTO_POTS_BASE = `
+  panel.frame:Hide()
+  if client.env.Minimap then client.env.Minimap:Hide() end
+  if client.env.ChatFrame1Tab then client.env.ChatFrame1Tab:Hide() end
+  if client.env.ObjectiveTrackerFrame then client.env.ObjectiveTrackerFrame:Hide() end
+  if client.env.WatchFrame then client.env.WatchFrame:Hide() end
+  if client.env.QuestWatchFrame then client.env.QuestWatchFrame:Hide() end
+  if client.ns.rp then client.ns.rp.showIcon(false) end
+  client.env.UnitClass = function() return "Mage", "MAGE" end
+  client.env.UnitRace = function() return "Troll", "Troll" end
+  client.opts.items = client.opts.items or {}
+  local items = {
+    [8008]   = { name = "Mana Ruby", level = 58, ilvl = 65, classID = 0, spell = "Restore Mana", icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Ruby_01" },
+    [8007]   = { name = "Mana Citrine", level = 48, ilvl = 55, classID = 0, spell = "Restore Mana", icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Crystal_01" },
+    [5513]   = { name = "Mana Jade", level = 38, ilvl = 45, classID = 0, spell = "Restore Mana", icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Sapphire_01" },
+    [5514]   = { name = "Mana Agate", level = 23, ilvl = 35, classID = 0, spell = "Restore Mana", icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Variety_02" },
+    [12662]  = { name = "Demonic Rune", ilvl = 55, classID = 0, spell = "Demonic Rune", icon = "Interface\\\\Icons\\\\INV_Misc_Rune_01" },
+    [20520]  = { name = "Dark Rune", ilvl = 55, classID = 0, spell = "Dark Rune", icon = "Interface\\\\Icons\\\\INV_Misc_Rune_01" },
+    [13444]  = { name = "Major Mana Potion", level = 49, ilvl = 59, classID = 0, spell = "Restore Mana", icon = "Interface\\\\Icons\\\\INV_Potion_76" },
+    [13443]  = { name = "Superior Mana Potion", level = 41, ilvl = 51, classID = 0, spell = "Restore Mana", icon = "Interface\\\\Icons\\\\INV_Potion_76" },
+    [17351]  = { name = "Major Mana Draught", level = 45, ilvl = 55, classID = 0, spell = "Restore Mana", icon = "Interface\\\\Icons\\\\INV_Potion_100" },
+    [19013]  = { name = "Major Healthstone", level = 48, ilvl = 58, classID = 0, spell = "Major Healthstone", icon = "Interface\\\\Icons\\\\INV_Stone_04" },
+    [13446]  = { name = "Major Healing Potion", level = 45, ilvl = 55, classID = 0, spell = "Healing Potion", icon = "Interface\\\\Icons\\\\INV_Potion_54" },
+    [3928]   = { name = "Superior Healing Potion", level = 35, ilvl = 45, classID = 0, spell = "Healing Potion", icon = "Interface\\\\Icons\\\\INV_Potion_49" },
+    [232433] = { name = "Dense Runecloth Bandage", level = 50, ilvl = 70, classID = 0, spell = "First Aid", icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_12" },
+    [14530]  = { name = "Heavy Runecloth Bandage", ilvl = 58, classID = 0, spell = "First Aid", icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_12" },
+    [14529]  = { name = "Runecloth Bandage", ilvl = 52, classID = 0, spell = "First Aid", icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_15" },
+    [20066]  = { name = "Arathi Basin Runecloth Bandage", level = 45, ilvl = 55, classID = 0, spell = "First Aid", icon = "Interface\\\\Icons\\\\INV_Misc_Bandage_20" },
+    [22895]  = { name = "Conjured Cinnamon Roll", level = 55, ilvl = 65, classID = 0, subclassID = 5, spell = "Food", icon = "Interface\\\\Icons\\\\INV_Misc_Food_64" },
+    [8952]   = { name = "Roasted Quail", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Food", icon = "Interface\\\\Icons\\\\INV_Misc_Food_15" },
+    [8957]   = { name = "Spinefin Halibut", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Food", icon = "Interface\\\\Icons\\\\INV_Misc_Fish_13" },
+    [8932]   = { name = "Alterac Swiss", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Food", icon = "Interface\\\\Icons\\\\INV_Misc_Food_10" },
+    [4540]   = { name = "Tough Hunk of Bread", level = 1, ilvl = 5, classID = 0, subclassID = 5, spell = "Food", icon = "Interface\\\\Icons\\\\INV_Misc_Food_Wheat_02" },
+    [13935]  = { name = "Baked Salmon", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Food", icon = "Interface\\\\Icons\\\\INV_Misc_Fish_13" },
+    [8079]   = { name = "Conjured Crystal Water", level = 55, ilvl = 65, classID = 0, subclassID = 5, spell = "Drink", icon = "Interface\\\\Icons\\\\INV_Drink_18" },
+    [8766]   = { name = "Morning Glory Dew", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Drink", icon = "Interface\\\\Icons\\\\INV_Drink_06" },
+    [5634]   = { name = "Free Action Potion", level = 20, ilvl = 30, classID = 0, spell = "Free Action", icon = "Interface\\\\Icons\\\\INV_Potion_24" },
+    [20008]  = { name = "Living Action Potion", level = 47, ilvl = 57, classID = 0, spell = "Living Action", icon = "Interface\\\\Icons\\\\INV_Potion_43" },
+    [3387]   = { name = "Limited Invulnerability Potion", level = 45, ilvl = 50, classID = 0, spell = "Invulnerability", icon = "Interface\\\\Icons\\\\INV_Potion_62" },
+    [2459]   = { name = "Swiftness Potion", level = 5, ilvl = 15, classID = 0, spell = "Swiftness", icon = "Interface\\\\Icons\\\\INV_Potion_95" },
+    [7676]   = { name = "Thistle Tea", level = 5, ilvl = 15, classID = 0, spell = "Restore Energy", icon = "Interface\\\\Icons\\\\INV_Drink_04" },
+    [19440]  = { name = "Powerful Anti-Venom", ilvl = 58, classID = 0, spell = "Cure Poison", icon = "Interface\\\\Icons\\\\INV_Potion_32" },
+  }
+  for k, v in pairs(items) do client.opts.items[k] = v end
+  local TIPS = {
+    [8957]  = { "Spinefin Halibut", "Use: Restores 2148 health over 30 sec. Must remain seated while eating. If you spend at least 10 seconds eating you will become well fed and gain 12 Stamina for 15 min." },
+    [13935] = { "Baked Salmon", "Use: Restores 2148 health over 30 sec. Must remain seated while eating. If you spend at least 10 seconds eating you will become well fed and gain 28 Spell Damage for 15 min." },
+  }
+  client.env.C_TooltipInfo = {
+    GetItemByID = function(id)
+      local lines = TIPS[id]
+      if not lines then return nil end
+      local out = {}
+      for i, t in ipairs(lines) do out[i] = { leftText = t } end
+      return { lines = out }
+    end,
+  }
+  client.opts.bags = {
+    [0] = {
+      { id = 8008, count = 1 }, { id = 8007, count = 1 }, { id = 12662, count = 4 }, { id = 13444, count = 8 }, { id = 13443, count = 3 }, { id = 17351, count = 5 },
+      { id = 19013, count = 1 }, { id = 13446, count = 6 }, { id = 3928, count = 4 },
+      { id = 232433, count = 8 }, { id = 14530, count = 12 }, { id = 14529, count = 6 }, { id = 20066, count = 5 },
+      { id = 22895, count = 20 }, { id = 8952, count = 10 }, { id = 8957, count = 12 }, { id = 8932, count = 4 }, { id = 4540, count = 6 }, { id = 13935, count = 15 },
+      { id = 8079, count = 20 }, { id = 8766, count = 10 },
+      { id = 5634, count = 5 }, { id = 3387, count = 3 }, { id = 2459, count = 4 }, { id = 7676, count = 2 }, { id = 19440, count = 5 },
+    },
+  }
+  local AP = client.ns.autoPots
+  AP.itemMeta = {}
+  AP.found = nil
+  AP.openPanel()
+`;
+
+SCENES['auto-pots-food'] = ['/ff bank', AUTO_POTS_BASE + `
+  AP.selectTab("food")
+`, 'client.ns.autoPots.frame'];
+
+SCENES['auto-pots-mana'] = ['/ff bank', AUTO_POTS_BASE + `
+  AP.selectTab("mana")
+`, 'client.ns.autoPots.frame'];
+
+SCENES['auto-pots-bandage'] = ['/ff bank', AUTO_POTS_BASE + `
+  AP.selectTab("bandage")
+`, 'client.ns.autoPots.frame'];
+
+SCENES['auto-pots-utility'] = ['/ff bank', AUTO_POTS_BASE + `
+  AP.selectTab("utility")
+`, 'client.ns.autoPots.frame'];

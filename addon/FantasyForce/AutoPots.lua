@@ -37,6 +37,8 @@ local AP = {
   castCdUntil = {}, -- [bucket key] = GetTime() when a cast-tracked fallback cooldown ends
   lastCastAt = 0, -- GetTime() of the player's most recent UNIT_SPELLCAST_SUCCEEDED
   lastDrop = nil, -- { key, dur, at } for a CHAINS item whose count just fell before cast event
+  itemMeta = {}, -- [itemId] = cached food/drink/buff/combo/bg classification from tooltip + spell desc
+  skippedBuff = {}, -- [slotKey] = true when Food/Drink skipped buff items and found no plain alternative
   timerGen = 0,
 }
 ns.autoPots = AP
@@ -232,11 +234,11 @@ local SLOTS = {
     key = "heal", macro = "FF Heal", label = "Heal", conjured = "Stone",
     empty = function() return "potion" end,
     list = {
-      item("Major Healthstone", { 19013, 19012, 9421 }, "conjured", { core = true }),
-      item("Greater Healthstone", { 19011, 19010, 5510 }, "conjured"),
-      item("Healthstone", { 19009, 19008, 5509 }, "conjured"),
-      item("Lesser Healthstone", { 19007, 19006, 5511 }, "conjured"),
-      item("Minor Healthstone", { 19005, 19004, 5512 }, "conjured"),
+      item("Major Healthstone", { 19013, 19012, 9421 }, "conjured", { core = true, free = true }),
+      item("Greater Healthstone", { 19011, 19010, 5510 }, "conjured", { free = true }),
+      item("Healthstone", { 19009, 19008, 5509 }, "conjured", { free = true }),
+      item("Lesser Healthstone", { 19007, 19006, 5511 }, "conjured", { free = true }),
+      item("Minor Healthstone", { 19005, 19004, 5512 }, "conjured", { free = true }),
       item("Whipper Root Tuber", 11951, "conjured"),
       item("Night Dragon's Breath", 11952, "conjured", { off = true }),
       spell("Rapid Regeneration", { racial = true }),
@@ -248,14 +250,19 @@ local SLOTS = {
       spell("Cannibalize", { off = true, racial = true }),
       item("Major Healing Draught", 17348, "potion", { bg = true }),
       item("Superior Healing Draught", 17349, "potion", { bg = true }),
+      item("Major Discolored Healing Potion", 241650, "potion"),
       item("Major Healing Potion", 13446, "potion", { core = true }),
       item("Combat Healing Potion", 18839, "potion"),
       item("Superior Healing Potion", 3928, "potion"),
+      item("Superior Discolored Healing Potion", 247242, "potion"),
       item("Greater Healing Potion", 1710, "potion"),
+      item("Greater Discolored Healing Potion", 247241, "potion"),
       item("Wildvine Potion", 9144, "potion"),
       item("Healing Potion", 929, "potion"),
+      item("Discolored Healing Potion", 247240, "potion"),
       item("Discolored Healing Potion", 4596, "potion"),
       item("Lesser Healing Potion", 858, "potion"),
+      item("Lesser Discolored Healing Potion", 247239, "potion"),
       item("Minor Healing Potion", 118, "potion"),
       item("Major Rejuvenation Potion", 18253, "potion", { off = true }),
       item("Minor Rejuvenation Potion", 2456, "potion", { off = true }),
@@ -265,10 +272,10 @@ local SLOTS = {
     key = "mana", macro = "FF Mana", label = "Mana", conjured = "Gem/Rune",
     empty = function(class) return class == "MAGE" and "conjured" or "potion" end,
     list = {
-      item("Mana Ruby", 8008, "conjured", { core = true, class = "MAGE" }),
-      item("Mana Citrine", 8007, "conjured", { core = true, class = "MAGE" }),
-      item("Mana Jade", 5513, "conjured", { core = true, class = "MAGE" }),
-      item("Mana Agate", 5514, "conjured", { core = true, class = "MAGE" }),
+      item("Mana Ruby", 8008, "conjured", { core = true, class = "MAGE", free = true }),
+      item("Mana Citrine", 8007, "conjured", { core = true, class = "MAGE", free = true }),
+      item("Mana Jade", 5513, "conjured", { core = true, class = "MAGE", free = true }),
+      item("Mana Agate", 5514, "conjured", { core = true, class = "MAGE", free = true }),
       item("Demonic Rune", 12662, "conjured", { core = true }),
       item("Dark Rune", 20520, "conjured", { core = true }),
       item("Night Dragon's Breath", 11952, "conjured", { off = true }),
@@ -283,6 +290,8 @@ local SLOTS = {
       item("Minor Mana Potion", 2455, "potion"),
       item("Major Rejuvenation Potion", 18253, "potion", { off = true }),
       item("Minor Rejuvenation Potion", 2456, "potion", { off = true }),
+      item("Greater Dreamless Sleep Potion", 20002, "potion", { off = true }),
+      item("Dreamless Sleep Potion", 12190, "potion", { off = true }),
       spell("Evocation", { off = true }),
       spell("Innervate", { off = true, self = true }),
     },
@@ -296,6 +305,8 @@ local SLOTS = {
       item("Warsong Gulch Runecloth Bandage", 19066, "bandage", { bg = "WSG" }),
       item("Defiler's Runecloth Bandage", 20234, "bandage", { bg = "AB" }),
       item("Highlander's Runecloth Bandage", 20243, "bandage", { bg = "AB" }),
+      item("Dense Runecloth Bandage", 232433, "bandage"),
+      item("Crystal Infused Bandage", 23684, "bandage"),
       item("Heavy Runecloth Bandage", 14530, "bandage", { core = true }),
       item("Runecloth Bandage", 14529, "bandage", { core = true }),
       item("Heavy Mageweave Bandage", 8545, "bandage"),
@@ -312,44 +323,44 @@ local SLOTS = {
     key = "food", macro = "FF Food", label = "Food", bagKind = "food",
     empty = function() return "food" end,
     list = {
-      item("Conjured Cinnamon Roll", 22895, "food", { core = true }),
-      item("Conjured Sweet Roll", 8076, "food"),
-      item("Conjured Sourdough", 8075, "food"),
-      item("Conjured Pumpernickel", 1487, "food"),
-      item("Conjured Rye", 1114, "food"),
-      item("Conjured Bread", 1113, "food"),
-      item("Conjured Muffin", 5349, "food"),
-      item("Alterac Swiss", 8932, "food"),
-      item("Deep Fried Plantains", 8953, "food"),
-      item("Roasted Quail", 8952, "food", { core = true }),
-      item("Spinefin Halibut", 8957, "food"),
-      item("Homemade Cherry Pie", 8950, "food"),
-      item("Cured Ham Steak", 4599, "food"),
-      item("Soft Banana Bread", 4601, "food"),
-      item("Wild Hog Shank", 3771, "food"),
-      item("Mulgore Spice Bread", 4544, "food"),
-      item("Moist Cornbread", 4542, "food"),
-      item("Freshly Baked Bread", 4541, "food"),
-      item("Tough Hunk of Bread", 4540, "food"),
+      item("Conjured Cinnamon Roll", 22895, "food", { core = true, conjured = true, tier = 65 }),
+      item("Conjured Sweet Roll", 8076, "food", { conjured = true, tier = 55 }),
+      item("Conjured Sourdough", 8075, "food", { conjured = true, tier = 45 }),
+      item("Conjured Pumpernickel", 1487, "food", { conjured = true, tier = 35 }),
+      item("Conjured Rye", 1114, "food", { conjured = true, tier = 25 }),
+      item("Conjured Bread", 1113, "food", { conjured = true, tier = 15 }),
+      item("Conjured Muffin", 5349, "food", { conjured = true, tier = 5 }),
+      item("Alterac Swiss", 8932, "food", { tier = 55 }),
+      item("Deep Fried Plantains", 8953, "food", { tier = 55 }),
+      item("Roasted Quail", 8952, "food", { core = true, tier = 55 }),
+      item("Spinefin Halibut", 8957, "food", { tier = 55 }),
+      item("Homemade Cherry Pie", 8950, "food", { tier = 55 }),
+      item("Cured Ham Steak", 4599, "food", { tier = 45 }),
+      item("Soft Banana Bread", 4601, "food", { tier = 45 }),
+      item("Wild Hog Shank", 3771, "food", { tier = 35 }),
+      item("Mulgore Spice Bread", 4544, "food", { tier = 25 }),
+      item("Moist Cornbread", 4542, "food", { tier = 15 }),
+      item("Freshly Baked Bread", 4541, "food", { tier = 10 }),
+      item("Tough Hunk of Bread", 4540, "food", { tier = 5 }),
     },
   },
   {
     key = "drink", macro = "FF Drink", label = "Drink", bagKind = "drink",
     empty = function() return "drink" end,
     list = {
-      item("Conjured Crystal Water", 8079, "drink", { core = true }),
-      item("Conjured Sparkling Water", 8078, "drink"),
-      item("Conjured Mineral Water", 8077, "drink"),
-      item("Conjured Spring Water", 3772, "drink"),
-      item("Conjured Purified Water", 2136, "drink"),
-      item("Conjured Fresh Water", 2288, "drink"),
-      item("Conjured Water", 5350, "drink"),
-      item("Morning Glory Dew", 8766, "drink", { core = true }),
-      item("Moonberry Juice", 1645, "drink"),
-      item("Sweet Nectar", 1708, "drink"),
-      item("Melon Juice", 1205, "drink"),
-      item("Ice Cold Milk", 1179, "drink"),
-      item("Refreshing Spring Water", 159, "drink"),
+      item("Conjured Crystal Water", 8079, "drink", { core = true, conjured = true, tier = 65 }),
+      item("Conjured Sparkling Water", 8078, "drink", { conjured = true, tier = 55 }),
+      item("Conjured Mineral Water", 8077, "drink", { conjured = true, tier = 45 }),
+      item("Conjured Spring Water", 3772, "drink", { conjured = true, tier = 35 }),
+      item("Conjured Purified Water", 2136, "drink", { conjured = true, tier = 25 }),
+      item("Conjured Fresh Water", 2288, "drink", { conjured = true, tier = 15 }),
+      item("Conjured Water", 5350, "drink", { conjured = true, tier = 5 }),
+      item("Morning Glory Dew", 8766, "drink", { core = true, tier = 55 }),
+      item("Moonberry Juice", 1645, "drink", { tier = 45 }),
+      item("Sweet Nectar", 1708, "drink", { tier = 35 }),
+      item("Melon Juice", 1205, "drink", { tier = 25 }),
+      item("Ice Cold Milk", 1179, "drink", { tier = 15 }),
+      item("Refreshing Spring Water", 159, "drink", { tier = 5 }),
     },
   },
   {
@@ -361,12 +372,19 @@ local SLOTS = {
       item("Limited Invulnerability Potion", 3387, "potion", { core = true }),
       item("Swiftness Potion", 2459, "potion", { core = true }),
       item("Restorative Potion", 9030, "potion"),
+      item("Purification Potion", 13462, "potion"),
+      item("Greater Stoneshield Potion", 13455, "potion"),
+      item("Magic Resistance Potion", 9036, "potion"),
       item("Invisibility Potion", 9172, "potion"),
       item("Lesser Invisibility Potion", 3823, "potion"),
       item("Mighty Rage Potion", 13442, "potion", { core = true, class = "WARRIOR" }),
+      item("Major Spellblasting Potion", 250937, "potion", { off = true }),
+      item("Major Frenzy Potion", 250943, "potion", { off = true }),
+      item("Major Mender's Potion", 250949, "potion", { off = true }),
       item("Thistle Tea", 7676, "tea", { core = true, class = "ROGUE" }),
       item("Elixir of Poison Resistance", 3386, "cleanse"),
       item("Powerful Anti-Venom", 19440, "antivenom"),
+      item("Potent Anti-Venom", 255715, "antivenom"),
       item("Strong Anti-Venom", 6453, "antivenom"),
       item("Anti-Venom", 6452, "antivenom"),
       item("Greater Fire Protection Potion", 13457, "potion"),
@@ -493,12 +511,36 @@ end
 
 -- Bandages: only ever yourself, or a friend you're targeting first.
 function AP.selfOnly() return cfgOf("bandage").selfOnly ~= false end
+function AP.mouseover() return cfgOf("bandage").mouseover == true end
 -- Food or drink found in the bags when nothing on the list is carried (per slot: "food" or "drink").
 function AP.autoDetect(slotKey)
   local c = cfgOf(slotKey or AP.tab)
   if type(c.autoDetectBag) == "boolean" then return c.autoDetectBag end
   return c.autoDetectBagFood ~= false
 end
+
+local ORDER_MODES = { "best", "weakest" }
+local BAG_ORDER_MODES = { "best", "weakest", "smallest" }
+function AP.orderModes(slotKey)
+  if slotKey == "utility" then return nil end
+  if slotKey == "food" or slotKey == "drink" then return BAG_ORDER_MODES end
+  return ORDER_MODES
+end
+function AP.pickOrder(slotKey)
+  local modes = AP.orderModes(slotKey)
+  if not modes then return "best" end
+  local v = cfgOf(slotKey).pickOrder
+  for _, m in ipairs(modes) do if v == m then return v end end
+  return "best"
+end
+function AP.swapOnCd(slotKey) return cfgOf(slotKey).swapOnCd ~= false end
+function AP.stopCast(slotKey) return cfgOf(slotKey).stopCast == true end
+function AP.combatOnly(slotKey) return cfgOf(slotKey).combatOnly == true end
+function AP.useBg(slotKey) return cfgOf(slotKey).useBg ~= false end
+function AP.chainBucket(slotKey) return cfgOf(slotKey).chain ~= false end
+function AP.ignoreBuff(slotKey) return cfgOf(slotKey or AP.tab).ignoreBuff ~= false end
+function AP.preferConjured(slotKey) return cfgOf(slotKey or AP.tab).preferConjured ~= false end
+function AP.ignoreCombo(slotKey) return cfgOf(slotKey or AP.tab).ignoreCombo == true end
 
 -- The third bucket's modifier.
 local function thirdModifier(mod) return mod == "alt" and "shift" or "alt" end
@@ -557,6 +599,237 @@ function AP.defFor(slotKey, id)
   end
 end
 
+-- ------------------------------------------------------------------ food/drink --
+
+-- Known buff foods & drinks (Classic + WoW Forever Cooking catalogue), fallback when tooltip isn't cached yet.
+local BUFF_FOOD = {}
+for _, name in ipairs({
+  "Smoked Desert Dumplings", "Grilled Squid", "Nightfin Soup", "Poached Sunscale Salmon",
+  "Runn Tum Tuber Surprise", "Dirge's Kickin' Chimaerok Chops", "Tender Wolf Steak", "Monster Omelet",
+  "Mightfish Steak", "Hot Smoked Bass", "Sagefish Delight", "Smoked Sagefish", "Dragonbreath Chili",
+  "Spider Sausage", "Roast Raptor", "Carrion Surprise", "Jungle Stew", "Soothing Turtle Bisque",
+  "Heavy Crocolisk Stew", "Hot Lion Chops", "Curiously Tasty Omelet", "Heavy Kodo Stew",
+  "Giant Clam Scorcho", "Goldthorn Tea", "Lean Wolf Steak", "Barbecued Buzzard Wing",
+  "Savory Deviate Delight", "Savory Whimsyfin Delight", "Blessed Sunfruit", "Blessed Sunfruit Juice",
+  "Baked Salmon", "Lobster Stew", "Steaming Stag Steak", "Bear Bruscitti", "Swiftstrike Steak",
+  "Flank au Poivre", "Savory Stag Sliders", "Bear Brisket", "Plain Ol' Paletusk", "Bat Hachee",
+  "Prehistoric Pulled Raptor", "Soaring Pamplona", "Raptor Rouladen", "Raging Raptor Ribs",
+  "Twice-Spiced Raptor Slice", "Tasty Raptor Bites", "Clam Linguine", "Savory Turtle Stew",
+  "Giant Scrambled Eggs", "Breakfast Omelette", "Skywall Souffle", "Briny Seafood Stew",
+  "Plated Armorfish", "Sweetpaw Jam", "Peace Tea", "Royal Tea", "Root Tea", "Triage Tea",
+  "Sunny Tea", "Sage's Tea", "Venomous Smoothie", "Slimy Smoothie", "Mrrggl Smrrthle",
+  "Calcified Smoothie", "Spicy Smoothie", "Wicked Smoothie", "Redridge Goulash", "Seasoned Wolf Kabob",
+  "Goretusk Liver Pie", "Westfall Stew", "Murloc Fin Soup", "Beer Basted Boar Ribs",
+  "Cooked Glossy Mightfish", "Undermine Clam Chowder", "Spiced Chili Crab", "Hot Wolf Ribs",
+  "Tasty Lion Steak", "Big Bear Steak", "Blood Sausage", "Dry Pork Ribs", "Lean Venison",
+  "Succulent Pork Ribs", "Cooked Crab Claw", "Crispy Bat Wing", "Strider Stew", "Crab Cake",
+  "Boiled Clams", "Herb Baked Egg", "Roasted Kodo Meat", "Clam Chowder", "Crispy Lizard Tail",
+  "Goblin Deviled Clams", "Gooey Spider Cake", "Coyote Steak", "Crocolisk Steak", "Crocolisk Gumbo",
+  "Spiced Wolf Meat", "Roasted Boar Meat", "Smoked Bear Meat", "Brilliant Smallfish",
+  "Slitherskin Mackerel", "Longjaw Mud Snapper", "Mithril Headed Trout", "Rainbow Fin Albacore",
+  "Spotted Yellowtail",
+}) do BUFF_FOOD[name:lower()] = true end
+
+local ALCOHOL_NAMES = {}
+for _, name in ipairs({
+  "Rumsey Rum", "Rumsey Rum Light", "Rumsey Rum Dark", "Rumsey Rum Black Label",
+  "Gordok Green Grog", "Kreeg's Stout Beatdown", "Dwarven Stout", "Skin of Dwarven Stout",
+  "Rhapsody Malt", "Thunder Ale", "Junglevine Wine", "Cuergo's Gold", "Cuergo's Gold with Worm",
+  "Flagon of Mead", "Jug of Bourbon", "Cherry Grog", "Southshore Stout",
+  "Darkmoon Special Reserve", "Holiday Spirits", "Winter Veil Egg Nog",
+}) do ALCOHOL_NAMES[name:lower()] = true end
+
+local NON_FOOD_NAMES = {
+  ["savory deviate delight"] = true,
+  ["savory whimsyfin delight"] = true,
+  ["noggenfogger elixir"] = true,
+  ["winterfall firewater"] = true,
+}
+
+local COMBO_FOOD = {}
+for _, name in ipairs({
+  "Enriched Manna Biscuit", "Alterac Manna Biscuit", "Conjured Mana Strudel",
+  "Conjured Mana Biscuit", "Conjured Mana Cake", "Conjured Mana Pie", "Conjured Mana Bun",
+}) do COMBO_FOOD[name:lower()] = true end
+
+local BUFF_WORDS = {
+  "well fed", "spend at least", "stamina", "spirit", "intellect", "agility", "strength",
+  "attack power", "spell power", "spell damage", "healing", "critical", "crit ", "hit chance",
+  "chance to hit", "dodge", "parry", "defense", "armor", "resistance", "all stats", "all attributes",
+  "mana every", "health every", "mana per 5", "health per 5", "mp5", "hp5",
+  "increases", "increase your", "increased by", "bonus ", "gain ", "grants ",
+  "for 5 min", "for 10 min", "for 15 min", "for 20 min", "for 30 min", "for 60 min", "for 1 hour",
+  "transforms", "belch flame", "fire damage", "swim speed", "run speed", "movement speed",
+  "underwater breathing", "stealth detection", "chance on hit", "chance when",
+}
+
+local function readItemTooltipLines(itemId)
+  if type(C_TooltipInfo) == "table" and type(C_TooltipInfo.GetItemByID) == "function" then
+    local data = try(C_TooltipInfo.GetItemByID, itemId)
+    if data and not hidden(data) and type(data) == "table" and type(data.lines) == "table" and not hidden(data.lines) then
+      local out = {}
+      for i = 1, #data.lines do
+        local ln = data.lines[i]
+        if type(ln) == "table" and not hidden(ln) and not hidden(ln.leftText) then
+          local txt = str(ln.leftText)
+          if txt ~= "" then out[#out + 1] = txt end
+        end
+      end
+      if #out >= 2 then return out end
+    end
+  end
+  local tip = AP._scanTip
+  if not tip then
+    local ok, f = pcall(CreateFrame, "GameTooltip", "FantasyForceAutoPotsScanTip", UIParent, "GameTooltipTemplate")
+    if not ok or not f then return nil end
+    tip, AP._scanTip = f, f
+  end
+  try(tip.SetOwner, tip, UIParent, "ANCHOR_NONE")
+  try(tip.ClearLines, tip)
+  local populated = false
+  if type(tip.SetItemByID) == "function" then
+    populated = pcall(tip.SetItemByID, tip, itemId)
+  end
+  if not populated and type(tip.SetHyperlink) == "function" then
+    pcall(tip.SetHyperlink, tip, "item:" .. tostring(itemId))
+  end
+  local n = safeNum(try(tip.NumLines, tip), 0)
+  if n < 2 then return nil end
+  local out = {}
+  for i = 1, n do
+    local fs = _G["FantasyForceAutoPotsScanTipTextLeft" .. i]
+    if fs then
+      local raw = try(fs.GetText, fs)
+      if not hidden(raw) then
+        local txt = str(raw)
+        if txt ~= "" then out[#out + 1] = txt end
+      end
+    end
+  end
+  return #out >= 2 and out or nil
+end
+
+local function clearUncachedMeta()
+  for id, m in pairs(AP.itemMeta) do
+    if type(m) == "table" and m.uncached then AP.itemMeta[id] = nil end
+  end
+end
+
+-- Classifies a bag/listed item as food, drink, or combo (both), plus buffs/conjured/bg flags; cached per itemId.
+-- Returns nil for non-food/drink items (including alcohol and non-restorative toys).
+function AP.foodInfo(it)
+  local id = it and it.itemId
+  if not id then return nil end
+  local cached = AP.itemMeta[id]
+  if cached ~= nil then return cached ~= false and cached or nil end
+  local _, _, _, _, _, classID, subclassID = try((type(C_Item) == "table" and C_Item.GetItemInfoInstant) or GetItemInfoInstant, id)
+  local isFoodClass = safeNum(classID, -1) == 0 and safeNum(subclassID, -1) == 5
+  local does = str(it.useSpell):lower()
+  if does == "" then
+    local sp = try((type(C_Item) == "table" and C_Item.GetItemSpell) or GetItemSpell, id)
+    if not hidden(sp) then does = str(sp):lower() end
+  end
+  local name = str(it.name):lower()
+  if ALCOHOL_NAMES[name] or NON_FOOD_NAMES[name] or does:find("alcohol", 1, true) then
+    AP.itemMeta[id] = false
+    return nil
+  end
+  local tipLines = readItemTooltipLines(id)
+  local tipParts, hasUseTip = {}, false
+  if tipLines then
+    for i = 2, #tipLines do
+      local low = tipLines[i]:lower()
+      tipParts[#tipParts + 1] = low
+      if low:find("use:", 1, true) or low:find("restores", 1, true) or low:find("while eating", 1, true) or low:find("while drinking", 1, true) then
+        hasUseTip = true
+      end
+    end
+  end
+  local _, spellID = try((type(C_Item) == "table" and C_Item.GetItemSpell) or GetItemSpell, id)
+  spellID = safeNum(spellID, 0)
+  local says = ""
+  if spellID > 0 then
+    local desc = try((type(C_Spell) == "table" and C_Spell.GetSpellDescription) or GetSpellDescription, spellID)
+    if not hidden(desc) then says = str(desc):lower() end
+  end
+  local body = concat(tipParts, "\n")
+  if says ~= "" then body = body ~= "" and (body .. "\n" .. says) or says end
+  if body:find("alcoholic", 1, true) or body:find("drunk", 1, true) or body:find("inebriat", 1, true) or body:find("tipsy", 1, true) then
+    AP.itemMeta[id] = false
+    return nil
+  end
+
+  local plainBody = body:gsub("restores?%s+[%d,%.%%]+%s+%a+%s+per%s+%d+", "")
+    :gsub("restores?%s+[%d,%.%%]+%s+%a+%s+every%s+%d+", "")
+  local restoresHealth = plainBody:find("restores?%s+[%d,%.%%]+%s*%a*%s*health") ~= nil
+    or plainBody:find("restores health", 1, true) ~= nil
+    or plainBody:find("health over", 1, true) ~= nil
+    or plainBody:find("while eating", 1, true) ~= nil
+  local restoresMana = plainBody:find("restores?%s+[%d,%.%%]+%s*%a*%s*mana") ~= nil
+    or plainBody:find("and%s+[%d,%.%%]+%s*%a*%s*mana") ~= nil
+    or plainBody:find("restores mana", 1, true) ~= nil
+    or plainBody:find("mana over", 1, true) ~= nil
+    or plainBody:find("while drinking", 1, true) ~= nil
+
+  local isFood, isDrink = false, false
+  if hasUseTip then
+    isFood, isDrink = restoresHealth, restoresMana
+    if not isFood and not isDrink then
+      AP.itemMeta[id] = false
+      return nil
+    end
+  else
+    if COMBO_FOOD[name] or (restoresHealth and restoresMana) then
+      isFood, isDrink = true, true
+    elseif does == "drink" then
+      isDrink = true
+    elseif does == "food" or does == "refreshment" then
+      isFood = true
+    elseif isFoodClass then
+      isFood = true
+      for _, w in ipairs({ "water", "juice", "milk", "nectar", "dew", "drink", "tea", "smoothie" }) do
+        if name:find(w, 1, true) then isFood, isDrink = false, true end
+      end
+    end
+    if not isFood and not isDrink then
+      AP.itemMeta[id] = false
+      return nil
+    end
+  end
+
+  local buffs = BUFF_FOOD[name] and true or false
+  if not buffs and body ~= "" then
+    for _, w in ipairs(BUFF_WORDS) do
+      if body:find(w, 1, true) then buffs = true break end
+    end
+  end
+  local conjured = (body:find("conjured item", 1, true) ~= nil) or (name:find("^conjured ") ~= nil)
+  local bg
+  if body:find("alterac valley", 1, true) then bg = "AV"
+  elseif body:find("warsong gulch", 1, true) then bg = "WSG"
+  elseif body:find("arathi basin", 1, true) then bg = "AB"
+  elseif body:find("only usable in battleground", 1, true) or body:find("in battlegrounds", 1, true) then bg = true end
+
+  local combo = (isFood and isDrink) or (COMBO_FOOD[name] and true or false)
+  if combo then isFood, isDrink = true, true end
+  local info = {
+    kind = isFood and "food" or "drink",
+    food = isFood, drink = isDrink, combo = combo,
+    buffs = buffs, conjured = conjured, bg = bg,
+    uncached = (not hasUseTip and says == ""),
+  }
+  AP.itemMeta[id] = info
+  return info
+end
+
+-- "food" or "drink" for a carried thing that's plainly one (it = A.bagUseItems's: { name, itemId, useSpell }), and
+-- whether it buffs too; nil for anything else (strong drink included).
+function AP.foodKind(it)
+  local info = AP.foodInfo(it)
+  if not info then return nil end
+  return info.kind, info.buffs, info
+end
+
 -- ------------------------------------------------------------------ entries --
 
 -- What the character can do with def right now: { def, key, name, bucket, enabled, count, steps = { { id or spell,
@@ -575,12 +848,31 @@ local function entryOf(slotKey, def, inBG, map)
         e.count = e.count + n
         local need = levelNeeded(id)
         if need then e.why = "Level " .. need
-        else e.steps[#e.steps + 1] = { id = id, cd = AP.itemCooldownLeft(id, slotKey, def.bucket) } end
+        else e.steps[#e.steps + 1] = { id = id, cd = AP.itemCooldownLeft(id, slotKey, def.bucket), bg = def.bg, free = def.free } end
       end
     end
-    if def.bg and (not inBG or (type(def.bg) == "string" and map and map ~= def.bg)) then
-      e.why = "BG only"
-      e.steps = {}
+    if def.bg then
+      if not AP.useBg(slotKey) then
+        e.why = "BG off"
+        e.steps = {}
+      elseif not inBG or (type(def.bg) == "string" and map and map ~= def.bg) then
+        e.why = "BG only"
+        e.steps = {}
+      end
+    end
+    if (slotKey == "food" or slotKey == "drink") and not def.custom and #e.steps > 0 then
+      local info = AP.foodInfo({ itemId = e.steps[1].id, name = def.name })
+      if info then
+        e.info = info
+        if info.buffs and AP.ignoreBuff(slotKey) then
+          e.why = slotKey == "drink" and "Buff drink" or "Buff food"
+          e.skippedBuff = true
+          e.steps = {}
+        elseif info.combo and AP.ignoreCombo(slotKey) then
+          e.why = "Combo"
+          e.steps = {}
+        end
+      end
     end
   end
   e.available = #e.steps > 0
@@ -614,13 +906,29 @@ end
 
 -- The buckets with something enabled and usable now, in order: { key, cd, chain, steps }. In one, what's ready goes
 -- before what isn't (a shared cooldown says the same of them all, and changes nothing).
-local function bucketsOf(entries)
+local function orderStepsWeakest(steps)
+  local bg, free, reg = {}, {}, {}
+  for _, s in ipairs(steps) do
+    if s.bg then bg[#bg + 1] = s
+    elseif s.free then free[#free + 1] = s
+    else reg[#reg + 1] = s end
+  end
+  local out = {}
+  for _, grp in ipairs({ bg, free, reg }) do
+    for i = #grp, 1, -1 do out[#out + 1] = grp[i] end
+  end
+  return out
+end
+
+local function bucketsOf(slotKey, entries)
   local out, byKey = {}, {}
+  local weakest = AP.pickOrder(slotKey) == "weakest"
+  local allowChain = slotKey ~= "utility" or AP.chainBucket(slotKey)
   for _, e in ipairs(entries) do
     if e.enabled and e.available then
       local b = byKey[e.bucket]
       if not b then
-        b = { key = e.bucket, chain = CHAINS[e.bucket], ready = {}, waiting = {} }
+        b = { key = e.bucket, chain = CHAINS[e.bucket] and allowChain or false, ready = {}, waiting = {} }
         byKey[e.bucket] = b
         out[#out + 1] = b
       end
@@ -629,6 +937,10 @@ local function bucketsOf(entries)
     end
   end
   for _, b in ipairs(out) do
+    if weakest and CHAINS[b.key] then
+      b.ready = orderStepsWeakest(b.ready)
+      b.waiting = orderStepsWeakest(b.waiting)
+    end
     b.steps = b.ready
     for _, s in ipairs(b.waiting) do insert(b.steps, s) end
   end
@@ -657,84 +969,149 @@ local function fallbackStep(slot, entries)
       if not e.spell and not e.def.bg and ok(e) then return { id = e.def.ids[1] } end
     end
   end
-  return find(function(e) return e.enabled and e.bucket == want end) or find(function(e) return e.enabled end)
+  return find(function(e) return e.enabled and e.def.core and e.bucket == want end)
+    or find(function(e) return e.enabled and e.bucket == want end)
+    or find(function(e) return e.enabled end)
     or find(function() return true end)
 end
 
--- Food that also buffs is saved for when it's wanted: by name (Classic's), and by what its spell says it does.
-local BUFF_FOOD = {}
-for _, name in ipairs({ "Smoked Desert Dumplings", "Grilled Squid", "Nightfin Soup", "Poached Sunscale Salmon",
-  "Runn Tum Tuber Surprise", "Dirge's Kickin' Chimaerok Chops", "Tender Wolf Steak", "Monster Omelet", "Mightfish Steak",
-  "Hot Smoked Bass", "Sagefish Delight", "Smoked Sagefish", "Dragonbreath Chili", "Spider Sausage", "Roast Raptor",
-  "Carrion Surprise", "Jungle Stew", "Soothing Turtle Bisque", "Heavy Crocolisk Stew", "Hot Lion Chops", "Curiously Tasty Omelet",
-  "Heavy Kodo Stew", "Giant Clam Scorcho", "Goldthorn Tea", "Lean Wolf Steak", "Barbecued Buzzard Wing",
-  "Savory Deviate Delight", "Blessed Sunfruit", "Blessed Sunfruit Juice" }) do BUFF_FOOD[name:lower()] = true end
-local BUFF_WORDS = { "well fed", "stamina", "spirit", "intellect", "agility", "strength", "attack power", "spell power",
-  "mana every", "health every", "mana per 5", "health per 5", "increases" }
 
--- "food" or "drink" for a carried thing that's plainly one (it = A.bagUseItems's: { name, itemId, useSpell }), and
--- whether it buffs too; nil for anything else (strong drink included).
-function AP.foodKind(it)
-  local _, _, _, _, _, classID, subclassID = try((type(C_Item) == "table" and C_Item.GetItemInfoInstant) or GetItemInfoInstant, it.itemId)
-  local isFood = safeNum(classID, -1) == 0 and safeNum(subclassID, -1) == 5
-  local does, name = str(it.useSpell):lower(), str(it.name):lower()
-  local kind
-  if does == "drink" then kind = "drink"
-  elseif does == "food" or does == "refreshment" then kind = "food"
-  elseif isFood and not does:find("alcohol", 1, true) then
-    kind = "food"
-    for _, w in ipairs({ "water", "juice", "milk", "nectar", "dew", "drink" }) do
-      if name:find(w, 1, true) then kind = "drink" end
-    end
-  end
-  if not kind then return nil end
-  if BUFF_FOOD[name] then return kind, true end
-  local _, spellID = try((type(C_Item) == "table" and C_Item.GetItemSpell) or GetItemSpell, it.itemId)
-  spellID = safeNum(spellID, 0)
-  local says = str(try((type(C_Spell) == "table" and C_Spell.GetSpellDescription) or GetSpellDescription, spellID)):lower()
-  for _, w in ipairs(BUFF_WORDS) do
-    if says:find(w, 1, true) then return kind, true end
-  end
-  return kind, false
-end
 
--- The best plain food and drink in the bags that the Food and Drink lists haven't got, by item level:
--- { food = item id, drink = item id }. Kept (AP.found) until the bags or the settings change.
-local function foundInBags()
+
+
+
+
+
+
+
+
+
+
+
+-- Cached classified bag food/drink items not already on the Food or Drink lists.
+local function bagFoodItems()
   if AP.found then return AP.found end
-  local best, levels, listed = {}, {}, {}
-  AP.found = best
+  local out, listed = {}, {}
+  AP.found = out
   for _, slotKey in ipairs({ "food", "drink" }) do
     for _, d in ipairs(ordered(slotKey)) do
       for _, id in ipairs(d.ids) do listed[id] = true end
     end
   end
-  for _, it in ipairs(A.bagUseItems()) do
-    local kind, buffs = AP.foodKind(it)
-    if kind and not buffs and not listed[it.itemId] and not levelNeeded(it.itemId) then
-      local _, _, _, ilvl = x.itemInfo(it.itemId)
-      ilvl = safeNum(ilvl, 0)
-      if not best[kind] or ilvl > levels[kind] then best[kind], levels[kind] = it.itemId, ilvl end
+  for i, it in ipairs(A.bagUseItems()) do
+    if not listed[it.itemId] and not levelNeeded(it.itemId) then
+      local info = AP.foodInfo(it)
+      if info then
+        local _, _, _, ilvl = x.itemInfo(it.itemId)
+        out[#out + 1] = {
+          id = it.itemId, info = info, ilvl = safeNum(ilvl, 0),
+          count = AP.itemCount(it.itemId), idx = 10000 + i,
+        }
+      end
     end
   end
-  return best
+  return out
 end
 
--- Food or Drink slot: first ticked & carried item on its list, else the best plain matching one found in bags.
+local function betterBagCand(a, b, order, prefConj)
+  if a.bg ~= b.bg then return a.bg end
+  if prefConj and a.conjured ~= b.conjured then return a.conjured end
+  if order == "smallest" then
+    if a.count ~= b.count then return a.count < b.count end
+    if a.ilvl ~= b.ilvl then return a.ilvl < b.ilvl end
+  elseif order == "weakest" then
+    if a.ilvl ~= b.ilvl then return a.ilvl < b.ilvl end
+    if a.count ~= b.count then return a.count < b.count end
+  else
+    if a.ilvl ~= b.ilvl then return a.ilvl > b.ilvl end
+  end
+  return a.idx < b.idx
+end
+
+-- Food or Drink slot: ranks enabled carried items (plus bag-detected items when Find in bags is on) by tab options.
 local function bagPlan(plan, entries)
-  local kind = plan.slot.bagKind
-  local step
-  for _, e in ipairs(entries) do
-    if e.enabled and e.available then step = e.steps[1] break end
+  local slotKey, kind = plan.slot.key, plan.slot.bagKind
+  local order = AP.pickOrder(slotKey)
+  local prefConj = AP.preferConjured(slotKey)
+  local ignBuff = AP.ignoreBuff(slotKey)
+  local ignCombo = AP.ignoreCombo(slotKey)
+  local inBG, map = AP.battleground()
+  local sawBuff = false
+  local listedCands = {}
+  for idx, e in ipairs(entries) do
+    if e.skippedBuff then sawBuff = true end
+    if e.enabled and e.available then
+      local st = e.steps[1]
+      local _, _, _, ilvl = x.itemInfo(st.id)
+      ilvl = safeNum(ilvl, 0)
+      if ilvl <= 0 then ilvl = e.def.tier or 0 end
+      local info = e.info
+      local isConj = (e.def.conjured or (info and info.conjured)) and true or false
+      local isBg = (e.def.bg or (info and info.bg)) and true or false
+      listedCands[#listedCands + 1] = {
+        step = st, ilvl = ilvl, conjured = isConj, bg = isBg,
+        count = e.count > 0 and e.count or AP.itemCount(st.id), idx = idx,
+      }
+    end
   end
-  if not step and AP.autoDetect(plan.slot.key) then
-    local id = foundInBags()[kind]
-    if id then step = { id = id, cd = 0, found = true } end
+  local bagCands = {}
+  if AP.autoDetect(slotKey) then
+    for _, c in ipairs(bagFoodItems()) do
+      local info = c.info
+      if info[kind] then
+        local bgOk = not info.bg or (inBG and (type(info.bg) ~= "string" or not map or map == info.bg))
+        if bgOk then
+          if info.combo and ignCombo then
+            -- skipped by Ignore combo
+          elseif info.buffs and ignBuff then
+            sawBuff = true
+          else
+            bagCands[#bagCands + 1] = {
+              step = { id = c.id, cd = 0, found = true }, ilvl = c.ilvl,
+              conjured = info.conjured and true or false, bg = info.bg and true or false,
+              count = c.count, idx = c.idx,
+            }
+          end
+        end
+      end
+    end
   end
-  if step then plan.primary = { key = kind, steps = { step } }
+  local customOrder = #tableIn(cfgOf(slotKey), "order") > 0
+  local best
+  if customOrder and #listedCands > 0 then
+    if order == "smallest" then
+      for _, c in ipairs(listedCands) do
+        if not best or c.count < best.count then best = c end
+      end
+    elseif order == "weakest" then
+      best = listedCands[#listedCands]
+    else
+      best = listedCands[1]
+    end
+  else
+    for _, c in ipairs(listedCands) do
+      if not best or betterBagCand(c, best, order, prefConj) then best = c end
+    end
+    for _, c in ipairs(bagCands) do
+      if not best or betterBagCand(c, best, order, prefConj) then best = c end
+    end
+  end
+  AP.skippedBuff[slotKey] = (not best and sawBuff and ignBuff) and true or false
+  if best then plan.primary = { key = kind, steps = { best.step } }
   else plan.fallback = fallbackStep(plan.slot, entries) end
   return plan
 end
+
+
+
+
+
+
+
+
+
+
+
 
 -- What a macro does now: { primary, secondary, tertiary } (buckets, or nil), fallback (a step, with nothing usable),
 -- soonest (the seconds till the next of its cooldowns ends, or nil).
@@ -743,15 +1120,24 @@ function AP.plan(slotKey)
   local entries = AP.entries(slotKey)
   local plan = { slot = slot }
   if slot.bagKind then return bagPlan(plan, entries) end
-  local buckets = bucketsOf(entries)
-  for _, b in ipairs(buckets) do
-    for _, s in ipairs(b.steps) do
-      if s.cd > 0 then plan.soonest = min(plan.soonest or s.cd, s.cd) end
+  local buckets = bucketsOf(slotKey, entries)
+  local swap = AP.swapOnCd(slotKey)
+  if swap then
+    for _, b in ipairs(buckets) do
+      for _, s in ipairs(b.steps) do
+        if s.cd > 0 then plan.soonest = min(plan.soonest or s.cd, s.cd) end
+      end
     end
   end
-  plan.primary = take(buckets, true)
-  plan.secondary = take(buckets)
-  plan.tertiary = take(buckets)
+  if swap then
+    plan.primary = take(buckets, true)
+    plan.secondary = take(buckets)
+    plan.tertiary = take(buckets)
+  else
+    plan.primary = remove(buckets, 1)
+    plan.secondary = remove(buckets, 1)
+    plan.tertiary = remove(buckets, 1)
+  end
   if not plan.primary then plan.fallback = fallbackStep(slot, entries) end
   return plan
 end
@@ -777,6 +1163,12 @@ local function bodyWith(plan, n1, n2, n3, short)
   if s and mod ~= "none" then tip = "[mod:" .. mod .. "] " .. nameOf(s.steps[1]) .. "; " .. tip end
   if t then tip = "[mod:" .. alt .. "] " .. nameOf(t.steps[1]) .. "; " .. tip end
   local out = { "#showtooltip " .. tip }
+  if not plan.slot.bagKind and not plan.slot.targeted and AP.combatOnly(plan.slot.key) then
+    out[#out + 1] = "/stopmacro [nocombat]"
+  end
+  if not plan.slot.bagKind and AP.stopCast(plan.slot.key) then
+    out[#out + 1] = "/stopcasting"
+  end
   local function lines(bucket, n, conds)
     for i = 1, bucket and n or 0 do out[#out + 1] = useLine(bucket.steps[i], conds) end
   end
@@ -786,7 +1178,11 @@ local function bodyWith(plan, n1, n2, n3, short)
   end
   local backup = mod == "none" and { "btn:2" } or { "mod:" .. mod, "btn:2" }
   if plan.slot.targeted then
-    lines(p, n1, AP.selfOnly() and { "@player" } or { "@target,help,nodead", "@player" })
+    local conds = {}
+    if AP.mouseover() then conds[#conds + 1] = "@mouseover,help,nodead" end
+    if not AP.selfOnly() then conds[#conds + 1] = "@target,help,nodead" end
+    conds[#conds + 1] = "@player"
+    lines(p, n1, conds)
   elseif short then
     lines(s, n2, backup)
     if s then out[#out + 1] = mod == "none" and "/stopmacro [btn:2]" or ("/stopmacro [mod:" .. mod .. "][btn:2]") end
@@ -810,13 +1206,23 @@ function AP.body(slotKey, plan)
     return "#showtooltip " .. nameOf(step) .. "\n" .. useLine(step, {})
   end
   local function most(b) return b and (b.chain and #b.steps or 1) or 0 end
-  local n1, n2, n3 = most(plan.primary), min(1, most(plan.secondary)), min(1, most(plan.tertiary))
+  local m1, m2, m3 = most(plan.primary), most(plan.secondary), most(plan.tertiary)
   local function fits(a, b, c, short) return #bodyWith(plan, a, b, c, short) <= AP.LIMIT end
-  local short = plan.secondary and not fits(n1, n2, n3) or false
-  while n1 > 1 and not fits(n1, n2, n3, short) do n1 = n1 - 1 end
-  while n2 < most(plan.secondary) and fits(n1, n2 + 1, n3, short) do n2 = n2 + 1 end
-  while n3 < most(plan.tertiary) and fits(n1, n2, n3 + 1, short) do n3 = n3 + 1 end
-  return bodyWith(plan, n1, n2, n3, short)
+  local function pack(short)
+    local a, b, c = m1, min(1, m2), min(1, m3)
+    while a > 1 and not fits(a, b, c, short) do a = a - 1 end
+    while b < m2 and fits(a, b + 1, c, short) do b = b + 1 end
+    while c < m3 and fits(a, b, c + 1, short) do c = c + 1 end
+    return a, b, c
+  end
+  local a, b, c = pack(false)
+  if plan.secondary and (a < m1 or b < m2 or c < m3) then
+    local sa, sb, sc = pack(true)
+    if sa > a or (sa == a and (sb + sc) > (b + c)) then return bodyWith(plan, sa, sb, sc, true) end
+  end
+  return bodyWith(plan, a, b, c, false)
+
+
 end
 
 -- ------------------------------------------------------------ keeping it right --
@@ -876,6 +1282,7 @@ function AP.draw() end -- the panel's, below
 
 local function changed()
   AP.found, AP.message = nil, nil
+  clearUncachedMeta()
   AP.refresh()
   AP.draw()
 end
@@ -1022,8 +1429,65 @@ function AP.setSelfOnly(on)
   changed()
 end
 
+function AP.setMouseover(on)
+  cfgOf("bandage", true).mouseover = on and true or nil
+  changed()
+end
+
 function AP.setAutoDetect(on, slotKey)
   cfgOf(slotKey or AP.tab, true).autoDetectBag = on and true or false
+  changed()
+end
+
+function AP.setPickOrder(slotKey, mode)
+  local modes, ok = AP.orderModes(slotKey), false
+  for _, m in ipairs(modes or NONE) do ok = ok or m == mode end
+  cfgOf(slotKey, true).pickOrder = (ok and mode ~= "best") and mode or nil
+  changed()
+end
+
+function AP.setSwapOnCd(slotKey, on)
+  local c = cfgOf(slotKey, true)
+  if on then c.swapOnCd = nil else c.swapOnCd = false end
+  changed()
+end
+
+function AP.setStopCast(slotKey, on)
+  cfgOf(slotKey, true).stopCast = on and true or nil
+  changed()
+end
+
+function AP.setCombatOnly(slotKey, on)
+  cfgOf(slotKey, true).combatOnly = on and true or nil
+  changed()
+end
+
+function AP.setUseBg(slotKey, on)
+  local c = cfgOf(slotKey, true)
+  if on then c.useBg = nil else c.useBg = false end
+  changed()
+end
+
+function AP.setChainBucket(slotKey, on)
+  local c = cfgOf(slotKey, true)
+  if on then c.chain = nil else c.chain = false end
+  changed()
+end
+
+function AP.setIgnoreBuff(slotKey, on)
+  local c = cfgOf(slotKey or AP.tab, true)
+  if on then c.ignoreBuff = nil else c.ignoreBuff = false end
+  changed()
+end
+
+function AP.setPreferConjured(slotKey, on)
+  local c = cfgOf(slotKey or AP.tab, true)
+  if on then c.preferConjured = nil else c.preferConjured = false end
+  changed()
+end
+
+function AP.setIgnoreCombo(slotKey, on)
+  cfgOf(slotKey or AP.tab, true).ignoreCombo = on and true or nil
   changed()
 end
 
@@ -1064,7 +1528,7 @@ end
 -- /ff pots: a tab for each macro, what each of its keys does now, its things in order, and the macro itself.
 
 local ui = ns.ff.ui
-local W, PAD, ROW_H, ROWS, PICK_ROWS, PICK_W = 448, 10, 26, 8, 10, 256
+local W, PAD, ROW_H, ROWS, PICK_ROWS, PICK_W = 476, 10, 26, 8, 10, 256
 local INNER = W - 2 * PAD
 local RIM_ON, RIM_OFF = { 0.72, 0.56, 0.28, 0.92 }, { 0.38, 0.36, 0.34, 0.85 }
 local HOVER_FILL = { 0.66, 0.48, 0.15, 0.24, to = { 0.30, 0.22, 0.07, 0.06 }, across = true }
@@ -1076,6 +1540,8 @@ AP.tabs, AP.cells, AP.rows, AP.pickRows, AP.shown, AP.picks = {}, {}, {}, {}, {}
 
 local function cap(s) return (s:gsub("^%l", string.upper)) end
 local function modLabel(mod) return mod == "none" and "R-Click" or cap(mod) end
+local ORDER_LABELS = { best = "Best", weakest = "Weakest", smallest = "Smallest" }
+local function orderLabel(mode) return ORDER_LABELS[mode] or "Best" end
 
 local function clockText(sec)
   local s = floor(sec + 0.99)
@@ -1162,6 +1628,10 @@ local function statusLine()
       return "Bound to " .. (AP.boundKey(AP.tab) or cap(bMod)) .. ": switch Backup to R-Click."
     end
   end
+  if slot.bagKind and AP.skippedBuff[slot.key] then
+    return "Skipped buff " .. slot.bagKind .. " in bags (untick Ignore buff "
+      .. (slot.bagKind == "drink" and "drinks" or "food") .. " to use it)."
+  end
   if AP.hasMacro(AP.tab) then return slot.macro .. " keeps itself up to date." end
   return "Put on Bar makes " .. slot.macro .. "."
 end
@@ -1213,7 +1683,13 @@ local function rowTip(w)
   local e = w.entry
   if not e then return nil end
   local out = { e.enabled and "Ticked: the macro uses it." or "Not ticked: the macro leaves it alone." }
-  if e.why then out[#out + 1] = e.why == "BG only" and "Only in the battleground it's for." or e.why .. " to use it." end
+  if e.why then
+    if e.why == "BG only" then out[#out + 1] = "Only in the battleground it's for."
+    elseif e.why == "BG off" then out[#out + 1] = "Skipped while Use BG items is off."
+    elseif e.why == "Buff food" or e.why == "Buff drink" then out[#out + 1] = "Skipped while Ignore buff " .. (AP.tab == "drink" and "drinks" or "food") .. " is on."
+    elseif e.why == "Combo" then out[#out + 1] = "Restores health and mana; skipped while Ignore combo is on."
+    else out[#out + 1] = e.why .. " to use it." end
+  end
   if e.def.custom then
     out[#out + 1] = "Shares a cooldown with: " .. (SHARE_WORDS[e.def.share] or "Bandages") .. "."
     if #AP.bucketChoices(AP.tab) > 1 then out[#out + 1] = "Right-click to change that." end
@@ -1371,7 +1847,19 @@ local function makePicker()
     r.label:SetPoint("LEFT", r.iconFrame, "RIGHT", 6, 0)
     r.label:SetPoint("RIGHT", r.count, "LEFT", -4, 0)
     r:SetScript("OnClick", function() addItem(r.item.itemId, AP.pickBucket) end)
-    ui.tip(r, function() return r.item and r.item.name end, function() return "On use: " .. str(r.item.useSpell) end)
+    ui.tip(r, function() return r.item and r.item.name end, function()
+      if not r.item then return nil end
+      local line = "On use: " .. str(r.item.useSpell)
+      local info = AP.foodInfo(r.item)
+      if info then
+        local tags = {}
+        if info.conjured then tags[#tags + 1] = "Conjured" end
+        if info.combo then tags[#tags + 1] = "Food + Drink" end
+        if info.buffs then tags[#tags + 1] = info.drink and not info.food and "Buff drink" or "Buff food" end
+        if #tags > 0 then line = line .. "\n" .. concat(tags, " | ") end
+      end
+      return line
+    end)
     r:Hide()
     AP.pickRows[i] = r
   end
@@ -1426,7 +1914,7 @@ function AP.togglePicker()
 end
 
 local function makePanel()
-  local win = ui.makeChrome("AutoPots", "Auto-Potions", W, 516)
+  local win = ui.makeChrome("AutoPots", "Auto-Potions", W, 544)
   AP.frame = win or false
   if not win then return end
   ui.addDropShadow(win, { pad = 22, oy = -4, alpha = 0.62 })
@@ -1456,41 +1944,79 @@ local function makePanel()
   -- what each key does now, and the macro's own controls
   AP.card = newFrame("Frame", nil, pg)
   AP.card:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD, -60)
-  AP.card:SetSize(INNER, 88)
+  AP.card:SetSize(INNER, 116)
   ui.panel(AP.card, ui.LOOK.detail, 0)
+  AP.cardDiv = AP.card:CreateTexture(nil, "BORDER")
+  AP.cardDiv:SetPoint("TOPLEFT", AP.card, "TOPLEFT", 6, -84)
+  AP.cardDiv:SetPoint("TOPRIGHT", AP.card, "TOPRIGHT", -6, -84)
+  AP.cardDiv:SetHeight(1)
+  AP.cardDiv:SetColorTexture(0.54, 0.45, 0.28, 0.22)
   for i = 1, 3 do makeCell(i) end
-  AP.putBtn = ui.button(AP.card, 6, -58, 100, "Put on Bar", function()
+  AP.putBtn = ui.button(AP.card, 6, -58, 92, "Put on Bar", function()
     local ok, why = AP.putOnBar(AP.tab)
     AP.draw()
     say(ok and SLOT_BY_KEY[AP.tab].macro .. " is on your cursor: drop it on a bar." or cap(why))
   end, "Makes the macro, or finds the one made before, and picks it up to drop on an action bar.")
-  AP.scopeBtn = ui.button(AP.card, 112, -58, 96, "", function()
+  AP.scopeBtn = ui.button(AP.card, 104, -58, 92, "", function()
     AP.setScope(AP.scope() == "char" and "acct" or "char")
     AP.draw()
   end)
   ui.tip(AP.scopeBtn, "Where a new macro goes", "This character's macros (18), or the account's (120) when those are full.")
-  AP.modBtn = ui.button(AP.card, 214, -58, 124, "", function()
+  AP.modBtn = ui.button(AP.card, 202, -58, 122, "", function()
     AP.setModifier(AP.tab, nextOf(MODIFIERS, AP.modifier(AP.tab)) or MODIFIERS[1])
   end)
   ui.tip(AP.modBtn, "Backup key", "Hold it, or right-click, for the next best thing on another cooldown. Pick R-Click if this macro is bound to Shift/Alt/Ctrl+key.")
-  AP.selfCheck = ui.check(AP.card, 214, -57, "Self only", function(on) AP.setSelfOnly(on) end,
+  AP.orderBtn = ui.button(AP.card, 330, -58, 120, "", function()
+    local modes = AP.orderModes(AP.tab)
+    if modes then AP.setPickOrder(AP.tab, nextOf(modes, AP.pickOrder(AP.tab)) or modes[1]) end
+  end)
+  ui.tip(AP.orderBtn, "Item priority order", function()
+    if AP.tab == "food" or AP.tab == "drink" then
+      return "Best: highest level first.\nWeakest: lowest level first to burn old stacks.\nSmallest: smallest stack first to free bag slots."
+    end
+    return "Best: strongest item first within each group.\nWeakest: lowest tier first within each group (keeps free stones/gems ahead of potions & runes)."
+  end)
+  AP.selfCheck = ui.check(AP.card, 330, -57, "Self only", function(on) AP.setSelfOnly(on) end,
     "Always bandage yourself. Off: a friend you're targeting first.")
-  AP.autoCheck = ui.check(AP.card, 214, -57, "Find in bags", function(on) AP.setAutoDetect(on, AP.tab) end,
-    "With nothing on the list carried, uses the best plain match in your bags. Never food that buffs.")
+  AP.autoCheck = ui.check(AP.card, 330, -57, "Find in bags", function(on) AP.setAutoDetect(on, AP.tab) end,
+    "Automatically finds matching items in your bags beyond the list below.")
 
-  AP.showAllCheck = ui.check(pg, PAD - 2, -152, "Show all", function(on)
+  AP.swapCheck = ui.check(AP.card, 6, -85, "Swap on CD", function(on) AP.setSwapOnCd(AP.tab, on) end,
+    "When the top cooldown group is cooling down, promote the next ready group to plain Press. Off: keep each group locked to its own key.")
+  AP.stopCastCheck = ui.check(AP.card, 6, -85, "Stop cast", function(on) AP.setStopCast(AP.tab, on) end,
+    "Adds /stopcasting so pressing the macro cancels your current spell cast immediately.")
+  AP.combatOnlyCheck = ui.check(AP.card, 6, -85, "Combat only", function(on) AP.setCombatOnly(AP.tab, on) end,
+    "Adds /stopmacro [nocombat] so you can't accidentally burn a consumable out of combat.")
+  AP.useBgCheck = ui.check(AP.card, 6, -85, "Use BG items", function(on) AP.setUseBg(AP.tab, on) end,
+    "Use Battleground draughts/bandages automatically in their battleground. Off: save them and use regular items only.")
+  AP.chainCheck = ui.check(AP.card, 6, -85, "Chain potions", function(on) AP.setChainBucket(AP.tab, on) end,
+    "Fall through to the next ticked utility potion if your top stack runs out mid-combat. Off: use only the top utility potion.")
+  AP.mouseoverCheck = ui.check(AP.card, 6, -85, "Mouseover", function(on) AP.setMouseover(on) end,
+    "Bandage a friendly mouseover unit first ([@mouseover,help,nodead]) before your target or yourself.")
+  AP.ignoreBuffCheck = ui.check(AP.card, 6, -85, "Ignore buff food", function(on) AP.setIgnoreBuff(AP.tab, on) end,
+    "Skip food or drinks that grant Well Fed, stat buffs, or special effects. Untick to allow buff items in Find in bags.")
+  AP.preferConjCheck = ui.check(AP.card, 6, -85, "Prefer conjured", function(on) AP.setPreferConjured(AP.tab, on) end,
+    "Use free conjured food/water before paid items even if another item is higher level. Off: pick purely by Order.")
+  AP.ignoreComboCheck = ui.check(AP.card, 6, -85, "Ignore combo", function(on) AP.setIgnoreCombo(AP.tab, on) end,
+    "Skip food+drink items that restore both health and mana (like Enriched Manna Biscuit) so you save them.")
+  AP.optChecks = {
+    AP.swapCheck, AP.mouseoverCheck, AP.stopCastCheck, AP.combatOnlyCheck, AP.useBgCheck,
+    AP.chainCheck, AP.ignoreBuffCheck, AP.preferConjCheck, AP.ignoreComboCheck,
+  }
+
+  AP.showAllCheck = ui.check(pg, PAD - 2, -180, "Show all", function(on)
     AP.db().showAll = on or nil
     AP.offset = 0
     AP.draw()
   end, "Lists what you aren't carrying too, to set up ahead.")
-  AP.addBtn = ui.button(pg, W - PAD - 130, -153, 130, "+ Add from Bags", function()
+  AP.addBtn = ui.button(pg, W - PAD - 130, -181, 130, "+ Add from Bags", function()
     if not dropHere() then AP.togglePicker() end
   end)
   ui.tip(AP.addBtn, "Add from Bags", "Any usable item in your bags. You can also drop one here.")
   AP.addBtn:SetScript("OnReceiveDrag", dropHere)
 
   AP.list = newFrame("Frame", nil, pg)
-  AP.list:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD, -180)
+  AP.list:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD, -208)
   AP.list:SetSize(INNER, ROWS * ROW_H + 8)
   ui.panel(AP.list, ui.LOOK.list, 0)
   AP.list:EnableMouse(true)
@@ -1502,7 +2028,7 @@ local function makePanel()
   for i = 1, ROWS do makeRow(i) end
 
   AP.macroBox = newFrame("Frame", nil, pg)
-  AP.macroBox:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD, -402)
+  AP.macroBox:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD, -430)
   AP.macroBox:SetSize(INNER, 76)
   ui.panel(AP.macroBox, ui.LOOK.list, 0)
   AP.macroBox:EnableMouse(true)
@@ -1511,7 +2037,7 @@ local function makePanel()
   AP.macroText:SetWidth(INNER - 16)
   ui.tip(AP.macroBox, function() return SLOT_BY_KEY[AP.tab].macro end, function() return AP.fullBody end)
 
-  AP.resetBtn = ui.button(pg, W - PAD - 90, -484, 90, "Reset tab", function()
+  AP.resetBtn = ui.button(pg, W - PAD - 90, -512, 90, "Reset tab", function()
     AP.offset = 0
     AP.resetSlot(AP.tab)
     say(SLOT_BY_KEY[AP.tab].label .. " is back to its defaults.")
@@ -1521,7 +2047,7 @@ local function makePanel()
   AP.counter:SetWidth(60)
   AP.counter:SetPoint("RIGHT", AP.resetBtn, "LEFT", -8, 0)
   AP.statusText = text(pg, nil, ui.LOOK.footer)
-  AP.statusText:SetPoint("LEFT", pg, "TOPLEFT", PAD + 2, -495)
+  AP.statusText:SetPoint("LEFT", pg, "TOPLEFT", PAD + 2, -523)
   AP.statusText:SetPoint("RIGHT", AP.counter, "LEFT", -6, 0)
 end
 
@@ -1613,11 +2139,49 @@ function AP.draw()
   for i, c in ipairs(AP.cells) do drawCell(c, keys[i], i, #keys) end
   setLabel(AP.scopeBtn, AP.scope() == "acct" and "Macro: Acct" or "Macro: Char")
   setLabel(AP.modBtn, "Backup: " .. modLabel(AP.modifier(AP.tab)))
-  show(AP.modBtn, not (slot.targeted or slot.bagKind))
+  local hasBackup = not (slot.targeted or slot.bagKind)
+  local hasOrder = AP.orderModes(slot.key) ~= nil
+  show(AP.modBtn, hasBackup)
+  show(AP.orderBtn, hasOrder)
+  if hasOrder then
+    setLabel(AP.orderBtn, "Order: " .. orderLabel(AP.pickOrder(slot.key)))
+    AP.orderBtn:ClearAllPoints()
+    AP.orderBtn:SetPoint("TOPLEFT", AP.card, "TOPLEFT", hasBackup and 330 or 202, -58)
+  end
   show(AP.selfCheck, slot.targeted)
   AP.selfCheck:SetChecked(AP.selfOnly())
   show(AP.autoCheck, slot.bagKind ~= nil)
   AP.autoCheck:SetChecked(AP.autoDetect(slot.key))
+
+  local isCombat = hasBackup
+  local isBgTab = slot.key == "heal" or slot.key == "mana" or slot.key == "bandage"
+  local isBag = slot.bagKind ~= nil
+  local isUtil = slot.key == "utility"
+  local visOpts = {
+    { AP.swapCheck,        isCombat,              AP.swapOnCd(slot.key) },
+    { AP.mouseoverCheck,   slot.targeted == true, AP.mouseover() },
+    { AP.stopCastCheck,    not isBag,             AP.stopCast(slot.key) },
+    { AP.combatOnlyCheck,  isCombat,              AP.combatOnly(slot.key) },
+    { AP.useBgCheck,       isBgTab,               AP.useBg(slot.key) },
+    { AP.chainCheck,       isUtil,                AP.chainBucket(slot.key) },
+    { AP.ignoreBuffCheck,  isBag,                 AP.ignoreBuff(slot.key), slot.key == "drink" and "Ignore buff drinks" or "Ignore buff food" },
+    { AP.preferConjCheck,  isBag,                 AP.preferConjured(slot.key) },
+    { AP.ignoreComboCheck, isBag,                 AP.ignoreCombo(slot.key) },
+  }
+  local ox = 6
+  for _, opt in ipairs(visOpts) do
+    local cb, on, val, lbl = opt[1], opt[2], opt[3], opt[4]
+    show(cb, on)
+    if on then
+      if lbl and cb.label then cb.label:SetText(lbl) end
+      cb:SetChecked(val and true or false)
+      cb:ClearAllPoints()
+      cb:SetPoint("TOPLEFT", AP.card, "TOPLEFT", ox, -87)
+      local lw = num(try(cb.label and cb.label.GetStringWidth, cb.label), 60)
+      try(cb.SetHitRectInsets, cb, 0, -(lw + 4), 0, 0)
+      ox = ox + 24 + 2 + floor(lw + 0.99) + 12
+    end
+  end
   AP.showAllCheck:SetChecked(AP.db().showAll and true or false)
 
   AP.shown = AP.visibleEntries(AP.tab)
@@ -1798,24 +2362,38 @@ end
 
 local function recordCastSpell(spellID)
   local now = safeNum(try(GetTime), 0)
-  if hidden(spellID) then
-    AP.lastCastAt = now
-    if AP.lastDrop and (now - AP.lastDrop.at) <= 1.5 then
-      AP.castCdUntil[AP.lastDrop.key] = now + AP.lastDrop.dur
-      AP.lastDrop = nil
+  local isSec = hidden(spellID)
+  if not isSec then
+    local sid = safeNum(spellID, 0)
+    if sid > 0 then
+      local hit = matchItemSpell(sid)
+      if hit and hit.key then
+        AP.castCdUntil[hit.key] = now + hit.dur
+        if hit.also then AP.castCdUntil[hit.also] = now + hit.dur end
+        AP.lastDrop = nil
+        return
+      end
     end
-    return
   end
-  local sid = safeNum(spellID, 0)
-  if sid > 0 then
-    local hit = matchItemSpell(sid)
-    if hit and hit.key then
-      AP.castCdUntil[hit.key] = now + hit.dur
-      if hit.also then AP.castCdUntil[hit.also] = now + hit.dur end
-      AP.lastDrop = nil
+  AP.lastCastAt, AP.lastCastSecret = now, isSec
+  if AP.lastDrop and (now - AP.lastDrop.at) <= 1.5 then
+    local drop = AP.lastDrop
+    local stillLower = not drop.id or AP.itemCount(drop.id) < (drop.prev or 1)
+    if stillLower then
+      local allow = isSec
+      if not allow and drop.id then
+        local _, sawSec = probeItemCooldown(drop.id)
+        allow = sawSec
+      end
+      if allow then AP.castCdUntil[drop.key] = now + drop.dur end
     end
+    AP.lastDrop = nil
   end
 end
+
+
+
+
 
 local function detectCastConsumption()
   local now = safeNum(try(GetTime), 0)
@@ -1834,8 +2412,13 @@ local function detectCastConsumption()
                 local cur = safeNum(try(getCount, id), nil)
                 if prev > 0 and cur and cur < prev then
                   local dur = d.bucket == "bandage" and 60 or 120
-                  if recentSecretCast then AP.castCdUntil[k] = now + dur
-                  else AP.lastDrop = { key = k, dur = dur, at = now } end
+                  local allow = recentSecretCast and AP.lastCastSecret
+                  if recentSecretCast and not allow then
+                    local _, sawSec = probeItemCooldown(id)
+                    allow = sawSec
+                  end
+                  if allow then AP.castCdUntil[k] = now + dur
+                  else AP.lastDrop = { key = k, dur = dur, at = now, id = id, prev = prev } end
                 elseif cur and cur > prev and AP.lastDrop and AP.lastDrop.key == k then
                   AP.lastDrop = nil
                 end
@@ -1884,6 +2467,10 @@ function AP.event(event, arg1, arg2, arg3)
   end
   if BAG_EVENTS[event] then detectCastConsumption() end
   if SPELL_EVENTS[event] then AP.spellKnown = {} end
+  if event == "GET_ITEM_INFO_RECEIVED" then
+    local id = safeNum(arg1, 0)
+    if id > 0 and type(AP.itemMeta[id]) == "table" and AP.itemMeta[id].uncached then AP.itemMeta[id] = nil end
+  end
   if not COOLDOWN_EVENTS[event] then AP.found = nil end
   AP.refresh()
   AP.drawSoon()

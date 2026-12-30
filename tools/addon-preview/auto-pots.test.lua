@@ -87,6 +87,25 @@ local ITEMS = {
   [999012] = { name = "Skyborne Rainwater", ilvl = 55, classID = 0, subclassID = 5, spell = "Drink", spellID = 9990120 },
   [999013] = { name = "Skyborne Feast", ilvl = 70, classID = 0, subclassID = 5, spell = "Food", spellID = 9990130 },
   [999014] = { name = "Smoked Desert Dumplings", ilvl = 72, classID = 0, subclassID = 5, spell = "Food", spellID = 9990140 },
+  [1113]   = { name = "Conjured Bread", level = 15, ilvl = 25, classID = 0, subclassID = 5, spell = "Food" },
+  [4540]   = { name = "Tough Hunk of Bread", level = 1, ilvl = 5, classID = 0, subclassID = 5, spell = "Food" },
+  [8932]   = { name = "Alterac Swiss", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Food" },
+  [8952]   = { name = "Roasted Quail", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Food" },
+  [8957]   = { name = "Spinefin Halibut", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Food" },
+  [13935]  = { name = "Baked Salmon", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Food" },
+  [250071] = { name = "Steaming Stag Steak", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Food" },
+  [249870] = { name = "Sage's Tea", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Drink" },
+  [249876] = { name = "Wicked Smoothie", level = 45, ilvl = 55, classID = 0, subclassID = 5, spell = "Drink" },
+  [21151]  = { name = "Rumsey Rum Black Label", ilvl = 55, classID = 0, subclassID = 5, spell = "Rumsey Rum Black Label" },
+  [6657]   = { name = "Savory Deviate Delight", ilvl = 20, classID = 0, subclassID = 5, spell = "Savory Deviate Delight" },
+  [13724]  = { name = "Enriched Manna Biscuit", level = 45, ilvl = 65, classID = 0, subclassID = 5, spell = "Refreshment" },
+  [19301]  = { name = "Alterac Manna Biscuit", level = 51, ilvl = 65, classID = 0, subclassID = 5, spell = "Refreshment" },
+  [999020] = { name = "Forever Mystic Truffle", ilvl = 62, classID = 0, subclassID = 5, spell = "Food" },
+  [999021] = { name = "Forever Herbal Brew", ilvl = 62, classID = 0, subclassID = 5, spell = "Drink" },
+  [19011]  = { name = "Greater Healthstone", level = 36, classID = 0, spell = "Greater Healthstone" },
+  [3928]   = { name = "Superior Healing Potion", level = 35, classID = 0, spell = "Healing Potion" },
+  [6149]   = { name = "Greater Mana Potion", level = 31, classID = 0, spell = "Restore Mana" },
+  [232433] = { name = "Dense Runecloth Bandage", level = 50, ilvl = 70, classID = 0, spell = "First Aid" },
   [6948] = { name = "Hearthstone", classID = 15, spell = "Hearthstone" },
   [2589] = { name = "Linen Cloth", classID = 7 },
 }
@@ -160,6 +179,9 @@ local function holds(group, held)
       elseif args == "" then on = (held.shift or held.alt or held.ctrl) and true or false
       else for m in args:gmatch("%a+") do on = on or held[m] and true or false end end
       if (no == "no") == on then return false end
+    elseif kind == "combat" then
+      local on = held.combat and true or false
+      if (no == "no") == on then return false end
     elseif kind and cond ~= "help" and cond ~= "nodead" then
       error("the test's macro reader doesn't know [" .. cond .. "]")
     end
@@ -183,6 +205,7 @@ local function press(text, held)
     local verb, rest = line:match("^(%S+)%s*(.*)$")
     if verb == "#showtooltip" then tip = option(rest, held)
     elseif verb == "/stopmacro" then if option(rest, held) then break end
+    elseif verb == "/stopcasting" then -- cancels current cast before using
     elseif verb == "/use" or verb == "/cast" then
       local what = option(rest, held)
       if what then used[#used + 1] = what end
@@ -192,9 +215,9 @@ local function press(text, held)
 end
 -- Which items really share a cooldown in Classic; everything else stands alone.
 local SHARED = {}
-for _, id in ipairs({ 8008, 8007, 5513, 5514, 12662, 20520, 19013, 19012, 9421, 11951, 11952 }) do SHARED["item:" .. id] = "conjured" end
-for _, id in ipairs({ 13444, 13443, 2455, 18841, 17351, 13446, 118, 5634, 3387, 999001 }) do SHARED["item:" .. id] = "potion" end
-for _, id in ipairs({ 14530, 14529, 20066 }) do SHARED["item:" .. id] = "bandage" end
+for _, id in ipairs({ 8008, 8007, 5513, 5514, 12662, 20520, 19013, 19012, 9421, 19011, 11951, 11952 }) do SHARED["item:" .. id] = "conjured" end
+for _, id in ipairs({ 13444, 13443, 6149, 2455, 18841, 17351, 13446, 3928, 118, 5634, 3387, 999001 }) do SHARED["item:" .. id] = "potion" end
+for _, id in ipairs({ 14530, 14529, 20066, 232433 }) do SHARED["item:" .. id] = "bandage" end
 local HELD = { {}, { shift = true }, { alt = true }, { ctrl = true }, { right = true }, { shift = true, alt = true },
   { shift = true, right = true }, { alt = true, right = true }, { ctrl = true, shift = true }, { ctrl = true, alt = true } }
 local function neverTwice(text, what)
@@ -604,14 +627,24 @@ do
         end
       end
     end
-    for _, b in ipairs({ AP.putBtn, AP.scopeBtn, AP.modBtn, AP.selfCheck, AP.autoCheck }) do
-      if shown(b) then inCard[#inCard + 1] = b end
+    for _, b in ipairs({ AP.putBtn, AP.scopeBtn, AP.modBtn, AP.orderBtn, AP.selfCheck, AP.autoCheck }) do
+      if b and shown(b) then
+        inCard[#inCard + 1] = b
+        if b.label then inCard[#inCard + 1] = b.label end
+      end
+    end
+    for _, b in ipairs(AP.optChecks or {}) do
+      if b and shown(b) then
+        inCard[#inCard + 1] = b
+        if b.label then inCard[#inCard + 1] = b.label end
+      end
     end
     for i, p in ipairs(inCard) do
       within(U, p, AP.card, what .. ": card part " .. i)
       for j = 1, i - 1 do apart(U, inCard[j], p, what .. ": card parts " .. j .. " and " .. i) end
     end
     check(shown(AP.modBtn) == not (slot.targeted or slot.bagKind), what .. ": the backup key where there's a backup")
+    check(shown(AP.orderBtn) == (slot.key ~= "utility"), what .. ": Order button on Heal, Mana, Bandage, Food, Drink")
     check(shown(AP.selfCheck) == (slot.targeted or false), what .. ": Self only on Bandage")
     check(shown(AP.autoCheck) == (slot.bagKind ~= nil), what .. ": Find in bags on Food and Drink")
     apart(U, AP.showAllCheck.label, AP.addBtn, what .. ": Show all and Add")
@@ -994,4 +1027,260 @@ do
 
   check(#FakeGame.tainted(U) == 0, "no taint: " .. joined(FakeGame.tainted(U)))
   check(#U.blocked == 0, "nothing blocked: " .. joined(U.blocked))
+end
+
+
+-- ============================================================ 7. Tab Options & Forever Buff Food ==
+do
+  local charDB = { rpVoice = { voice = "grim" }, rpIcon = true, rpRest = 0 }
+  local O = mk("Khadgar", "MAGE", { charDB = charDB, bags = bag({ 13935, 10 }, { 999010, 5 }) })
+  local AP = O.ns.autoPots
+
+  -- Mock C_TooltipInfo.GetItemByID with realistic WoW Forever tooltips (even when GetSpellDescription is empty!)
+  local TIPS = {
+    [13935]  = { "Baked Salmon", "Use: Restores 2148 health over 30 sec. Must remain seated while eating. If you spend at least 10 seconds eating you will become well fed and gain 28 Spell Damage for 15 min." },
+    [250071] = { "Steaming Stag Steak", "Use: Restores 2148 health over 30 sec. Must remain seated while eating. Increases Strength by 20 for 15 min." },
+    [249870] = { "Sage's Tea", "Use: Restores 4200 mana over 30 sec. Must remain seated while drinking. Increases healing done by spells by up to 44 for 15 min." },
+    [249876] = { "Wicked Smoothie", "Use: Restores 4200 mana over 30 sec. Must remain seated while drinking. Increases Spirit by 20 for 15 min." },
+    [999020] = { "Forever Mystic Truffle", "Use: Restores 2400 health over 30 sec. Must remain seated while eating. Grants 18 Critical Strike Rating for 15 min." },
+    [999021] = { "Forever Herbal Brew", "Use: Restores 4500 mana over 30 sec. Must remain seated while drinking. Restores 12 mana per 5 sec for 15 min." },
+    [21151]  = { "Rumsey Rum Black Label", "Use: A strong alcoholic beverage. Increases Stamina by 15 for 15 min." },
+    [6657]   = { "Savory Deviate Delight", "Use: Eat me." },
+    [13724]  = { "Enriched Manna Biscuit", "Use: Restores 2148 health and 4410 mana over 30 sec. Must remain seated while eating." },
+    [19301]  = { "Alterac Manna Biscuit", "Use: Restores 1933 health and 4410 mana over 30 sec. Must remain seated while eating. Only usable in Alterac Valley." },
+    [8957]   = { "Spinefin Halibut", "Use: Restores 2148 health over 30 sec. Must remain seated while eating. If you spend at least 10 seconds eating you will become well fed and gain 12 Stamina for 15 min." },
+    [999010] = { "Skyborne Honeycake", "Use: Restores 2148 health over 30 sec. Must remain seated while eating." },
+    [999011] = { "Skyborne Crumbs", "Use: Restores 552 health over 24 sec. Must remain seated while eating." },
+    [999012] = { "Skyborne Rainwater", "Use: Restores 4200 mana over 30 sec. Must remain seated while drinking." },
+    [1113]   = { "Conjured Bread", "Conjured Item", "Use: Restores 552 health over 24 sec. Must remain seated while eating." },
+    [4540]   = { "Tough Hunk of Bread", "Use: Restores 61 health over 18 sec. Must remain seated while eating." },
+    [8932]   = { "Alterac Swiss", "Use: Restores 2148 health over 30 sec. Must remain seated while eating." },
+    [8952]   = { "Roasted Quail", "Use: Restores 2148 health over 30 sec. Must remain seated while eating." },
+  }
+  O.env.GetSpellDescription = function() return "" end
+  O.env.C_TooltipInfo = {
+    GetItemByID = function(id)
+      local lines = TIPS[id]
+      if not lines then return nil end
+      local out = {}
+      for i, t in ipairs(lines) do out[i] = { leftText = t } end
+      return { lines = out }
+    end,
+  }
+  AP.itemMeta = {}
+
+  -- 7a. Food: Ignore buff food (default ON, catches Forever tooltip-only buff food & built-in buff food; toggleable OFF)
+  AP.putOnBar("food")
+  AP.putOnBar("drink")
+  same(AP.ignoreBuff("food"), true, "Food Ignore buff food defaults ON")
+  same(AP.ignoreBuff("drink"), true, "Drink Ignore buff drinks defaults ON")
+  same(AP.preferConjured("food"), true, "Food Prefer conjured defaults ON")
+  same(AP.ignoreCombo("food"), false, "Food Ignore combo defaults OFF")
+
+  -- Unknown Forever tooltip-only buff food (999020, ilvl 62) + Baked Salmon (13935, ilvl 55) + plain Honeycake (999010, ilvl 55)
+  setBags(O, { 999020, 5 }, { 13935, 10 }, { 250071, 5 }, { 999010, 5 }, { 21151, 5 }, { 6657, 5 })
+  same(body(O, "FF Food"), "#showtooltip item:999010\n/use item:999010", "Ignore buff food skips Forever buff foods (tooltip & list) and alcohol")
+
+  -- Only buff food + alcohol + toy carried: stays empty with Ignore buff food ON, and status says why
+  setBags(O, { 999020, 5 }, { 13935, 10 }, { 21151, 5 }, { 6657, 5 })
+  check(not body(O, "FF Food"):find("/use", 1, true), "with only buff food carried, FF Food never eats it while Ignore buff food is ON")
+  AP.openPanel()
+  FakeGame.click(O, AP.tabs.food)
+  check(AP.statusText:GetText():lower():find("buff", 1, true), "status tells why buff food was skipped: " .. tostring(AP.statusText:GetText()))
+
+  -- Live checkbox click turns Ignore buff food OFF -> picks Forever buff food (999020 ilvl 62), still skipping alcohol & toys
+  FakeGame.click(O, AP.ignoreBuffCheck)
+  same(AP.ignoreBuff("food"), false, "clicking Ignore buff food toggles it OFF")
+  same(body(O, "FF Food"), "#showtooltip item:999020\n/use item:999020", "unticking Ignore buff food allows Forever buff food")
+  setBags(O, { 21151, 5 }, { 6657, 5 })
+  check(not body(O, "FF Food"):find("/use", 1, true), "alcohol and non-restorative items are still never eaten")
+  FakeGame.click(O, AP.ignoreBuffCheck)
+  same(AP.ignoreBuff("food"), true, "clicking Ignore buff food toggles it back ON")
+
+  -- Built-in food whose Forever tooltip buffs (Spinefin Halibut 8957) is skipped when Ignore buff food is ON, usable when OFF
+  setBags(O, { 8957, 10 }, { 4540, 5 })
+  same(body(O, "FF Food"), "#showtooltip item:4540\n/use item:4540", "built-in food with Forever buff tooltip is skipped while Ignore buff food is ON")
+  AP.setIgnoreBuff("food", false)
+  same(body(O, "FF Food"), "#showtooltip item:8957\n/use item:8957", "built-in buff food becomes usable when Ignore buff food is OFF")
+  AP.setIgnoreBuff("food", true)
+
+  -- Explicitly custom-added buff food is respected even when Ignore buff food is ON
+  setBags(O, { 250071, 5 })
+  AP.addCustom("food", 250071)
+  same(body(O, "FF Food"), "#showtooltip item:250071\n/use item:250071", "explicitly custom-added buff food is respected")
+  AP.removeCustom("food", "item:250071")
+
+  -- 7b. Drink: Ignore buff drinks (Sage's Tea, Wicked Smoothie, custom Forever buff drink)
+  setBags(O, { 999021, 5 }, { 249870, 5 }, { 249876, 5 }, { 999012, 5 })
+  same(body(O, "FF Drink"), "#showtooltip item:999012\n/use item:999012", "Ignore buff drinks skips Forever buff drinks")
+  AP.setIgnoreBuff("drink", false)
+  same(body(O, "FF Drink"), "#showtooltip item:999021\n/use item:999021", "unticking Ignore buff drinks allows Forever buff drink")
+  AP.setIgnoreBuff("drink", true)
+
+  -- 7c. Food & Drink: Prefer conjured, bag-detected beating low built-in bread, Ignore combo, BG-only combo, Order (Best/Weakest/Smallest)
+  setBags(O, { 4540, 5 }, { 999010, 5 })
+  same(body(O, "FF Food"), "#showtooltip item:999010\n/use item:999010", "higher-ilvl bag-detected plain food beats Tough Hunk of Bread")
+  setBags(O, { 1113, 10 }, { 999010, 5 })
+  same(body(O, "FF Food"), "#showtooltip item:1113\n/use item:1113", "Prefer conjured ON uses Conjured Bread before higher-ilvl vendor food")
+  AP.setPreferConjured("food", false)
+  same(body(O, "FF Food"), "#showtooltip item:999010\n/use item:999010", "Prefer conjured OFF picks higher-ilvl Skyborne Honeycake over Conjured Bread")
+  AP.setPreferConjured("food", true)
+
+  -- Combo HP+MP (Enriched Manna Biscuit 13724) works on BOTH Food and Drink unless Ignore combo is ON
+  setBags(O, { 13724, 5 }, { 999010, 5 }, { 999012, 5 })
+  same(body(O, "FF Food"), "#showtooltip item:13724\n/use item:13724", "combo biscuit works on FF Food when Ignore combo is OFF")
+  same(body(O, "FF Drink"), "#showtooltip item:13724\n/use item:13724", "combo biscuit works on FF Drink when Ignore combo is OFF")
+  AP.setIgnoreCombo("food", true)
+  same(body(O, "FF Food"), "#showtooltip item:999010\n/use item:999010", "Ignore combo ON on Food skips Enriched Manna Biscuit")
+  same(body(O, "FF Drink"), "#showtooltip item:13724\n/use item:13724", "Drink Ignore combo stays independent")
+  AP.setIgnoreCombo("drink", true)
+  same(body(O, "FF Drink"), "#showtooltip item:999012\n/use item:999012", "Ignore combo ON on Drink skips Enriched Manna Biscuit")
+  AP.setIgnoreCombo("food", false)
+  AP.setIgnoreCombo("drink", false)
+
+  -- Alterac Manna Biscuit (19301): BG-only tooltip skips outside AV, leads inside AV
+  setBags(O, { 19301, 10 }, { 999010, 5 })
+  same(body(O, "FF Food"), "#showtooltip item:999010\n/use item:999010", "AV-only biscuit skipped outside AV")
+  O.instanceType = "pvp"
+  O.env.GetInstanceInfo = function() return "Alterac Valley", "pvp", 1, "", 40, 0, false, 30 end
+  O.fire("ZONE_CHANGED_NEW_AREA")
+  same(body(O, "FF Food"), "#showtooltip item:19301\n/use item:19301", "AV-only biscuit leads inside Alterac Valley")
+  O.instanceType = nil
+  O.fire("ZONE_CHANGED_NEW_AREA")
+
+  -- Order: Best / Weakest / Smallest on Food (via button click too)
+  setBags(O, { 8932, 20 }, { 8952, 3 }, { 4540, 10 })
+  FakeGame.click(O, AP.tabs.food)
+  same(body(O, "FF Food"), "#showtooltip item:8932\n/use item:8932", "Order Best picks Alterac Swiss")
+  FakeGame.click(O, AP.orderBtn)
+  same(AP.pickOrder("food"), "weakest", "Order button cycles to weakest")
+  same(body(O, "FF Food"), "#showtooltip item:4540\n/use item:4540", "Order Weakest picks Tough Hunk of Bread")
+  FakeGame.click(O, AP.orderBtn)
+  same(AP.pickOrder("food"), "smallest", "Order button cycles to smallest")
+  same(body(O, "FF Food"), "#showtooltip item:8952\n/use item:8952", "Order Smallest picks 3-stack Roasted Quail to clear bag slot")
+  FakeGame.click(O, AP.orderBtn)
+  same(AP.pickOrder("food"), "best", "Order button wraps back to best")
+
+  -- 7d. Mana & Heal: Swap on CD, Order Weakest (free gems stay ahead of runes!), Stop cast, Combat only, Use BG items
+  setBags(O, 8008, 5514, { 12662, 3 }, { 13444, 5 }, { 2455, 4 }, { 17351, 5 })
+  AP.putOnBar("mana")
+  cool(O, 120, 8008, 5514, 12662)
+  same(joined(press(body(O, "FF Mana"), {})), "item:13444 item:2455", "Swap on CD ON flips FF Mana to potion when gems cool down")
+  AP.setSwapOnCd("mana", false)
+  same(joined(press(body(O, "FF Mana"), {})), "item:8008 item:5514 item:12662", "Swap on CD OFF keeps plain press locked on gems even during CD")
+  same(joined(press(body(O, "FF Mana"), { shift = true })), "item:13444 item:2455", "Shift still reaches potions when Swap on CD is OFF")
+  O.itemCooldowns = {}
+  O.fire("SPELL_UPDATE_COOLDOWN")
+
+  -- Order Weakest on Mana: free Mana Gems reverse (Agate -> Ruby) BEFORE Demonic Rune; potions reverse (Minor -> Major)
+  AP.setPickOrder("mana", "weakest")
+  same(joined(press(body(O, "FF Mana"), {})), "item:5514 item:8008 item:12662", "Weakest Mana keeps free gems ahead of Demonic Rune")
+  same(joined(press(body(O, "FF Mana"), { shift = true })), "item:2455 item:13444", "Weakest Mana uses Minor Mana Potion before Major")
+  -- BG draughts with Use BG items toggle
+  O.instanceType = "pvp"
+  O.fire("ZONE_CHANGED_NEW_AREA")
+  same(joined(press(body(O, "FF Mana"), { shift = true })), "item:17351 item:2455 item:13444", "in BG, Use BG items ON puts BG draught first even on Weakest")
+  AP.setUseBg("mana", false)
+  same(joined(press(body(O, "FF Mana"), { shift = true })), "item:2455 item:13444", "Use BG items OFF skips BG draught in battleground")
+  AP.setUseBg("mana", true)
+  O.instanceType = nil
+  O.fire("ZONE_CHANGED_NEW_AREA")
+
+  -- Stop cast + Combat only: /stopmacro [nocombat] comes BEFORE /stopcasting so out-of-combat casts aren't cancelled
+  AP.setStopCast("mana", true)
+  AP.setCombatOnly("mana", true)
+  local mc = body(O, "FF Mana")
+  local iNoCombat = mc:find("/stopmacro [nocombat]", 1, true)
+  local iStopCast = mc:find("/stopcasting", 1, true)
+  check(iNoCombat and iStopCast and iNoCombat < iStopCast, "Combat only stopmacro precedes /stopcasting:\n" .. mc)
+  same(joined(press(mc, { combat = false })), "", "Combat only blocks out-of-combat press")
+  same(joined(press(mc, { combat = true })), "item:5514 item:8008 item:12662", "Combat only fires normally in combat")
+
+  -- Heal: Order Weakest keeps free Healthstones (Greater -> Major) before potions (Minor -> Superior -> Major)
+  setBags(O, 19013, 19011, { 13446, 5 }, { 3928, 4 }, { 118, 2 })
+  AP.putOnBar("heal")
+  AP.setPickOrder("heal", "weakest")
+  same(joined(press(body(O, "FF Heal"), {})), "item:19011 item:19013", "Weakest Heal uses Greater Healthstone before Major")
+  same(joined(press(body(O, "FF Heal"), { shift = true })), "item:118 item:3928 item:13446", "Weakest Heal chains Minor -> Superior -> Major Healing Potion")
+
+  -- 7e. Bandage: Mouseover, Stop cast, Order Weakest, Use BG items, plus Forever Dense Runecloth Bandage
+  setBags(O, { 232433, 5 }, { 14530, 5 }, { 14529, 5 }, { 20066, 5 })
+  AP.putOnBar("bandage")
+  same(joined(press(body(O, "FF Bandage"), {})), "item:232433 item:14530 item:14529", "Dense Runecloth Bandage leads on Best")
+  AP.setPickOrder("bandage", "weakest")
+  same(joined(press(body(O, "FF Bandage"), {})), "item:14529 item:14530 item:232433", "Order Weakest puts Runecloth before Heavy/Dense")
+  AP.setMouseover(true)
+  check(body(O, "FF Bandage"):find("/use [@mouseover,help,nodead][@player] item:14529", 1, true), "Self only + Mouseover tries mouseover then self")
+  AP.setSelfOnly(false)
+  check(body(O, "FF Bandage"):find("/use [@mouseover,help,nodead][@target,help,nodead][@player] item:14529", 1, true), "Friend + Mouseover tries mouseover -> target -> self")
+  AP.setStopCast("bandage", true)
+  check(body(O, "FF Bandage"):find("\n/stopcasting\n", 1, true), "Bandage Stop cast prepends /stopcasting")
+  O.instanceType = "pvp"
+  O.env.GetInstanceInfo = function() return "Arathi Basin", "pvp", 1, "", 15, 0, false, 529 end
+  O.fire("ZONE_CHANGED_NEW_AREA")
+  same(joined(press(body(O, "FF Bandage"), {})), "item:20066 item:14529 item:14530", "BG bandage leads in AB (stays within 255 bytes with Mouseover+Friend+Stop cast)")
+  AP.setMouseover(false)
+  AP.setSelfOnly(true)
+  AP.setStopCast("bandage", false)
+  same(joined(press(body(O, "FF Bandage"), {})), "item:20066 item:14529 item:14530 item:232433", "all 4 bandages fit in AB with compact targeting")
+  AP.setUseBg("bandage", false)
+  same(joined(press(body(O, "FF Bandage"), {})), "item:14529 item:14530 item:232433", "Use BG items OFF skips AB bandage")
+  O.instanceType = nil
+
+  -- 7f. Utility: Chain potions toggle, Swap on CD, Stop cast, Combat only
+  setBags(O, { 5634, 3 }, { 3387, 2 }, 7676)
+  AP.putOnBar("utility")
+  same(joined(press(body(O, "FF Utility"), {})), "item:5634 item:3387", "Utility Chain potions ON chains FAP -> LIP")
+  AP.setChainBucket("utility", false)
+  same(joined(press(body(O, "FF Utility"), {})), "item:5634", "Utility Chain potions OFF uses only top utility potion")
+  cool(O, 120, 5634, 3387)
+  same(joined(press(body(O, "FF Utility"), {})), "item:7676", "Utility Swap on CD ON flips to Thistle Tea")
+  AP.setSwapOnCd("utility", false)
+  same(joined(press(body(O, "FF Utility"), {})), "item:5634", "Utility Swap on CD OFF keeps FAP on plain press")
+  O.itemCooldowns = {}
+
+  -- 7g. Secondary cast-tracking fix: non-secret unrecognized spellID + item drop within 1.5s triggers fallback CD
+  local SECRET = setmetatable({}, { __index = function() error("read a secret") end })
+  local origSecret, origAccess, origSecTbl = O.env.issecretvalue, O.env.canaccessvalue, O.env.issecrettable
+  local origCItemCd, origCContCd, origGlobCd, origSlotCd =
+    O.env.C_Item.GetItemCooldown, O.env.C_Container.GetItemCooldown, O.env.GetItemCooldown, O.env.C_Container.GetContainerItemCooldown
+  O.env.issecretvalue = function(v) return rawequal(v, SECRET) end
+  O.env.canaccessvalue = function(v) return not rawequal(v, SECRET) end
+  O.env.issecrettable = function(v) return rawequal(v, SECRET) end
+  O.env.C_Item.GetItemCooldown = function() return SECRET, SECRET, SECRET end
+  O.env.C_Container.GetItemCooldown = function() return SECRET, SECRET, SECRET end
+  O.env.GetItemCooldown = function() return SECRET, SECRET, SECRET end
+  O.env.C_Container.GetContainerItemCooldown = function() return SECRET, SECRET, SECRET end
+  AP.resetSlot("mana")
+  setBags(O, 8008, 8007, { 13444, 5 })
+  run(1)
+  -- Drop arrives right before non-secret unknown spellID (e.g. Forever custom gem spell 987654)
+  O.o.bags = bag(8007, { 13444, 5 })
+  O.fire("BAG_UPDATE", 0)
+  O.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-unk", 987654)
+  run(1)
+  same(press(body(O, "FF Mana"), {})[1], "item:13444", "non-secret unrecognized spellID promotes lastDrop to fallback CD")
+  O.env.issecretvalue, O.env.canaccessvalue, O.env.issecrettable = origSecret, origAccess, origSecTbl
+  O.env.C_Item.GetItemCooldown, O.env.C_Container.GetItemCooldown = origCItemCd, origCContCd
+  O.env.GetItemCooldown, O.env.C_Container.GetContainerItemCooldown = origGlobCd, origSlotCd
+
+  -- 7h. Persistence across /reload & Reset tab restores every option
+  AP.setIgnoreBuff("food", false)
+  AP.setPreferConjured("food", false)
+  AP.setIgnoreCombo("food", true)
+  AP.setPickOrder("food", "smallest")
+  local O2 = mk("Khadgar", "MAGE", { charDB = charDB, bags = bag({ 8932, 20 }, { 8952, 3 }) })
+  local AP2 = O2.ns.autoPots
+  same(AP2.ignoreBuff("food"), false, "Ignore buff food persists across /reload")
+  same(AP2.preferConjured("food"), false, "Prefer conjured persists across /reload")
+  same(AP2.ignoreCombo("food"), true, "Ignore combo persists across /reload")
+  same(AP2.pickOrder("food"), "smallest", "Pick order persists across /reload")
+  AP2.resetSlot("food")
+  same(AP2.ignoreBuff("food"), true, "Reset tab restores Ignore buff food")
+  same(AP2.preferConjured("food"), true, "Reset tab restores Prefer conjured")
+  same(AP2.ignoreCombo("food"), false, "Reset tab restores Ignore combo")
+  same(AP2.pickOrder("food"), "best", "Reset tab restores Pick order")
+
+  AP.closePanel()
+  check(#FakeGame.tainted(O) == 0 and #O.blocked == 0, "no taint and nothing blocked in options suite")
 end
