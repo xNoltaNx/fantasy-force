@@ -657,3 +657,101 @@ do
   run(0.5)
   assertClean(c, "7. UI + badges + slash + combat")
 end
+
+-- =========================================================================
+-- 8. Zone-Style Region Gear Swap Notification Banner (region-colored)
+-- =========================================================================
+do
+  local c = mk({ zone = "Orgrimmar" })
+  local RG = c.ns.regionGear
+
+  -- Every biome + water + zone + revert has a valid, readable color entry
+  check(type(RG.REGION_COLORS) == "table" and type(RG.regionColor) == "function",
+    "RG.REGION_COLORS and RG.regionColor must exist")
+  for _, b in ipairs(RG.BIOMES) do
+    local col = RG.regionColor(b.key)
+    check(type(col) == "table" and type(col.hex) == "string" and #col.hex == 6
+      and type(col[1]) == "number" and col[1] >= 0 and col[1] <= 1,
+      "valid region color for biome " .. b.key)
+  end
+  for _, extraKey in ipairs({ "water", "zone", "revert" }) do
+    local col = RG.regionColor(extraKey)
+    check(type(col) == "table" and type(col.hex) == "string" and #col.hex == 6,
+      "valid region color for " .. extraKey)
+  end
+  check(RG.regionColor("volcanic").hex ~= RG.regionColor("forest").hex
+    and RG.regionColor("snowy").hex ~= RG.regionColor("desert").hex,
+    "distinct region colors across biomes")
+
+  -- Add rules for Volcanic (91005), Cavern (91004), Snowy (91003), Water (91006)
+  RG.addRule({ itemID = 91005, biomes = { volcanic = true }, slotMode = "auto" })
+  RG.addRule({ itemID = 91004, biomes = { cavern = true }, slotMode = "auto" })
+  RG.addRule({ itemID = 91003, biomes = { snowy = true }, slotMode = "auto" })
+  RG.addRule({ itemID = 91006, water = true, slotMode = "auto" })
+
+  -- In Orgrimmar nothing swapped -> banner stays hidden
+  check(not (RG.banner and shown(RG.banner)), "banner stays hidden when no gear swapped")
+
+  -- Travel into Burning Steppes (Volcanic) -> equips Embercore Talisman -> Volcanic-colored banner appears!
+  c.travel("Burning Steppes", "")
+  check(RG.banner and shown(RG.banner), "banner must appear when Region Gear equips an item")
+  check(not RG.banner:IsMouseEnabled(), "banner must be click-through (EnableMouse false)")
+  check(RG.banner._scripts == nil or RG.banner._scripts.OnUpdate == nil, "banner must use zero OnUpdate scripts")
+  local headTxt = tostring(RG.banner.headline:GetText() or "")
+  local subTxt = tostring(RG.banner.detail:GetText() or "")
+  local volcHex = RG.regionColor("volcanic").hex
+  check(headTxt:find("Volcanic", 1, true) ~= nil, "headline names Volcanic region: " .. headTxt)
+  check(headTxt:lower():find("|cff" .. volcHex:lower(), 1, true) ~= nil,
+    "headline colors Volcanic with its region hex " .. volcHex .. ": " .. headTxt)
+  check(subTxt:find("Embercore Talisman", 1, true) ~= nil, "detail names equipped item: " .. subTxt)
+  -- Anchored in upper-center zone-text area (TOP, UIParent, TOP, 0, -196)
+  local ptPoint, _, ptRelPoint, ptX, ptY = RG.banner:GetPoint(1)
+  check(ptPoint == "TOP" and ptRelPoint == "TOP" and ptX == 0 and ptY <= -160 and ptY >= -230,
+    "banner anchored cleanly under default WoW zone text area")
+
+  -- Re-evaluating in the same zone with zero actual swaps must NOT re-trigger banner
+  local genBefore = RG._bannerGen
+  RG.evaluate("noop")
+  check(RG._bannerGen == genBefore, "no-op evaluate must not re-fire banner")
+
+  -- Auto-hides cleanly after fade duration
+  run(5)
+  check(not shown(RG.banner), "banner must auto-hide after display window")
+
+  -- Multi-region swap: Barrow Deeps (Cavern + Snowy) equips both trinkets -> both regions colored in headline!
+  c.travel("Barrow Deeps", "Chillhowl Cavern")
+  check(shown(RG.banner), "banner appears on multi-region swap")
+  local multiHead = tostring(RG.banner.headline:GetText() or "")
+  local multiSub = tostring(RG.banner.detail:GetText() or "")
+  check(multiHead:find("Cavern", 1, true) ~= nil and multiHead:find("Snowy", 1, true) ~= nil,
+    "multi-region headline names both Cavern and Snowy: " .. multiHead)
+  check(multiSub:find("Deepstone Lantern", 1, true) ~= nil, "multi-region detail includes first item: " .. multiSub)
+
+  -- Leave into Orgrimmar -> reverts overridden slots -> subtle Base Gear Restored banner
+  c.travel("Orgrimmar", "")
+  check(shown(RG.banner), "banner appears when reverting back to base gear")
+  local revHead = tostring(RG.banner.headline:GetText() or "")
+  local revSub = tostring(RG.banner.detail:GetText() or "")
+  check(revHead:find("Base Gear Restored", 1, true) ~= nil, "revert headline says Base Gear Restored: " .. revHead)
+  check(revSub:find("Devilsaur Eye", 1, true) ~= nil or revSub:find("Blackhand's Breadth", 1, true) ~= nil,
+    "revert detail names restored base item: " .. revSub)
+  run(5)
+  check(not shown(RG.banner), "revert banner auto-hides")
+
+  -- Water swap shows Water-colored banner
+  c.travel("Elwynn Forest", "Crystal Lake", true)
+  check(shown(RG.banner), "banner appears on Water swap")
+  local wHead = tostring(RG.banner.headline:GetText() or "")
+  check(wHead:find("Water", 1, true) ~= nil
+    and wHead:lower():find("|cff" .. RG.regionColor("water").hex:lower(), 1, true) ~= nil,
+    "Water banner uses water color: " .. wHead)
+
+  -- Slash preview: /ff region banner forest
+  run(5)
+  FakeGame.runSlash(c, "/ff region banner forest")
+  check(shown(RG.banner), "/ff region banner forest shows preview banner")
+  check(tostring(RG.banner.headline:GetText() or ""):find("Forest", 1, true) ~= nil,
+    "preview banner shows Forest region")
+
+  assertClean(c, "8. region swap banner")
+end

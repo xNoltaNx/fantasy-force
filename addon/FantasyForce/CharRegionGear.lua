@@ -29,6 +29,7 @@ local RG = {
   _scanRev = -1,
   _toastDismissed = {},
   _toastGen = 0,
+  _bannerGen = 0,
   _nextId = 1,
 }
 ns.regionGear = RG
@@ -51,6 +52,36 @@ RG.BIOMES = {
 
 local BIOME_BY_KEY = {}
 for _, b in ipairs(RG.BIOMES) do BIOME_BY_KEY[b.key] = b end
+
+-- Distinct, high-contrast Warcraft colors for every WoW Forever biome, water, zone, and base-gear revert.
+RG.REGION_COLORS = {
+  forest     = { 0.36, 0.88, 0.48, hex = "5ce07a" },
+  marsh      = { 0.32, 0.84, 0.70, hex = "52d6b3" },
+  wasteland  = { 0.88, 0.56, 0.34, hex = "e08f57" },
+  desert     = { 0.98, 0.82, 0.40, hex = "fad166" },
+  snowy      = { 0.62, 0.90, 1.00, hex = "9ee6ff" },
+  mountain   = { 0.74, 0.82, 0.92, hex = "bdd1eb" },
+  haunted    = { 0.76, 0.56, 0.98, hex = "c28ffa" },
+  cavern     = { 0.56, 0.68, 0.98, hex = "8fadfa" },
+  stronghold = { 0.96, 0.78, 0.32, hex = "f5c752" },
+  volcanic   = { 1.00, 0.44, 0.24, hex = "ff703d" },
+  water      = { 0.28, 0.74, 1.00, hex = "47bdff" },
+  zone       = { 0.95, 0.85, 0.56, hex = "f2d98f" },
+  revert     = { 0.78, 0.80, 0.84, hex = "c7ccd6" },
+}
+
+function RG.regionColor(key)
+  if type(key) == "string" then
+    local low = key:lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if RG.REGION_COLORS[low] then return RG.REGION_COLORS[low] end
+    for _, b in ipairs(RG.BIOMES) do
+      if b.short:lower() == low or b.label:lower() == low then
+        return RG.REGION_COLORS[b.key]
+      end
+    end
+  end
+  return RG.REGION_COLORS.zone
+end
 
 -- Multi-biome map for Classic + WoW Forever zones, cities, dungeons, raids, and battlegrounds.
 RG.ZONE_BIOMES = {
@@ -334,6 +365,13 @@ local function qualColor(q, bg)
   local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q or 1]
   if c then return ui.legible(c.r, c.g, c.b, bg or C.INK.card) end
   return C.INK.text[1], C.INK.text[2], C.INK.text[3]
+end
+
+local function rgbHex(r, g, b)
+  return string.format("%02x%02x%02x",
+    floor(max(0, min(1, r or 1)) * 255 + 0.5),
+    floor(max(0, min(1, g or 1)) * 255 + 0.5),
+    floor(max(0, min(1, b or 1)) * 255 + 0.5))
 end
 
 local function copyMap(t)
@@ -851,23 +889,23 @@ local function inNonCombatMode()
 end
 
 local function ruleMatchesLocation(rule, loc)
-  if rule.water and loc.water then return true, "Water" end
+  if rule.water and loc.water then return true, "Water", "water" end
   if type(rule.zones) == "table" then
     if loc.zoneKey ~= "" and rule.zones[loc.zoneKey] then
-      return true, tostring(rule.zones[loc.zoneKey])
+      return true, tostring(rule.zones[loc.zoneKey]), "zone"
     end
     if loc.subZoneKey ~= "" and rule.zones[loc.subZoneKey] then
-      return true, tostring(rule.zones[loc.subZoneKey])
+      return true, tostring(rule.zones[loc.subZoneKey]), "zone"
     end
   end
   if type(rule.biomes) == "table" then
     for _, b in ipairs(RG.BIOMES) do
       if rule.biomes[b.key] and loc.biomes[b.key] then
-        return true, b.short
+        return true, b.short, b.key
       end
     end
   end
-  return false, nil
+  return false, nil, nil
 end
 
 local function ruleMatchesSet(rule, activeSet)
@@ -944,9 +982,9 @@ local function checkDiscoveryToast(loc)
   local inv = RG.scanInventory(false)
   for _, item in ipairs(inv.detected) do
     if not RG.ruleForItem(item.itemID) and not d.ignored[item.itemID] and not RG._toastDismissed[item.itemID] then
-      local ok, matchedLabel = ruleMatchesLocation(item, loc)
+      local ok, matchedLabel, matchedKey = ruleMatchesLocation(item, loc)
       if ok and item.bag ~= nil then
-        RG.showToast(item, matchedLabel)
+        RG.showToast(item, matchedLabel, matchedKey)
         return
       end
     end
@@ -986,7 +1024,7 @@ function RG.evaluate(reason)
     end
   end
 
-  -- Plan desired overrides: slot -> { rule, regionLabel }
+  -- Plan desired overrides: slot -> { rule, regionLabel, regionKey, order }
   local want = {}
   local usedItem = {}
   if d.enabled then
@@ -998,9 +1036,9 @@ function RG.evaluate(reason)
     for _, r in ipairs(d.rules) do
       if r.enabled and (r.slotMode == "auto" or r.slotMode == nil) then ordered[#ordered + 1] = r end
     end
-    for _, r in ipairs(ordered) do
+    for idx, r in ipairs(ordered) do
       if not usedItem[r.itemID] and ruleMatchesSet(r, activeSet) then
-        local okLoc, matchedLabel = ruleMatchesLocation(r, loc)
+        local okLoc, matchedLabel, matchedKey = ruleMatchesLocation(r, loc)
         if okLoc then
           local cands = slotsForRule(r)
           local allFits = (r.equipLoc and C.FITS and C.FITS[r.equipLoc]) or cands
@@ -1014,7 +1052,7 @@ function RG.evaluate(reason)
           local bag = findBagItem(r.itemID)
           if baseWornSlot then
             -- Already worn as base gear in a compatible slot: reserve that slot so no lower rule overwrites it!
-            want[baseWornSlot] = { rule = r, regionLabel = matchedLabel, alreadyBase = true }
+            want[baseWornSlot] = { rule = r, regionLabel = matchedLabel, regionKey = matchedKey, order = idx, alreadyBase = true }
             usedItem[r.itemID] = true
           elseif bag ~= nil or swapWornSlot ~= nil then
             -- Pick first compatible slot not already claimed by a higher-priority rule
@@ -1023,7 +1061,7 @@ function RG.evaluate(reason)
               if not want[s] then picked = s break end
             end
             if picked then
-              want[picked] = { rule = r, regionLabel = matchedLabel }
+              want[picked] = { rule = r, regionLabel = matchedLabel, regionKey = matchedKey, order = idx }
               usedItem[r.itemID] = true
             end
           end
@@ -1033,14 +1071,32 @@ function RG.evaluate(reason)
   end
 
   RG._swapping = true
-  local function revertSlot(slot)
+  local equipped, reverted = {}, {}
+  local function revertSlot(slot, recordRevert)
     local sw = d.swap[slot]
     if not sw then return end
     if stillPut(slot, sw) then
       if sw.hadId and sw.hadId > 0 then
-        equipToSlot(slot, sw.hadId, sw.hadSig)
+        if equipToSlot(slot, sw.hadId, sw.hadSig) and recordRevert then
+          local m = itemMeta(sw.hadId)
+          reverted[#reverted + 1] = {
+            slot = slot,
+            itemID = sw.hadId,
+            name = (m and m.name) or sw.hadName or ("Item " .. tostring(sw.hadId)),
+            quality = (m and m.quality) or 1,
+            icon = (m and m.icon) or x.QUESTION_ICON,
+          }
+        end
       elseif sw.hadId == 0 then
-        unequipSlot(slot)
+        if unequipSlot(slot) and recordRevert then
+          reverted[#reverted + 1] = {
+            slot = slot,
+            itemID = 0,
+            name = (SLOT_FULL[slot] or ("Slot " .. tostring(slot))) .. " cleared",
+            quality = 1,
+            icon = nil,
+          }
+        end
       end
     end
     d.swap[slot] = nil
@@ -1051,32 +1107,47 @@ function RG.evaluate(reason)
   for s, w in pairs(want) do
     if not w.alreadyBase then wantByItem[w.rule.itemID] = s end
   end
-  for slot, sw in pairs(copyMap(d.swap)) do
+  local swapSlots = {}
+  for slot in pairs(d.swap) do
     local s = tonumber(slot)
-    if s then
+    if s then swapSlots[#swapSlots + 1] = s end
+  end
+  sort(swapSlots)
+  for _, s in ipairs(swapSlots) do
+    local sw = d.swap[s]
+    if sw then
       local w = want[s]
       local needsRevert = (not w) or w.alreadyBase
         or (sw.putId ~= w.rule.itemID and wantByItem[sw.putId] ~= nil and wantByItem[sw.putId] ~= s)
       if needsRevert then
-        revertSlot(s)
+        revertSlot(s, (not w) or w.alreadyBase)
       end
     end
   end
 
-  -- Step 2: Apply desired overrides (preserving original hadId/hadSig/hadName when chaining directly in the same slot!)
-  for slot, w in pairs(want) do
+  -- Step 2: Apply desired overrides in deterministic priority order (preserving original base item across chains!)
+  local wantSlots = {}
+  for slot in pairs(want) do wantSlots[#wantSlots + 1] = slot end
+  sort(wantSlots, function(a, b)
+    local oa, ob = want[a].order or 999, want[b].order or 999
+    if oa ~= ob then return oa < ob end
+    return a < b
+  end)
+  for _, slot in ipairs(wantSlots) do
+    local w = want[slot]
     if not w.alreadyBase then
       local r = w.rule
       local prev = d.swap[slot]
       if prev and prev.putId == r.itemID and stillPut(slot, prev) then
         prev.ruleId = r.id
         prev.regionLabel = w.regionLabel
+        prev.regionKey = w.regionKey
       else
         -- If r.itemID is currently in another active-swap slot, revert that slot first so item returns to bags
         for otherSlot, osw in pairs(copyMap(d.swap)) do
           local os = tonumber(otherSlot)
           if os and os ~= slot and osw.putId == r.itemID then
-            revertSlot(os)
+            revertSlot(os, false)
           end
         end
         local hadId, hadSig, hadName
@@ -1094,6 +1165,7 @@ function RG.evaluate(reason)
           end
         end
         if equipToSlot(slot, r.itemID) then
+          local m = itemMeta(r.itemID)
           d.swap[slot] = {
             putId = r.itemID,
             putSig = wornSig(slot) or (tostring(r.itemID) .. ":0"),
@@ -1103,6 +1175,16 @@ function RG.evaluate(reason)
             hadName = hadName,
             ruleId = r.id,
             regionLabel = w.regionLabel,
+            regionKey = w.regionKey,
+          }
+          equipped[#equipped + 1] = {
+            slot = slot,
+            itemID = r.itemID,
+            name = (m and m.name) or r.name or ("Item " .. tostring(r.itemID)),
+            quality = (m and m.quality) or r.quality or 1,
+            icon = (m and m.icon) or r.icon or x.QUESTION_ICON,
+            regionLabel = w.regionLabel,
+            regionKey = w.regionKey,
           }
         end
       end
@@ -1113,6 +1195,11 @@ function RG.evaluate(reason)
   RG._bagRev = RG._bagRev + 1
   if C.frame and C.frame:IsVisible() and C.refreshSoon then pcall(C.refreshSoon) end
   syncUI()
+  if #equipped > 0 then
+    RG.showBanner({ kind = "equip", items = equipped })
+  elseif #reverted > 0 then
+    RG.showBanner({ kind = "revert", items = reverted })
+  end
   checkDiscoveryToast(loc)
 end
 
@@ -1256,7 +1343,7 @@ function RG.ensureToast()
   return f
 end
 
-function RG.showToast(item, matchedLabel)
+function RG.showToast(item, matchedLabel, matchedKey)
   if not item then return end
   local f = RG.ensureToast()
   if not f then return end
@@ -1266,7 +1353,9 @@ function RG.showToast(item, matchedLabel)
   f.name:SetText(item.name or "Region Item")
   f.name:SetTextColor(r, g, b)
   f.iconEdge:SetVertexColor(r, g, b, 0.9)
-  f.sub:SetText("Bonus active here (" .. tostring(matchedLabel or RG.regionLabel(item)) .. ")")
+  local label = tostring(matchedLabel or RG.regionLabel(item))
+  local rcol = RG.regionColor(matchedKey or label)
+  f.sub:SetText("Bonus active here (|cff" .. rcol.hex .. label .. "|r)")
   f:Show()
   RG._toastGen = RG._toastGen + 1
   local gen = RG._toastGen
@@ -1282,6 +1371,237 @@ end
 function RG.hideToast()
   if RG.toast and RG.toast:IsShown() then
     RG.toast:Hide()
+  end
+end
+
+-- ------------------------------------------------------- zone-style swap banner --
+local BANNER_BG = { 0.03, 0.04, 0.06 }
+local BANNER_CONTRAST_BG = { 0.10, 0.11, 0.14 }
+
+local function setBannerFade(t, c, a, way)
+  local solid = CreateColor and CreateColor(c[1], c[2], c[3], a)
+  local clear = CreateColor and CreateColor(c[1], c[2], c[3], 0)
+  local ok = solid and clear and t.SetGradient and pcall(
+    t.SetGradient, t, "HORIZONTAL",
+    way == "right" and solid or clear,
+    way == "right" and clear or solid
+  )
+  if not ok then t:SetColorTexture(c[1], c[2], c[3], a * 0.5) end
+end
+
+local function makeTaperStrip(parent, layer, sub, h, insetX, wingW, ptA, ptB)
+  local l = C.tex(parent, layer, sub, "Interface\\Buttons\\WHITE8X8")
+  local c = C.tex(parent, layer, sub, "Interface\\Buttons\\WHITE8X8")
+  local r = C.tex(parent, layer, sub, "Interface\\Buttons\\WHITE8X8")
+  if h then
+    l:SetPoint(ptA, parent, ptA, insetX, 0)
+    l:SetSize(wingW, h)
+    c:SetPoint(ptA, parent, ptA, insetX + wingW, 0)
+    c:SetPoint(ptB, parent, ptB, -(insetX + wingW), 0)
+    c:SetHeight(h)
+    r:SetPoint(ptB, parent, ptB, -insetX, 0)
+    r:SetSize(wingW, h)
+  else
+    l:SetPoint("TOPLEFT", parent, "TOPLEFT", insetX, 0)
+    l:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", insetX, 0)
+    l:SetWidth(wingW)
+    c:SetPoint("TOPLEFT", parent, "TOPLEFT", insetX + wingW, 0)
+    c:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -(insetX + wingW), 0)
+    r:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -insetX, 0)
+    r:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -insetX, 0)
+    r:SetWidth(wingW)
+  end
+  return { l = l, c = c, r = r }
+end
+
+local function paintTaperStrip(s, col, alpha)
+  setBannerFade(s.l, col, alpha, "left")
+  s.c:SetVertexColor(col[1], col[2], col[3], alpha)
+  setBannerFade(s.r, col, alpha, "right")
+end
+
+function RG.ensureBanner()
+  if RG.banner then return RG.banner end
+  local f = x.newFrame("Frame", "FantasyForceRegionBanner", UIParent)
+  if not f then return nil end
+  f:SetSize(420, 60)
+  f:SetPoint("TOP", UIParent, "TOP", 0, -196)
+  try(f.SetFrameStrata, f, "LOW")
+  try(f.SetClampedToScreen, f, true)
+  try(f.EnableMouse, f, false)
+
+  f.bgStrip = makeTaperStrip(f, "BACKGROUND", 0, nil, 0, 112)
+  paintTaperStrip(f.bgStrip, BANNER_BG, 0.72)
+
+  f.glowStrip = makeTaperStrip(f, "BACKGROUND", 1, nil, 0, 112)
+  f.topRule = makeTaperStrip(f, "BORDER", 0, 1, 20, 114, "TOPLEFT", "TOPRIGHT")
+  f.botRule = makeTaperStrip(f, "BORDER", 0, 1, 48, 100, "BOTTOMLEFT", "BOTTOMRIGHT")
+
+  f.headline = C.text(f, "heading", 16, C.INK.text)
+  f.headline:SetPoint("TOP", f, "TOP", 0, -9)
+  f.headline:SetJustifyH("CENTER")
+  try(f.headline.SetWordWrap, f.headline, false)
+  try(f.headline.SetShadowOffset, f.headline, 1, -1)
+  try(f.headline.SetShadowColor, f.headline, 0, 0, 0, 0.95)
+
+  local row = x.newFrame("Frame", nil, f)
+  row:SetHeight(18)
+  row:SetWidth(200)
+  row:SetPoint("BOTTOM", f, "BOTTOM", 0, 10)
+  try(row.EnableMouse, row, false)
+  f.detailRow = row
+
+  f.icon = C.tex(row, "ARTWORK", 0)
+  f.icon:SetSize(16, 16)
+  f.icon:SetPoint("LEFT", row, "LEFT", 0, 0)
+  try(f.icon.SetTexCoord, f.icon, 0.08, 0.92, 0.08, 0.92)
+
+  f.iconEdge = C.tex(row, "ARTWORK", 1, "Interface\\Common\\WhiteIconFrame")
+  f.iconEdge:SetSize(18, 18)
+  f.iconEdge:SetPoint("CENTER", f.icon, "CENTER", 0, 0)
+
+  f.detail = C.text(row, "body", 11.5, C.INK.text)
+  f.detail:SetPoint("LEFT", f.icon, "RIGHT", 6, 0)
+  try(f.detail.SetWordWrap, f.detail, false)
+  try(f.detail.SetShadowOffset, f.detail, 1, -1)
+  try(f.detail.SetShadowColor, f.detail, 0, 0, 0, 0.95)
+
+  -- Smooth native WoW fade-in / hold / fade-out (zero OnUpdate scripts)
+  local ag = try(f.CreateAnimationGroup, f)
+  if ag then
+    local aIn = try(ag.CreateAnimation, ag, "Alpha")
+    if aIn then
+      try(aIn.SetOrder, aIn, 1)
+      try(aIn.SetFromAlpha, aIn, 0)
+      try(aIn.SetToAlpha, aIn, 1)
+      try(aIn.SetDuration, aIn, 0.25)
+      try(aIn.SetSmoothing, aIn, "OUT")
+    end
+    local aOut = try(ag.CreateAnimation, ag, "Alpha")
+    if aOut then
+      try(aOut.SetOrder, aOut, 2)
+      try(aOut.SetStartDelay, aOut, 2.8)
+      try(aOut.SetFromAlpha, aOut, 1)
+      try(aOut.SetToAlpha, aOut, 0)
+      try(aOut.SetDuration, aOut, 0.65)
+      try(aOut.SetSmoothing, aOut, "IN")
+    end
+    try(ag.SetScript, ag, "OnFinished", function()
+      f:Hide()
+      try(f.SetAlpha, f, 1)
+    end)
+    f.anim = ag
+  end
+
+  f:Hide()
+  RG.banner = f
+  return f
+end
+
+function RG.hideBanner()
+  local f = RG.banner
+  if not f then return end
+  if f.anim then try(f.anim.Stop, f.anim) end
+  try(f.SetAlpha, f, 1)
+  if f:IsShown() then f:Hide() end
+end
+
+function RG.showBanner(info)
+  if type(info) ~= "table" or type(info.items) ~= "table" or #info.items == 0 then return end
+  local f = RG.ensureBanner()
+  if not f then return end
+
+  local kind = info.kind or "equip"
+  local items = info.items
+  local accentCol, headText
+
+  if kind == "revert" then
+    accentCol = RG.REGION_COLORS.revert
+    headText = "|cff" .. accentCol.hex .. "Base Gear Restored|r"
+  else
+    local regs, seen = {}, {}
+    for _, it in ipairs(items) do
+      local lbl = tostring(it.regionLabel or "Region")
+      local key = it.regionKey or lbl
+      local sig = lbl:lower()
+      if not seen[sig] then
+        seen[sig] = true
+        regs[#regs + 1] = { label = lbl, col = RG.regionColor(key) }
+      end
+    end
+    accentCol = (regs[1] and regs[1].col) or RG.REGION_COLORS.zone
+    local parts = {}
+    for _, reg in ipairs(regs) do
+      parts[#parts + 1] = "|cff" .. reg.col.hex .. reg.label .. "|r"
+    end
+    headText = table.concat(parts, "|cffb8b0a0 & |r") .. " |cfff2e8d5Gear|r"
+  end
+
+  paintTaperStrip(f.glowStrip, accentCol, kind == "revert" and 0.04 or 0.09)
+  paintTaperStrip(f.topRule, accentCol, kind == "revert" and 0.56 or 0.84)
+  paintTaperStrip(f.botRule, accentCol, kind == "revert" and 0.30 or 0.46)
+  f.headline:SetText(headText)
+
+  local first = items[1]
+  local r1, g1, b1 = qualColor(first.quality, BANNER_CONTRAST_BG)
+  local hex1 = rgbHex(r1, g1, b1)
+  local n1 = tostring(first.name or "Item")
+  local detailText, plainLen
+  if #items == 1 then
+    detailText = "|cff" .. hex1 .. n1 .. "|r"
+    plainLen = #n1
+  elseif #items == 2 then
+    local second = items[2]
+    local n2 = tostring(second.name or "Item")
+    if (#n1 + #n2) <= 38 then
+      local r2, g2, b2 = qualColor(second.quality, BANNER_CONTRAST_BG)
+      detailText = "|cff" .. hex1 .. n1 .. "|r|cff8e929c \194\183 |r|cff" .. rgbHex(r2, g2, b2) .. n2 .. "|r"
+      plainLen = #n1 + #n2 + 3
+    else
+      detailText = "|cff" .. hex1 .. n1 .. "|r |cffb5bcc8(+1 more)|r"
+      plainLen = #n1 + 10
+    end
+  else
+    local extra = " (+" .. tostring(#items - 1) .. " more)"
+    detailText = "|cff" .. hex1 .. n1 .. "|r|cffb5bcc8" .. extra .. "|r"
+    plainLen = #n1 + #extra
+  end
+
+  f.detail:SetWidth(0)
+  f.detail:SetText(detailText)
+  local tw = num(try(f.detail.GetStringWidth, f.detail), 0)
+  if tw <= 0 then tw = plainLen * 6.4 end
+  tw = min(336, max(16, floor(tw + 2)))
+
+  if first.icon then
+    f.icon:SetTexture(first.icon)
+    f.icon:Show()
+    f.iconEdge:SetVertexColor(r1, g1, b1, 0.92)
+    f.iconEdge:Show()
+    f.detail:ClearAllPoints()
+    f.detail:SetPoint("LEFT", f.icon, "RIGHT", 6, 0)
+    f.detailRow:SetWidth(16 + 6 + tw)
+  else
+    f.icon:Hide()
+    f.iconEdge:Hide()
+    f.detail:ClearAllPoints()
+    f.detail:SetPoint("CENTER", f.detailRow, "CENTER", 0, 0)
+    f.detailRow:SetWidth(tw)
+  end
+
+  if f.anim then try(f.anim.Stop, f.anim) end
+  try(f.SetAlpha, f, 1)
+  f:Show()
+  if f.anim then try(f.anim.Play, f.anim) end
+
+  RG._bannerGen = RG._bannerGen + 1
+  local gen = RG._bannerGen
+  if ns.after then
+    ns.after(3.8, function()
+      if RG._bannerGen == gen and RG.banner and RG.banner:IsShown() then
+        RG.hideBanner()
+      end
+    end)
   end
 end
 
@@ -2102,13 +2422,75 @@ function RG.command(rest)
     RG._toastDismissed = {}
     RG.evaluate("unignore")
     return "Region Gear: cleared ignored items."
+  elseif arg == "banner" or arg:sub(1, 7) == "banner " then
+    local which = norm(arg:sub(8))
+    if which == "revert" or which == "restore" then
+      local worn = wornItem(14) or wornItem(13)
+      local m = worn and worn > 0 and itemMeta(worn) or nil
+      RG.showBanner({
+        kind = "revert",
+        items = { {
+          name = (m and m.name) or "Blackhand's Breadth",
+          quality = (m and m.quality) or 3,
+          icon = (m and m.icon) or "Interface\\Icons\\INV_Misc_ArmorKit_09",
+        } },
+      })
+      return "Region Gear: previewing Base Gear Restored banner."
+    end
+    local loc = RG.currentLocation()
+    local key, label
+    if which == "" then
+      if loc.water then
+        key, label = "water", "Water"
+      else
+        for _, b in ipairs(RG.BIOMES) do
+          if loc.biomes[b.key] then key, label = b.key, b.short break end
+        end
+        if not key then key, label = "volcanic", "Volcanic" end
+      end
+    elseif which == "water" then
+      key, label = "water", "Water"
+    elseif which == "zone" then
+      key, label = "zone", (loc.zone ~= "" and loc.zone or "Blackrock Depths")
+    elseif BIOME_BY_KEY[which] then
+      key, label = which, BIOME_BY_KEY[which].short
+    else
+      for _, b in ipairs(RG.BIOMES) do
+        if b.short:lower() == which or b.label:lower():find(which, 1, true) then
+          key, label = b.key, b.short
+          break
+        end
+      end
+      if not key then key, label = "volcanic", "Volcanic" end
+    end
+    local sampleName, sampleQual, sampleIcon = label .. " Talisman", 3, "Interface\\Icons\\INV_Jewelry_Talisman_07"
+    for _, r in ipairs(RG.db().rules) do
+      if (key == "water" and r.water) or (type(r.biomes) == "table" and r.biomes[key]) then
+        local m = itemMeta(r.itemID)
+        sampleName = (m and m.name) or r.name or sampleName
+        sampleQual = (m and m.quality) or r.quality or sampleQual
+        sampleIcon = (m and m.icon) or r.icon or sampleIcon
+        break
+      end
+    end
+    RG.showBanner({
+      kind = "equip",
+      items = { {
+        name = sampleName,
+        quality = sampleQual,
+        icon = sampleIcon,
+        regionLabel = label,
+        regionKey = key,
+      } },
+    })
+    return "Region Gear: previewing " .. label .. " banner."
   end
   local loc = RG.currentLocation()
   local d = RG.db()
   return "Region Gear (" .. (d.enabled and "ON" or "OFF") .. "): "
     .. (loc.zone ~= "" and loc.zone or "Unknown") .. " [" .. loc.biomeSummary .. "] \194\183 "
     .. tostring(#d.rules) .. " rules, " .. tostring(RG.activeCount()) .. " active. "
-    .. "Use /ff region open | on | off | scan | unignore."
+    .. "Use /ff region open | on | off | scan | unignore | banner."
 end
 
 if type(SlashCmdList) == "table" and type(SlashCmdList["FANTASYFORCE"]) == "function" then

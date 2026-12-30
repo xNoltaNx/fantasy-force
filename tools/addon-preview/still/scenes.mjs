@@ -1251,13 +1251,14 @@ const REGION_GEAR = (after = '') => GEAR_SCORE(`
   RG.addRule({ itemID = 91001, biomes = { marsh = true }, slotMode = "auto", sets = { [1] = "Raid" } })
   RG.evaluate("scene")
   RG.hideToast()
+  RG.hideBanner()
   C.setColumn("sets")
   C.refresh()
   ${after}
 `);
 
 export const SCENES = {
-  // Smart Region Gear: Sets tab + slot badges, Region drawer open, Region picker open, and Discovery Toast
+  // Smart Region Gear: Sets tab + slot badges, Region drawer open, Region picker open, Discovery Toast, and Zone-Style Swap Banners
   'char-region-sets': ['/ff char', REGION_GEAR(), 'client.ns.char.frame'],
   'char-region-drawer': ['/ff char', REGION_GEAR('C.openRegionDrawer()'), 'client.ns.char.frame'],
   'char-region-picker': ['/ff char', REGION_GEAR(`
@@ -1266,7 +1267,54 @@ export const SCENES = {
     if row and row.regionBtn then Fake.click(client, row.regionBtn) end`), 'client.ns.char.statsView'],
   'char-region-toast': ['/ff char', REGION_GEAR(`
     C.frame:Hide()
-    RG.showToast({ itemID = 91005, name = "Embercore Talisman", quality = 4, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Fire_01", biomes = { volcanic = true } }, "Volcanic")`), 'client.ns.regionGear.toast'],
+    RG.showToast({ itemID = 91005, name = "Embercore Talisman", quality = 4, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Fire_01", biomes = { volcanic = true } }, "Volcanic", "volcanic")`), 'client.ns.regionGear.toast'],
+  'char-region-banner-zone': ['/ff char', REGION_GEAR(`
+    C.frame:Hide()
+    local env = client.env
+    local stage = env.CreateFrame("Frame", nil, env.UIParent)
+    stage:SetSize(520, 176)
+    stage:SetPoint("TOP", env.UIParent, "TOP", 0, -104)
+    stage:SetFrameStrata("BACKGROUND")
+    local zt = stage:CreateFontString(nil, "OVERLAY")
+    zt:SetFontObject(C.font("heading", 26))
+    zt:SetPoint("TOP", env.UIParent, "TOP", 0, -124)
+    zt:SetTextColor(1.0, 0.82, 0.0)
+    zt:SetText("Burning Steppes")
+    local szt = stage:CreateFontString(nil, "OVERLAY")
+    szt:SetFontObject(C.font("heading", 14))
+    szt:SetPoint("TOP", env.UIParent, "TOP", 0, -156)
+    szt:SetTextColor(0.95, 0.85, 0.55)
+    szt:SetText("Flame Crest")
+    RG.showBanner({
+      kind = "equip",
+      items = { {
+        name = "Embercore Talisman", quality = 4,
+        icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Fire_01",
+        regionLabel = "Volcanic", regionKey = "volcanic",
+      } },
+    })
+    RG._bannerGen = RG._bannerGen + 1
+    _G.RG_STAGE = stage`), '_G.RG_STAGE'],
+  'char-region-banner-multi': ['/ff char', REGION_GEAR(`
+    C.frame:Hide()
+    RG.showBanner({
+      kind = "equip",
+      items = {
+        { name = "Deepstone Lantern", quality = 3, icon = "Interface\\\\Icons\\\\INV_Misc_Lantern_01", regionLabel = "Cavern", regionKey = "cavern" },
+        { name = "Frostbite Charm", quality = 3, icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Ice_01", regionLabel = "Snowy", regionKey = "snowy" },
+      },
+    })
+    RG._bannerGen = RG._bannerGen + 1`), 'client.ns.regionGear.banner'],
+  'char-region-banner-revert': ['/ff char', REGION_GEAR(`
+    C.frame:Hide()
+    RG.showBanner({
+      kind = "revert",
+      items = {
+        { name = "Blackhand's Breadth", quality = 3, icon = "Interface\\\\Icons\\\\INV_Misc_ArmorKit_17" },
+        { name = "Devilsaur Eye", quality = 3, icon = "Interface\\\\Icons\\\\INV_Misc_Orb_03" },
+      },
+    })
+    RG._bannerGen = RG._bannerGen + 1`), 'client.ns.regionGear.banner'],
   // the gear score on the hero's card, round the hero and as a list (the card's two sizes), its hover, and All stats
   'char-gearscore': ['/ff char', GEAR_SCORE(), 'client.ns.char.frame'],
   'char-gearscore-list': ['/ff char', GEAR_SCORE('C.setView("list")'), 'client.ns.char.frame'],
