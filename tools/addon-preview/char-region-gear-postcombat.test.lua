@@ -303,7 +303,7 @@ do
   check(RG.banner and shown(RG.banner), "landing swap shows Volcanic Gear banner")
   -- Banner sits below Blizzard's ZoneTextFrame so zone names like 'Duskwood' never overlap headline
   local ptPoint, _, ptRelPoint, ptX, ptY = RG.banner:GetPoint(1)
-  check(ptPoint == "TOP" and ptRelPoint == "TOP" and ptX == 0 and ptY <= -248 and ptY >= -285,
+  check(ptPoint == "TOP" and ptRelPoint == "TOP" and ptX == 0 and ptY <= -280 and ptY >= -310,
     "banner sits cleanly below Blizzard ZoneTextFrame, got y=" .. tostring(ptY))
 
   -- Flying mount (IsFlying = true) also suppresses swaps while airborne

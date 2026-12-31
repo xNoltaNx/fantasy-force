@@ -1780,8 +1780,8 @@ local function makeDotSep(parent)
   return fs
 end
 
-local BANNER_TOP_Y = -262
-local TOAST_STACK_Y = -330
+local BANNER_TOP_Y = -292
+local TOAST_STACK_Y = -360
 
 local function makeZonePlate(name, headSize)
   local f = x.newFrame("Frame", name, UIParent)

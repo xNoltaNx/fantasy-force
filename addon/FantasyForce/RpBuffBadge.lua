@@ -1032,7 +1032,7 @@ function BB.showSoulstoneNotice(headline, subline)
   local f = ensureSoulstoneNotice()
   if not f then return end
   local rg = ns.regionGear
-  local yOff = (rg and rg.banner and try(rg.banner.IsShown, rg.banner)) and -254 or -176
+  local yOff = (rg and rg.banner and try(rg.banner.IsShown, rg.banner)) and -360 or -292
   f:ClearAllPoints()
   f:SetPoint("TOP", UIParent, "TOP", 0, yOff)
   f.headline:SetText(tostring(headline or "Soulstone Expired"))
