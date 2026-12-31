@@ -947,15 +947,95 @@ local function readCookTools(api, idxOrID, toolCache)
   return { list = {}, missing = {}, allMet = true, summary = "", missingSummary = "" }
 end
 
+local function ensureCookTools(rec, live, force)
+  if not rec then return nil end
+  if rec.tools ~= nil and not force then return rec.tools end
+  if not live then return rec.tools end
+  local arg = (rec.api == "modern") and rec.recipeID or rec.index
+  if not arg then return rec.tools end
+  local tools = readCookTools(rec.api or "classic", arg)
+  local nf, hf = extractFireFromTools(tools)
+  rec.tools = tools
+  rec.needsFire = nf
+  rec.hasFire = hf
+  return tools
+end
+
+local function recipesFromSnapshot(snap, countCache)
+  local list = {}
+  local isModern = (snap.api == "modern")
+  for _, e in ipairs(snap.entries or {}) do
+    local reagents = {}
+    local computedAvail
+    for _, rg in ipairs(e.reagents or {}) do
+      if not isModern or rg.required ~= false then
+        local rIdx = #reagents + 1
+        local need = max(1, safeNum(rg.count, 1))
+        local rId = rg.id
+        local rLink = safeStr(rg.link)
+        local have = isModern and (rId and itemBagCountCached(rId, countCache) or 0) or safeNum(rg.have, 0)
+        local nm, ic, lk = resolveCookReagent(rId, rg.name, rg.icon, rIdx, rLink)
+        rLink = (rLink ~= "") and rLink or safeStr(lk)
+        if not rId and rLink ~= "" then rId = parseItemId(rLink) end
+        reagents[rIdx] = {
+          index = rg.index or rIdx,
+          id = rId,
+          link = rLink,
+          name = nm,
+          icon = ic,
+          need = need,
+          have = have,
+        }
+        local can = floor(have / need)
+        computedAvail = computedAvail and min(computedAvail, can) or can
+      end
+    end
+    local avail = e.numAvailable ~= nil and safeNum(e.numAvailable, 0) or (computedAvail or 0)
+    local rec = {
+      api = snap.api,
+      index = e.index,
+      header = e.header or "",
+      headerPath = e.headerPath,
+      recipeID = e.recipeID,
+      key = isModern and ("m:" .. tostring(e.recipeID)) or ("c:" .. tostring(e.index) .. ":" .. e.name),
+      name = e.name,
+      diff = normalizeDiff(isModern and (e.relativeDifficulty ~= nil and e.relativeDifficulty or e.difficulty) or e.skillType),
+      numAvailable = avail,
+      icon = e.icon or COOK.ICON,
+      itemID = e.itemID,
+      itemLink = e.itemLink or "",
+      desc = isModern and safeStr(e.description) or "",
+      reagents = reagents,
+      tools = nil,
+      needsFire = nil,
+      hasFire = nil,
+    }
+    list[#list + 1] = classifyRecipe(rec)
+  end
+  return list
+end
+
 function COOK.readRecipes()
   local list = {}
-  local countCache = (ns.btnSkin and ns.btnSkin.buildBagCountCache) and ns.btnSkin.buildBagCountCache(false) or {}
-  local cats, toolCache = {}, {}
+  local countCache = (ns.btnSkin and ns.btnSkin.buildBagCountCache) and ns.btnSkin.buildBagCountCache(true) or {}
+  local cats = {}
   local isModern = type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"
+  local api = isModern and "modern" or "classic"
+  local rawCount, fp = 0, nil
+
+  local snap = (ns.btnSkin and ns.btnSkin.readOpenProfSnapshot)
+    and ns.btnSkin.readOpenProfSnapshot({ api = api, prof = "Cooking" }) or nil
+  if snap and type(snap.entries) == "table" then
+    list = recipesFromSnapshot(snap, countCache)
+    rawCount = snap.rawCount or #list
+    fp = snap.fp
+    return ns.btnSkin.tagCategories(list), rawCount, fp, snap.api or api
+  end
 
   if isModern then
     local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
     if type(ids) == "table" then
+      rawCount = #ids
       for _, rid in ipairs(ids) do
         local info = try(C_TradeSkillUI.GetRecipeInfo, rid)
         if type(info) == "table" and not isSecret(info) and info.learned ~= false then
@@ -974,8 +1054,7 @@ function COOK.readRecipes()
                   if rgId then
                   local need = max(1, safeNum(slot.quantityRequired, 1))
                   local have = itemBagCountCached(rgId, countCache)
-                  local rName, rIcon = resolveCookReagent(rgId, nil, nil, #reagents + 1)
-                  local _, rLink = resolveItemInfo(rgId)
+                  local rName, rIcon, rLink = resolveCookReagent(rgId, nil, nil, #reagents + 1)
                   reagents[#reagents + 1] = {
                     index = #reagents + 1,
                     id = rgId,
@@ -997,8 +1076,6 @@ function COOK.readRecipes()
             if itemLink == "" and type(C_TradeSkillUI.GetRecipeItemLink) == "function" then
               itemLink = safeStr(try(C_TradeSkillUI.GetRecipeItemLink, rid))
             end
-            local tools = readCookTools("modern", rid, toolCache)
-            local needsFire, hasFire = extractFireFromTools(tools)
             local header, headerPath = ns.btnSkin.recipeCategory(info.categoryID, cats)
             local rec = {
               api = "modern",
@@ -1014,9 +1091,9 @@ function COOK.readRecipes()
               itemLink = itemLink,
               desc = safeStr(info.description),
               reagents = reagents,
-              tools = tools,
-              needsFire = needsFire,
-              hasFire = hasFire,
+              tools = nil,
+              needsFire = nil,
+              hasFire = nil,
             }
             list[#list + 1] = classifyRecipe(rec)
           end
@@ -1025,6 +1102,7 @@ function COOK.readRecipes()
     end
   elseif type(GetNumTradeSkills) == "function" then
     local n = safeNum(try(GetNumTradeSkills), 0)
+    rawCount = n
     local header = ""
     for i = 1, n do
       local name, diff, numAvail = try(GetTradeSkillInfo, i)
@@ -1063,8 +1141,6 @@ function COOK.readRecipes()
           computedAvail = computedAvail and min(computedAvail, can) or can
         end
         local avail = numAvail ~= nil and safeNum(numAvail, 0) or (computedAvail or 0)
-        local tools = readCookTools("classic", i, toolCache)
-        local needsFire, hasFire = extractFireFromTools(tools)
         local rec = {
           api = "classic",
           index = i,
@@ -1079,16 +1155,16 @@ function COOK.readRecipes()
           itemLink = itemLink,
           desc = desc,
           reagents = reagents,
-          tools = tools,
-          needsFire = needsFire,
-          hasFire = hasFire,
+          tools = nil,
+          needsFire = nil,
+          hasFire = nil,
         }
         list[#list + 1] = classifyRecipe(rec)
       end
     end
   end
 
-  return ns.btnSkin.tagCategories(list)
+  return ns.btnSkin.tagCategories(list), rawCount, fp, api
 end
 
 -- Smart highest-level relevant recipe sorting:
@@ -1333,6 +1409,7 @@ local function updateCastStatus(w)
     end
     return
   end
+  if sel then ensureCookTools(sel, COOK.atCooking and true or false, false) end
   local missingFire = sel and sel.needsFire == true and sel.hasFire == false
   if missingFire then
     local best = w.bestCampfire or COOK.bestCampfire()
@@ -3691,24 +3768,20 @@ function COOK.drawWindow(opts)
   elseif noRescan and not w._isCached and type(w.allRecipes) == "table" and #w.allRecipes > 0 then
     all = w.allRecipes
   else
-    all = COOK.readRecipes()
+    local rawCount, fp, api
+    all, rawCount, fp, api = COOK.readRecipes()
     w.allRecipes = all
     w._isCached = false
+    w._forceFullRefresh = false
     if #all > 0 and ns.btnSkin and ns.btnSkin.saveProfCache then
       ns.btnSkin.saveProfCache("cooking", all, skill, maxSkill)
     end
     w._lastScanAt = nowTime()
     w._lastScanSkill = skill
     w._lastScanMaxSkill = maxSkill
-    local isModern = type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"
-    if isModern then
-      local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
-      w._lastRawCount = type(ids) == "table" and #ids or #all
-    elseif type(GetNumTradeSkills) == "function" then
-      w._lastRawCount = safeNum(try(GetNumTradeSkills), #all)
-    else
-      w._lastRawCount = #all
-    end
+    w._lastScanApi = api
+    w._lastScanFp = fp
+    w._lastRawCount = rawCount or #all
     w._sortDirty = true
   end
   local adCount, _, adChanged = tagTradeAdRecipes(all)
@@ -3913,6 +3986,7 @@ function COOK.drawWindow(opts)
   end
   ns.btnSkin.setTextIf(w.activeNote, noteTxt)
 
+  ensureCookTools(picked, live, not noRescan)
   local showReq = false
   if w.reqStrip and ns.btnSkin and ns.btnSkin.updateReqStrip then
     showReq = ns.btnSkin.updateReqStrip(w.reqStrip, picked.tools)
@@ -4097,6 +4171,41 @@ function COOK.placeReopenIcon()
   ns.btnSkin.placeBackButton(COOK.reopenIcon, anchor)
 end
 
+local function canReuseLiveCookRecipes(w)
+  if not (w and COOK.atCooking and COOK.isCookingOpen()) then return false end
+  if w._isCached or w._forceFullRefresh then return false end
+  if type(w.allRecipes) ~= "table" or #w.allRecipes == 0 then return false end
+  if type(C_TradeSkillUI) == "table" then
+    if type(C_TradeSkillUI.IsTradeSkillLinked) == "function" and try(C_TradeSkillUI.IsTradeSkillLinked) == true then return false end
+    if type(C_TradeSkillUI.IsTradeSkillGuild) == "function" and try(C_TradeSkillUI.IsTradeSkillGuild) == true then return false end
+  elseif type(IsTradeSkillLinked) == "function" and try(IsTradeSkillLinked) == true then
+    return false
+  end
+  local api = (type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function") and "modern" or "classic"
+  if w._lastScanApi ~= api then return false end
+  local rawNow, ids
+  if ns.btnSkin and ns.btnSkin.rawProfCount then
+    rawNow, ids = ns.btnSkin.rawProfCount(api)
+  elseif api == "modern" then
+    ids = try(C_TradeSkillUI.GetAllRecipeIDs)
+    rawNow = type(ids) == "table" and #ids or 0
+  elseif type(GetNumTradeSkills) == "function" then
+    rawNow = safeNum(try(GetNumTradeSkills), 0)
+  else
+    rawNow = 0
+  end
+  if rawNow <= 0 or rawNow ~= w._lastRawCount then return false end
+  local _, sk, msk = COOK.readSkill()
+  if safeNum(sk, 0) ~= safeNum(w._lastScanSkill, 0) or max(1, safeNum(msk, 300)) ~= safeNum(w._lastScanMaxSkill, 300) then
+    return false
+  end
+  if ns.btnSkin and ns.btnSkin.profFingerprint then
+    local fp = ns.btnSkin.profFingerprint(api, "Cooking", rawNow, ids)
+    if w._lastScanFp and fp ~= w._lastScanFp then return false end
+  end
+  return true
+end
+
 -- fromPie: it was picked on the T pie, so the window plays its opening (BtnSkin.lua's isFromPie).
 function COOK.open(fromPie)
   local w = COOK.makeWindow()
@@ -4109,7 +4218,18 @@ function COOK.open(fromPie)
   w.frame:Show()
   if ns.btnSkin and ns.btnSkin.setLastProfPanel then ns.btnSkin.setLastProfPanel("cooking") end
   if ns.btnSkin and ns.btnSkin.snapFrame then ns.btnSkin.snapFrame(w.frame) end
-  COOK.drawWindow()
+  if canReuseLiveCookRecipes(w) then
+    for _, r in ipairs(w.allRecipes) do
+      r.tools = nil
+      r.needsFire = nil
+      r.hasFire = nil
+    end
+    w._lastScanAt = nowTime()
+    COOK.refreshCounts(true, true)
+    COOK.drawWindow({ noRescan = true })
+  else
+    COOK.drawWindow()
+  end
   if ns.btnSkin and ns.btnSkin.closeOtherProfWindows then ns.btnSkin.closeOtherProfWindows(w.frame) end
   if not wasShown and ns.btnSkin then
     if ns.btnSkin.playPanelSound then ns.btnSkin.playPanelSound("cooking", true) end
@@ -4218,7 +4338,9 @@ local function enforceOverride(force)
   local any = false
   for _, bf in ipairs(activeBlizzardFrames()) do
     watchBlizzardFrame(bf)
-    if COOK.hideBlizzard(bf, force) then any = true end
+    if try(bf.IsShown, bf) == true or COOK.isHidden(bf) then
+      if COOK.hideBlizzard(bf, force) then any = true end
+    end
   end
   return any
 end
@@ -4293,24 +4415,34 @@ local function cookToolsChangedForSelected(w)
   if not arg then return false end
   local tools = readCookTools(sel.api or "classic", arg)
   local nf, hf = extractFireFromTools(tools)
-  if nf ~= sel.needsFire or hf ~= sel.hasFire then return true end
   local prevAll = not (sel.tools and sel.tools.allMet == false)
   local liveAll = not (tools and tools.allMet == false)
-  return prevAll ~= liveAll
+  local changed = (nf ~= sel.needsFire) or (hf ~= sel.hasFire) or (prevAll ~= liveAll)
+  if changed then
+    for _, r in ipairs(w.allRecipes or {}) do
+      r.tools = nil
+      r.needsFire = nil
+      r.hasFire = nil
+    end
+    sel.tools = tools
+    sel.needsFire = nf
+    sel.hasFire = hf
+  end
+  return changed
 end
 
-function COOK.refreshCounts(reuseShared)
+function COOK.refreshCounts(reuseShared, noDraw)
   local w = COOK.window
   if not (w and w.frame and w.frame:IsShown()) then return false end
   local live = COOK.atCooking and true or false
   if not live then
     if type(w.allRecipes) ~= "table" or #w.allRecipes == 0 then
-      COOK.drawWindow({ noRescan = true })
+      if not noDraw then COOK.drawWindow({ noRescan = true }) end
       return true
     end
   end
   if live and (type(w.allRecipes) ~= "table" or #w.allRecipes == 0 or rawCookRecipeCount() ~= w._lastRawCount) then
-    COOK.drawWindow()
+    if not noDraw then COOK.drawWindow() end
     return false
   end
   local countCache = (ns.btnSkin and ns.btnSkin.buildBagCountCache) and ns.btnSkin.buildBagCountCache(reuseShared) or {}
@@ -4341,7 +4473,7 @@ function COOK.refreshCounts(reuseShared)
   end
   local campChanged = updateCampfireButton(false, countCache)
   if anyAvailChanged then w._sortDirty = true end
-  if anyChanged or campChanged then
+  if not noDraw and (anyChanged or campChanged) then
     COOK.drawWindow({ noRescan = true })
   end
   return true
@@ -4386,9 +4518,20 @@ end
 COOK.REFRESH_DEBOUNCE = 0.04
 local refreshPending = false
 local refreshKind = nil
-local KIND_PRIO = { bags = 1, skill = 1.5, update = 2, full = 3 } -- skill: a full one if it changed, else as bags
+local KIND_PRIO = { bags = 1, skill = 1.5, update = 2, list = 2.5, full = 3 } -- skill: a full one if it changed, else as bags
 local function refreshSoon(kind)
   local wantKind = kind or "update"
+  local wNow = COOK.window
+  if (wantKind == "update" or wantKind == "list") and wNow and COOK.atCooking
+    and type(wNow.allRecipes) == "table" and #wNow.allRecipes > 0
+    and wNow._lastScanAt and (nowTime() - wNow._lastScanAt) <= 0.12 then
+    local _, sk, msk = COOK.readSkill()
+    if rawCookRecipeCount() == wNow._lastRawCount
+      and safeNum(sk, 0) == safeNum(wNow._lastScanSkill, 0)
+      and max(1, safeNum(msk, 300)) == safeNum(wNow._lastScanMaxSkill, 300) then
+      return
+    end
+  end
   if refreshPending then
     if (KIND_PRIO[wantKind] or 2) > (KIND_PRIO[refreshKind] or 0) then
       refreshKind = wantKind
@@ -4414,15 +4557,23 @@ local function refreshSoon(kind)
       pcall(COOK.refreshCounts, true)
       return
     end
-    if rk == "update" and w and COOK.atCooking and type(w.allRecipes) == "table" and #w.allRecipes > 0 then
+    local isRecentList = (rk == "list" and w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12)
+    if (rk == "update" or isRecentList) and w and COOK.atCooking and type(w.allRecipes) == "table" and #w.allRecipes > 0 then
       local _, sk, msk = COOK.readSkill()
       if rawCookRecipeCount() == w._lastRawCount
         and safeNum(sk, 0) == safeNum(w._lastScanSkill, 0)
-        and max(1, safeNum(msk, 300)) == safeNum(w._lastScanMaxSkill, 300)
-        and not cookToolsChangedForSelected(w) then
+        and max(1, safeNum(msk, 300)) == safeNum(w._lastScanMaxSkill, 300) then
+        if cookToolsChangedForSelected(w) then
+          pcall(COOK.refreshCounts, true, true)
+          pcall(COOK.drawWindow, { noRescan = true })
+          return
+        end
         pcall(COOK.refreshCounts, true)
         return
       end
+    end
+    if ns.btnSkin and ns.btnSkin.invalidateOpenProfSnapshot then
+      ns.btnSkin.invalidateOpenProfSnapshot()
     end
     pcall(COOK.drawWindow)
   end)
@@ -4464,23 +4615,25 @@ local function onTradeSkillShow()
     local wasOpen = COOK.isOpen()
     local fromPie = ns.btnSkin.isFromPie()
     local gen = ns.btnSkin.profGen and ns.btnSkin.profGen() or 0
-    after(0.15, function()
-      if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
-      enforceOverride(true)
-      after(0.25, function()
-        if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
-        enforceOverride(true)
-      end)
-    end)
     enforceOverride()
     after(0, function()
       if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
       if shouldOverride() then
         enforceOverride(true)
-        if not COOK.isOpen() then COOK.open(fromPie) elseif wasOpen then COOK.drawWindow() end
+        local w = COOK.window
+        local fresh = w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12
+        if not COOK.isOpen() then
+          COOK.open(fromPie)
+        elseif wasOpen and not fresh then
+          COOK.drawWindow()
+        end
       end
     end)
     after(0.05, function()
+      if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+      enforceOverride(true)
+    end)
+    after(0.40, function()
       if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
       enforceOverride(true)
     end)
@@ -4569,6 +4722,7 @@ if evFrame then
       elseif event == "TRADE_SKILL_SHOW" then
         onTradeSkillShow()
       elseif event == "NEW_RECIPE_LEARNED" then
+        if COOK.window then COOK.window._forceFullRefresh = true end
         if COOK.isOpen() and COOK.atCooking then refreshSoon("full") end
       elseif event == "SKILL_LINES_CHANGED" or event == "CHAT_MSG_SKILL" then
         if COOK.isOpen() then refreshSoon("skill") end
@@ -4580,7 +4734,7 @@ if evFrame then
         elseif COOK.isCookingOpen() then
           COOK.atCooking = true
           if shouldOverride() then enforceOverride(true) end
-          if COOK.isOpen() then refreshSoon((event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or nil) end
+          if COOK.isOpen() then refreshSoon((event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "list" or nil) end
         end
       elseif event == "TRADE_SKILL_CLOSE" then
         onTradeSkillClose()

@@ -360,7 +360,9 @@ local function enforceOverride(force)
   local any = false
   for _, bf in ipairs(activeBlizzardFrames()) do
     watchBlizzardFrame(bf)
-    if FA.hideBlizzard(bf, force) then any = true end
+    if try(bf.IsShown, bf) == true or FA.isHidden(bf) then
+      if FA.hideBlizzard(bf, force) then any = true end
+    end
   end
   return any
 end
@@ -507,7 +509,6 @@ local function readClassicRecipes(countCache, toolCache)
           link = rLink,
         }
       end
-      local tools = (ns.btnSkin and ns.btnSkin.readTools) and ns.btnSkin.readTools("classic", i, toolCache) or nil
       local normSkill = SKILL_PRIO[skillType] and skillType or "trivial"
       list[#list + 1] = enrichRecipe({
         api = "classic",
@@ -524,7 +525,7 @@ local function readClassicRecipes(countCache, toolCache)
         itemLink = itemLink,
         recipeLink = recipeLink,
         reagents = reagents,
-        tools = tools,
+        tools = nil,
       }, itemIlvl)
     end
   end
@@ -596,7 +597,7 @@ local function readModernRecipes(countCache, toolCache)
           itemLink = itemLink,
           recipeLink = safeStr(info.hyperlink),
           reagents = reagents,
-          tools = (ns.btnSkin and ns.btnSkin.readTools) and ns.btnSkin.readTools("modern", id, toolCache) or nil,
+          tools = nil,
         }, itemIlvl)
       end
     end
@@ -653,16 +654,105 @@ function FA.sortRecipes(list, skill, maxSkill)
   return list
 end
 
+local function ensureAidTools(r, live)
+  if not r then return nil end
+  if r.tools ~= nil then return r.tools end
+  if not live then return nil end
+  local arg = (r.api == "modern") and r.recipeID or r.index
+  if not arg then return nil end
+  r.tools = (ns.btnSkin and ns.btnSkin.readTools) and ns.btnSkin.readTools(r.api or "classic", arg) or nil
+  return r.tools
+end
+
+local function recipesFromSnapshot(snap, countCache)
+  local list = {}
+  local isModern = (snap.api == "modern")
+  for _, e in ipairs(snap.entries or {}) do
+    local itemID = e.itemID
+    local itemLink = safeStr(e.itemLink)
+    local itemQ, itemIlvl, itemIcon
+    if itemID then
+      local _, gl, q, il, _, ic = getItemInfoSafe(itemID)
+      itemQ, itemIlvl, itemIcon = q, il, ic
+      if itemLink == "" and safeStr(gl) ~= "" then itemLink = safeStr(gl) end
+    end
+    local icon = (e.icon and e.icon ~= "") and e.icon or itemIcon or FA.ICON
+    local reagents = {}
+    for _, rg in ipairs(e.reagents or {}) do
+      if not isModern or rg.required ~= false then
+        local rIdx = #reagents + 1
+        local rId = rg.id
+        local rLink = safeStr(rg.link)
+        local nm, ic, lk = resolveAidReagent(rId, rg.name, rg.icon, rIdx, rLink)
+        rLink = (rLink ~= "") and rLink or safeStr(lk)
+        if not rId and rLink ~= "" then rId = parseItemId(rLink) end
+        local have = rId and getItemCountCached(rId, countCache) or max(0, floor(safeNum(rg.have, 0)))
+        reagents[rIdx] = {
+          index = rg.index or rIdx,
+          id = rId,
+          name = nm,
+          icon = ic,
+          count = max(1, floor(safeNum(rg.count, 1))),
+          have = have,
+          link = rLink,
+        }
+      end
+    end
+    local diff
+    if isModern then
+      diff = safeStr(e.difficulty)
+      if not SKILL_PRIO[diff] then
+        diff = DIFF_FROM_NUM[safeNum(e.relativeDifficulty, 3)] or "trivial"
+      end
+    else
+      diff = SKILL_PRIO[e.skillType] and e.skillType or "trivial"
+    end
+    list[#list + 1] = enrichRecipe({
+      api = snap.api,
+      index = e.index,
+      header = e.header or "",
+      headerPath = e.headerPath,
+      recipeID = e.recipeID,
+      itemID = itemID,
+      name = e.name,
+      skillType = diff,
+      numAvailable = e.numAvailable,
+      icon = icon,
+      quality = safeNum(itemQ, 1),
+      desc = "",
+      itemLink = itemLink,
+      recipeLink = safeStr(e.recipeLink),
+      reagents = reagents,
+      tools = nil,
+    }, itemIlvl)
+  end
+  return list
+end
+
 function FA.scanRecipes()
   local prof, skill, maxSkill = FA.readSkill()
   if not (type(prof) == "string" and prof:lower() == "first aid") then
     return {}, skill or 0, maxSkill or 0
   end
-  local countCache = (ns.btnSkin and ns.btnSkin.buildBagCountCache) and ns.btnSkin.buildBagCountCache(false) or {}
-  local toolCache = {}
-  local list, rawCount = readModernRecipes(countCache, toolCache)
-  if list == nil then
-    list, rawCount = readClassicRecipes(countCache, toolCache)
+  local countCache = (ns.btnSkin and ns.btnSkin.buildBagCountCache) and ns.btnSkin.buildBagCountCache(true) or {}
+  local isModern = type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"
+  local api = isModern and "modern" or "classic"
+  local list, rawCount, fp
+  local snap = (ns.btnSkin and ns.btnSkin.readOpenProfSnapshot)
+    and ns.btnSkin.readOpenProfSnapshot({ api = api, prof = "First Aid" }) or nil
+  if snap and type(snap.entries) == "table" then
+    list = recipesFromSnapshot(snap, countCache)
+    rawCount = snap.rawCount
+    fp = snap.fp
+    api = snap.api or api
+  else
+    list, rawCount = readModernRecipes(countCache)
+    if list == nil then
+      list, rawCount = readClassicRecipes(countCache)
+      api = "classic"
+    else
+      api = "modern"
+    end
   end
   list = list or {}
   rawCount = rawCount or #list
@@ -675,7 +765,7 @@ function FA.scanRecipes()
   if #list > 0 and ns.btnSkin and ns.btnSkin.saveProfCache then
     ns.btnSkin.saveProfCache("firstaid", list, skill, maxSkill)
   end
-  return list, skill or 0, maxSkill or 0, countCache, rawCount
+  return list, skill or 0, maxSkill or 0, countCache, rawCount, fp, api
 end
 
 -- ---------------------------------------------------------- UI Paint Helpers --
@@ -1361,7 +1451,7 @@ function FA.updateProgressIdle()
       or "Open First Aid to craft"
     ns.btnSkin.setTextIf(w.progressText, msg)
     ns.btnSkin.setColorIf(w.progressText, STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
-  elseif r.tools and r.tools.allMet == false then
+  elseif ensureAidTools(r, true) and r.tools and r.tools.allMet == false then
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     ns.btnSkin.setTextIf(w.progressText, "Needs " .. ns.btnSkin.missingTools(r.tools))
     ns.btnSkin.setColorIf(w.progressText, 1.00, 0.72, 0.44)
@@ -2977,6 +3067,7 @@ function FA.drawWindow(scrollOnly)
     end
     ns.btnSkin.setTextIf(w.heroSummary, sel.summary or "")
 
+    ensureAidTools(sel, live)
     local showReq = false
     if w.reqStrip and ns.btnSkin and ns.btnSkin.updateReqStrip then
       showReq = ns.btnSkin.updateReqStrip(w.reqStrip, sel.tools)
@@ -3158,13 +3249,16 @@ local function rawFirstAidCount()
   return 0
 end
 
-local function recordScanMeta(w, countCache, rawCount)
+local function recordScanMeta(w, countCache, rawCount, fp, api)
   if not w then return end
   local t = nowTime()
   w._lastScanAt = t
   w._lastRawCount = rawCount or 0
   w._lastScanSkill = w.skill or 0
   w._lastScanMaxSkill = w.maxSkill or 0
+  w._lastScanFp = fp
+  w._lastScanApi = api
+  w._forceFullRefresh = false
   w._freshCountCache = countCache
   w._freshCountAt = t
   w._sortDirty = false
@@ -3175,9 +3269,9 @@ function FA.refresh()
   if not w then return end
   if FA.atFirstAid and FA.isFirstAidOpen() then
     w._isCached = false
-    local list, sk, msk, countCache, rawCount = FA.scanRecipes()
+    local list, sk, msk, countCache, rawCount, fp, api = FA.scanRecipes()
     w.allRecipes, w.skill, w.maxSkill = list, sk, msk
-    recordScanMeta(w, countCache, rawCount)
+    recordScanMeta(w, countCache, rawCount, fp, api)
   else
     loadCachedRecipes(w)
   end
@@ -3188,17 +3282,19 @@ end
 
 -- Fast bag-count-only refresh: updates reagent bag counts and craftable counts
 -- without re-querying GetTradeSkillInfo/GetTradeSkillItemLink/GetTradeSkillReagentInfo.
-function FA.refreshCounts(reuseShared)
+function FA.refreshCounts(reuseShared, noDraw)
   local w = FA.window
   if not w then return false end
   local isOpenLive = FA.atFirstAid and FA.isFirstAidOpen()
   if isOpenLive then
     local rawNow = rawFirstAidCount()
     if not w.allRecipes or #w.allRecipes == 0 or (w._lastRawCount ~= nil and rawNow ~= w._lastRawCount) then
+      if noDraw then return false end
       return FA.refresh()
     end
   else
     if not w.allRecipes or #w.allRecipes == 0 then
+      if noDraw then return false end
       return FA.refresh()
     end
   end
@@ -3243,7 +3339,7 @@ function FA.refreshCounts(reuseShared)
   if availChanged then
     w._sortDirty = true
   end
-  if anyChanged and w.frame and w.frame:IsShown() then
+  if not noDraw and anyChanged and w.frame and w.frame:IsShown() then
     FA.drawWindow()
   end
   return true
@@ -3257,7 +3353,12 @@ function FA._toolsChangedForSelected(w)
   local liveTools = (ns.btnSkin and ns.btnSkin.readTools) and ns.btnSkin.readTools(sel.api or "classic", arg) or nil
   local prevAll = not (sel.tools and sel.tools.allMet == false)
   local liveAll = not (liveTools and liveTools.allMet == false)
-  return prevAll ~= liveAll
+  if prevAll ~= liveAll then
+    for _, r in ipairs(w.allRecipes or {}) do r.tools = nil end
+    sel.tools = liveTools
+    return true
+  end
+  return false
 end
 
 function FA.patchArrivedItems(arrived)
@@ -3306,15 +3407,17 @@ function FA.refreshSoon(kind)
   kind = kind or "full"
   local w = FA.window
   -- Skip redundant TRADE_SKILL_UPDATE burst immediately after FA.open() if unchanged
-  if kind == "update" and w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12 then
+  if (kind == "update" or kind == "list") and w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12 then
     local rawNow = rawFirstAidCount()
     local _, curSk, curMax = FA.readSkill()
     if rawNow == (w._lastRawCount or 0) and curSk == (w._lastScanSkill or 0) and curMax == (w._lastScanMaxSkill or 0) then
       return
     end
   end
-  if kind == "full" or kind == "update" or (kind == "skill" and refreshPendingKind == "bags") then
-    refreshPendingKind = kind
+  if kind == "full" or kind == "list" or kind == "update" or (kind == "skill" and refreshPendingKind == "bags") then
+    if kind == "full" or refreshPendingKind ~= "full" then
+      refreshPendingKind = kind
+    end
   elseif not refreshPendingKind then
     refreshPendingKind = kind
   end
@@ -3328,14 +3431,19 @@ function FA.refreshSoon(kind)
       local _, sk, msk = FA.readSkill()
       if sk ~= FA.window.skill or msk ~= FA.window.maxSkill then runKind = "full" end
     end
-    if runKind == "update" and FA.window and FA.isFirstAidOpen() and type(FA.window.allRecipes) == "table" and #FA.window.allRecipes > 0 then
-      local win = FA.window
+    local win = FA.window
+    local isRecentList = (runKind == "list" and win and win._lastScanAt and (nowTime() - win._lastScanAt) <= 0.12)
+    if (runKind == "update" or isRecentList) and win and FA.isFirstAidOpen() and type(win.allRecipes) == "table" and #win.allRecipes > 0 then
       local rawNow = rawFirstAidCount()
       local _, curSk, curMax = FA.readSkill()
       if rawNow == (win._lastRawCount or 0)
         and curSk == (win._lastScanSkill or 0)
-        and curMax == (win._lastScanMaxSkill or 0)
-        and not FA._toolsChangedForSelected(win) then
+        and curMax == (win._lastScanMaxSkill or 0) then
+        if FA._toolsChangedForSelected(win) then
+          pcall(FA.refreshCounts, true, true)
+          if win.frame and win.frame:IsShown() then pcall(FA.drawWindow) end
+          return
+        end
         pcall(FA.refreshCounts, true)
         return
       end
@@ -3343,6 +3451,9 @@ function FA.refreshSoon(kind)
     if runKind == "bags" or runKind == "skill" then
       pcall(FA.refreshCounts, true)
     else
+      if ns.btnSkin and ns.btnSkin.invalidateOpenProfSnapshot then
+        ns.btnSkin.invalidateOpenProfSnapshot()
+      end
       pcall(FA.refresh)
     end
   end)
@@ -3376,6 +3487,36 @@ function FA.placeReopenIcon()
   ns.btnSkin.placeBackButton(FA.reopenIcon, anchor)
 end
 
+local function canReuseLiveAidRecipes(w)
+  if not (w and FA.atFirstAid and FA.isFirstAidOpen()) then return false end
+  if w._isCached or w._forceFullRefresh then return false end
+  if type(w.allRecipes) ~= "table" or #w.allRecipes == 0 then return false end
+  if type(C_TradeSkillUI) == "table" then
+    if type(C_TradeSkillUI.IsTradeSkillLinked) == "function" and try(C_TradeSkillUI.IsTradeSkillLinked) == true then return false end
+    if type(C_TradeSkillUI.IsTradeSkillGuild) == "function" and try(C_TradeSkillUI.IsTradeSkillGuild) == true then return false end
+  elseif type(IsTradeSkillLinked) == "function" and try(IsTradeSkillLinked) == true then
+    return false
+  end
+  local api = (type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function") and "modern" or "classic"
+  if w._lastScanApi ~= api then return false end
+  local rawNow, ids
+  if ns.btnSkin and ns.btnSkin.rawProfCount then
+    rawNow, ids = ns.btnSkin.rawProfCount(api)
+  else
+    rawNow = rawFirstAidCount()
+  end
+  if rawNow <= 0 or rawNow ~= (w._lastRawCount or 0) then return false end
+  local _, sk, msk = FA.readSkill()
+  if safeNum(sk, 0) ~= safeNum(w._lastScanSkill, 0) or safeNum(msk, 0) ~= safeNum(w._lastScanMaxSkill, 0) then
+    return false
+  end
+  if ns.btnSkin and ns.btnSkin.profFingerprint then
+    local fp = ns.btnSkin.profFingerprint(api, "First Aid", rawNow, ids)
+    if w._lastScanFp and fp ~= w._lastScanFp then return false end
+  end
+  return true
+end
+
 -- fromPie: it was picked on the T pie, so the window plays its opening (BtnSkin.lua's isFromPie).
 function FA.open(fromPie)
   local w = FA.makeWindow()
@@ -3385,10 +3526,16 @@ function FA.open(fromPie)
   w.listOffset = 0
   w._pickView, w._reveal = nil, true
   if FA.atFirstAid and FA.isFirstAidOpen() then
-    w._isCached = false
-    local list, sk, msk, countCache, rawCount = FA.scanRecipes()
-    w.allRecipes, w.skill, w.maxSkill = list, sk, msk
-    recordScanMeta(w, countCache, rawCount)
+    if canReuseLiveAidRecipes(w) then
+      for _, r in ipairs(w.allRecipes) do r.tools = nil end
+      w._lastScanAt = nowTime()
+      FA.refreshCounts(true, true)
+    else
+      w._isCached = false
+      local list, sk, msk, countCache, rawCount, fp, api = FA.scanRecipes()
+      w.allRecipes, w.skill, w.maxSkill = list, sk, msk
+      recordScanMeta(w, countCache, rawCount, fp, api)
+    end
   else
     loadCachedRecipes(w)
   end
@@ -3582,20 +3729,22 @@ local function onTradeSkillShow()
         if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
         if shouldOverride() then
           enforceOverride(true)
-          if not FA.isOpen() then FA.open(fromPie) elseif wasOpen or (FA.window and #(FA.window.allRecipes or {}) == 0) then FA.refresh() end
+          local w = FA.window
+          local fresh = w and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12
+          if not FA.isOpen() then
+            FA.open(fromPie)
+          elseif (wasOpen or (w and #(w.allRecipes or {}) == 0)) and not fresh then
+            FA.refresh()
+          end
         end
       end)
       after(0.05, function()
         if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
         enforceOverride(true)
-        after(0.15, function()
-          if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
-          enforceOverride(true)
-          after(0.25, function()
-            if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
-            enforceOverride(true)
-          end)
-        end)
+      end)
+      after(0.40, function()
+        if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
+        enforceOverride(true)
       end)
     end
   else
@@ -3680,6 +3829,7 @@ if evFrame then
       elseif event == "TRADE_SKILL_SHOW" then
         onTradeSkillShow()
       elseif event == "NEW_RECIPE_LEARNED" then
+        if FA.window then FA.window._forceFullRefresh = true end
         if FA.isOpen() and FA.atFirstAid then FA.refreshSoon("full") end
       elseif event == "SKILL_LINES_CHANGED" or event == "CHAT_MSG_SKILL" then
         if FA.isOpen() then FA.refreshSoon("skill") end
@@ -3690,7 +3840,7 @@ if evFrame then
           onTradeSkillShow() -- another profession in the game's window, or data arrived after TRADE_SKILL_SHOW
         elseif FA.isFirstAidOpen() then
           if FA.atFirstAid and not FA.blizzardFallback then enforceOverride(true) end
-          if FA.isOpen() then FA.refreshSoon((event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or "update") end
+          if FA.isOpen() then FA.refreshSoon((event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "list" or "update") end
         elseif FA.atFirstAid and FA.currentProfession() then
           onTradeSkillShow()
         end

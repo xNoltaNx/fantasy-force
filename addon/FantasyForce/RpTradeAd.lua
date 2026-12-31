@@ -878,6 +878,7 @@ TA.BOP_PATTERNS = {
 
 local requestedBoPItems = {}
 TA._bopItemCache = {}
+TA._bopBulkCache = {}
 
 -- Calls GetItemInfo directly with pcall so all 14+ return values (including bindType at index 14) are preserved;
 -- ns.try only forwards 11 return values.
@@ -938,7 +939,7 @@ local function matchesBoPPattern(name)
   return false
 end
 
-function TA.isItemBoP(linkOrID, name)
+function TA.isItemBoP(linkOrID, name, noTooltip)
   local safeLink = (not isSecret(linkOrID)) and linkOrID or nil
   local safeName = (not isSecret(name) and type(name) == "string") and trim(name) or ""
   local itemID, linkArg
@@ -976,8 +977,9 @@ function TA.isItemBoP(linkOrID, name)
     end
   end
 
-  if itemID and TA._bopItemCache[itemID] ~= nil then
-    return TA._bopItemCache[itemID]
+  if itemID then
+    if TA._bopItemCache[itemID] ~= nil then return TA._bopItemCache[itemID] end
+    if noTooltip and TA._bopBulkCache[itemID] ~= nil then return TA._bopBulkCache[itemID] end
   end
 
   if linkArg ~= nil then
@@ -1009,16 +1011,23 @@ function TA.isItemBoP(linkOrID, name)
       if safeName == "" and not isSecret(itemName) and type(itemName) == "string" then
         safeName = trim(itemName)
       end
-    end
-    local tipBoP = tooltipReportsBoP(linkArg, itemID)
-    if tipBoP == true then
-      if itemID then TA._bopItemCache[itemID] = true end
-      return true
-    end
-    if loaded and itemID then
-      local patHit = (safeName ~= "" and matchesBoPPattern(safeName)) and true or false
-      TA._bopItemCache[itemID] = patHit
-      return patHit
+      -- Only consult C_TooltipInfo when the item IS loaded in client cache (and not during bulk open scan)
+      if not noTooltip then
+        local tipBoP = tooltipReportsBoP(linkArg, itemID)
+        if tipBoP == true then
+          if itemID then TA._bopItemCache[itemID] = true end
+          return true
+        end
+      end
+      if loaded and itemID then
+        local patHit = (safeName ~= "" and matchesBoPPattern(safeName)) and true or false
+        if noTooltip then
+          TA._bopBulkCache[itemID] = patHit
+        else
+          TA._bopItemCache[itemID] = patHit
+        end
+        return patHit
+      end
     end
   end
 
@@ -1028,13 +1037,16 @@ function TA.isItemBoP(linkOrID, name)
   return false
 end
 
-function TA.isRecipeBoP(rec)
+function TA.isRecipeBoP(rec, noTooltip)
   if rec == nil or isSecret(rec) then return false end
   if type(rec) == "string" then
-    return TA.isItemBoP(nil, rec)
+    return TA.isItemBoP(nil, rec, noTooltip)
   end
   if type(rec) ~= "table" then return false end
-  if not isSecret(rec.bop) and rec.bop == true then return true end
+  if not isSecret(rec.bop) then
+    if rec.bop == true then return true end
+    if rec.bop == false then return false end
+  end
   if not isSecret(rec.bindType) and type(rec.bindType) == "number" then
     if rec.bindType == 1 or rec.bindType == 4 then return true end
     if rec.bindType == 0 or rec.bindType == 2 or rec.bindType == 3 then return false end
@@ -1054,7 +1066,7 @@ function TA.isRecipeBoP(rec)
   elseif type(itemLink) == "string" and itemLink ~= "" then
     linkOrID = itemLink
   end
-  return TA.isItemBoP(linkOrID, name)
+  return TA.isItemBoP(linkOrID, name, noTooltip)
 end
 
 -- ------------------------------------------------ personal long-cooldown crafts --
@@ -1255,41 +1267,106 @@ local function mergeScannedIntoList(list, scanned)
   end
 end
 
+local function scannedFromSnapshot(snap)
+  if type(snap) ~= "table" or type(snap.entries) ~= "table" or #snap.entries == 0 then return nil end
+  local out = {}
+  local bopCache = {}
+  local isMod = (snap.api == "modern")
+  local isClassic = (snap.api == "classic")
+  for _, e in ipairs(snap.entries) do
+    if isUsableString(e.name) and (not isMod or e.learned) then
+      local nm = trim(e.name)
+      local itemID = e.itemID
+      local itemLink = isUsableString(e.itemLink) and e.itemLink or nil
+      local bop
+      if e.bop == true then
+        bop = true
+      elseif itemID and bopCache[itemID] ~= nil then
+        bop = bopCache[itemID] or nil
+      else
+        local isB = TA.isItemBoP(itemLink or itemID, nm, true) and true or false
+        if itemID then bopCache[itemID] = isB end
+        bop = isB and true or nil
+      end
+      local longCd
+      if isMod and e.recipeID and type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetRecipeCooldown) == "function" then
+        longCd = onLongCooldown(C_TradeSkillUI.GetRecipeCooldown, e.recipeID)
+      elseif isClassic and e.index and type(GetTradeSkillCooldown) == "function" then
+        longCd = onLongCooldown(GetTradeSkillCooldown, e.index)
+      end
+      out[#out + 1] = {
+        id = e.recipeID,
+        name = nm,
+        item = itemID,
+        itemID = itemID,
+        itemLink = itemLink,
+        bop = bop,
+        longCd = longCd,
+      }
+    end
+  end
+  return out
+end
+
 function TA.stampScannedRecipes(event)
   if viewingSomeoneElse() then return nil end
   local openName = openProfessionName(event)
   local prof = canonicalProf(openName)
   if not prof then return nil end
   local isCraft = (event == "CRAFT_SHOW" or event == "CRAFT_UPDATE")
-  local rawCount = 0
-  if isCraft and type(GetNumCrafts) == "function" then
+  local BS = ns.btnSkin
+  local isMod = (not isCraft) and (type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function")
+  local api = isCraft and "craft" or (isMod and "modern" or "classic")
+  local rawCount, ids = 0, nil
+  if BS and type(BS.rawProfCount) == "function" then
+    rawCount, ids = BS.rawProfCount(api)
+  elseif isCraft and type(GetNumCrafts) == "function" then
     rawCount = num(try(GetNumCrafts), 0)
   elseif not isCraft and type(GetNumTradeSkills) == "function" then
     rawCount = num(try(GetNumTradeSkills), 0)
   end
   local nowT = (type(GetTime) == "function" and tonumber(try(GetTime))) or 0
-  local prev = TA._lastStampScan
-  local isUpdateEvt = (event == "TRADE_SKILL_UPDATE" or event == "CRAFT_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE")
-  if rawCount > 0 and prev and prof == prev.prof and rawCount == prev.count then
-    if isUpdateEvt or (prev.at and (nowT - prev.at) <= 0.35) then
-      return nil
-    end
+  local db = initDB()
+  local full, short = myNames()
+  local existingList = full ~= "" and type(db.characters) == "table" and type(db.characters[full]) == "table"
+    and type(db.characters[full].recipes) == "table" and db.characters[full].recipes[prof] or nil
+  local hasExisting = type(existingList) == "table" and #existingList > 0
+  TA._lastStampByProf = TA._lastStampByProf or {}
+  local prev = TA._lastStampByProf[prof]
+  if (event == "TRADE_SKILL_UPDATE" or event == "CRAFT_UPDATE") and rawCount > 0 and hasExisting and prev
+    and prev.char == full and prev.api == api and prev.count == rawCount then
+    return existingList
+  end
+  local fp = (BS and type(BS.profFingerprint) == "function") and BS.profFingerprint(api, openName, rawCount, ids) or ""
+  if event ~= "NEW_RECIPE_LEARNED" and rawCount > 0 and hasExisting and prev
+    and prev.char == full and prev.api == api and prev.count == rawCount and prev.fp == fp then
+    return existingList
   end
   local scanned
-  if isCraft then
-    scanned = scanCraft()
-  else
-    scanned = scanModern()
-    if type(scanned) ~= "table" or #scanned == 0 then scanned = scanTradeSkill() end
-    if type(scanned) ~= "table" or #scanned == 0 then scanned = scanCraft() end
+  if BS and type(BS.readOpenProfSnapshot) == "function" then
+    local snap = BS.readOpenProfSnapshot({ isCraft = isCraft, api = api, prof = openName })
+    scanned = scannedFromSnapshot(snap)
+    if (type(scanned) ~= "table" or #scanned == 0) and isMod and type(GetNumTradeSkills) == "function" then
+      local cSnap = BS.readOpenProfSnapshot({ isCraft = false, api = "classic", prof = openName })
+      scanned = scannedFromSnapshot(cSnap)
+    end
+  end
+  if type(scanned) ~= "table" or #scanned == 0 then
+    if isCraft then
+      scanned = scanCraft()
+    else
+      scanned = scanModern()
+      if type(scanned) ~= "table" or #scanned == 0 then scanned = scanTradeSkill() end
+      if type(scanned) ~= "table" or #scanned == 0 then scanned = scanCraft() end
+    end
   end
   if type(scanned) ~= "table" or #scanned == 0 then return nil end
-  TA._lastStampScan = { prof = prof, count = (rawCount > 0 and rawCount or #scanned), at = nowT }
+  local stampMeta = { prof = prof, char = full, api = api, count = (rawCount > 0 and rawCount or #scanned), fp = fp, at = nowT }
+  TA._lastStampScan = stampMeta
+  TA._lastStampByProf[prof] = stampMeta
   TA._adRev = (TA._adRev or 0) + 1
   TA._activeSetCache = nil
   rememberLongCds(prof, scanned)
-  local db = initDB()
-  local full, short = myNames()
   if full == "" then return nil end
   if type(db.characters) ~= "table" then db.characters = {} end
   if type(db.characters[full]) ~= "table" then db.characters[full] = {} end
@@ -1317,7 +1394,10 @@ end
 function TA.onItemInfoReceived(itemID, success)
   if isSecret(itemID) then return end
   local id = tonumber(itemID)
-  if id and id > 0 then TA._bopItemCache[id] = nil end
+  if id and id > 0 then
+    TA._bopItemCache[id] = nil
+    TA._bopBulkCache[id] = nil
+  end
   if not id or id <= 0 or not requestedBoPItems[id] then return end
   requestedBoPItems[id] = nil
   if isSecret(success) or success == false then return end
@@ -1891,7 +1971,7 @@ function TA.curate(profName, recipes, prefs)
     local nk = nm ~= "" and normalizeRecipeKey(prof, low) or nil
     local isHidden = (hiddenMap[nm] == true) or (low ~= "" and hiddenNorm[low] == true) or (nk ~= nil and hiddenNorm[nk] == true)
     local isPinned = (pinnedMap[nm] == true) or (low ~= "" and pinnedNorm[low] == true) or (nk ~= nil and pinnedNorm[nk] == true)
-    if nm ~= "" and not isHidden and not TA.isRecipeBoP(entry) and (isPinned or not TA.isPersonalCooldownRecipe(entry)) then
+    if nm ~= "" and not isHidden and not TA.isRecipeBoP(entry, true) and (isPinned or not TA.isPersonalCooldownRecipe(entry)) then
       local spotIdx, spotShort = matchSpotlight(prof, nm)
       local tier = isPinned and 1 or (spotIdx and 2 or 3)
       local rCount = (type(entry) == "table" and type(entry.reagents) == "table") and #entry.reagents or 0
@@ -2318,22 +2398,22 @@ function TA.tagRecipes(profName, list)
   local adCount, anyChanged = 0, false
   for i = 1, n do
     local r = list[i]
-    local isBop = r._isBoP
-    if isBop == nil then
-      isBop = TA.isRecipeBoP(r) and true or false
-      r._isBoP = isBop
+    local low = r._taLow
+    local nk = r._taNorm
+    if low == nil or r._taProf ~= prof then
+      local nm = (not isSecret(r.name) and type(r.name) == "string") and strlower(trim(r.name)) or ""
+      low = nm
+      nk = (nm ~= "") and (normalizeRecipeKey(prof, nm) or false) or false
+      r._taLow, r._taNorm, r._taProf = low, nk, prof
     end
     local hit = false
-    if not isBop then
-      local low = r._taLow
-      local nk = r._taNorm
-      if low == nil or r._taProf ~= prof then
-        local nm = (not isSecret(r.name) and type(r.name) == "string") and strlower(trim(r.name)) or ""
-        low = nm
-        nk = (nm ~= "") and (normalizeRecipeKey(prof, nm) or false) or false
-        r._taLow, r._taNorm, r._taProf = low, nk, prof
+    if low ~= "" and (set[low] == true or (nk and set[nk] == true)) then
+      local isBop = r._isBoP
+      if isBop == nil then
+        isBop = TA.isRecipeBoP(r, true) and true or false
+        r._isBoP = isBop
       end
-      if low ~= "" and (set[low] == true or (nk and set[nk] == true)) then
+      if not isBop then
         hit = true
       end
     end
@@ -3707,11 +3787,13 @@ local RETRY_EVENTS = {
   TRADE_SKILL_DATA_SOURCE_CHANGED = true,
 }
 
+local retryQueued = false
+local retryNeedLink, retryNeedRecs, retryEvent = false, false, nil
 local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE",
     "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE",
-    "PLAYER_REGEN_ENABLED", "GET_ITEM_INFO_RECEIVED" }) do
+    "NEW_RECIPE_LEARNED", "PLAYER_REGEN_ENABLED", "GET_ITEM_INFO_RECEIVED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event, arg1, arg2)
@@ -3719,18 +3801,40 @@ if ev then
       pcall(TA.onItemInfoReceived, arg1, arg2)
       return
     end
+    if event == "NEW_RECIPE_LEARNED" then
+      TA._lastStampScan = nil
+      TA._lastStampByProf = {}
+      return
+    end
     if event == "TRADE_SKILL_CLOSE" or event == "CRAFT_CLOSE" then
       TA._lastStampScan = nil
+      retryNeedLink, retryNeedRecs = false, false
       return
     end
     if event == "PLAYER_REGEN_ENABLED" then
       if TA.postBtnDirty or TA.picker then pcall(TA.armPostBtn) end
       return
     end
-    pcall(TA.captureLink, event)
-    pcall(TA.stampScannedRecipes, event)
-    if RETRY_EVENTS[event] and C_Timer and type(C_Timer.After) == "function" then
-      pcall(C_Timer.After, 0.25, function() pcall(TA.captureLink, event) pcall(TA.stampScannedRecipes, event) end)
+    local okLink, gotLink = pcall(TA.captureLink, event)
+    local okRec, gotRecs = pcall(TA.stampScannedRecipes, event)
+    local needLink = not (okLink and gotLink)
+    local needRecs = not (okRec and type(gotRecs) == "table" and #gotRecs > 0)
+    if not needLink then retryNeedLink = false end
+    if not needRecs then retryNeedRecs = false end
+    if RETRY_EVENTS[event] and (needLink or needRecs) and C_Timer and type(C_Timer.After) == "function" then
+      if needLink then retryNeedLink = true end
+      if needRecs then retryNeedRecs = true end
+      retryEvent = event
+      if not retryQueued then
+        retryQueued = true
+        pcall(C_Timer.After, 0.25, function()
+          retryQueued = false
+          local doLink, doRecs, evName = retryNeedLink, retryNeedRecs, retryEvent
+          retryNeedLink, retryNeedRecs = false, false
+          if doLink then pcall(TA.captureLink, evName) end
+          if doRecs then pcall(TA.stampScannedRecipes, evName) end
+        end)
+      end
     end
   end)
 end

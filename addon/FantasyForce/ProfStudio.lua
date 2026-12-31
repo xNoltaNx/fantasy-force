@@ -530,16 +530,16 @@ local function enforceOverride(key, force)
   if PS.session.api == "craft" then
     if type(CraftFrame) == "table" then
       watchBlizzardFrame(CraftFrame, "craft")
-      if PS.hideBlizzard(CraftFrame, force) then any = true end
+      if (try(CraftFrame.IsShown, CraftFrame) == true or PS.isHidden(CraftFrame)) and PS.hideBlizzard(CraftFrame, force) then any = true end
     end
   else
     if type(TradeSkillFrame) == "table" then
       watchBlizzardFrame(TradeSkillFrame, "tradeskill")
-      if PS.hideBlizzard(TradeSkillFrame, force) then any = true end
+      if (try(TradeSkillFrame.IsShown, TradeSkillFrame) == true or PS.isHidden(TradeSkillFrame)) and PS.hideBlizzard(TradeSkillFrame, force) then any = true end
     end
     if type(ProfessionsFrame) == "table" then
       watchBlizzardFrame(ProfessionsFrame, "tradeskill")
-      if PS.hideBlizzard(ProfessionsFrame, force) then any = true end
+      if (try(ProfessionsFrame.IsShown, ProfessionsFrame) == true or PS.isHidden(ProfessionsFrame)) and PS.hideBlizzard(ProfessionsFrame, force) then any = true end
     end
   end
   return any
@@ -983,19 +983,34 @@ end
 
 function TGT.extractEnchantText(link, slotId)
   local s = safeStr(link)
-  local enchId = s ~= "" and tonumber(s:match("item:%d+:(%d+)")) or nil
+  local itemId, enchStr = s ~= "" and s:match("item:(%d+):(%d+)") or nil, nil
+  local enchId = enchStr and tonumber(enchStr) or (s ~= "" and tonumber(s:match("item:%d+:(%d+)")) or nil)
   if enchId and enchId > 0 then
     local known = ns.charData and type(ns.charData.ENCHANT_TEXT) == "table" and ns.charData.ENCHANT_TEXT[enchId]
     if type(known) == "string" and known ~= "" then return known end
-    if slotId and ns.char and type(ns.char.scanEnchant) == "function" then
-      local scanned = safeStr(try(ns.char.scanEnchant, slotId))
-      if scanned ~= "" then return scanned end
+    if slotId and ns.char then
+      if type(ns.char.enchantText) == "function" then
+        local cached = safeStr(try(ns.char.enchantText, slotId, { id = tonumber(itemId) or 0, enchant = enchId }))
+        if cached ~= "" then return cached end
+      elseif type(ns.char.scanEnchant) == "function" then
+        local scanned = safeStr(try(ns.char.scanEnchant, slotId))
+        if scanned ~= "" then return scanned end
+      end
     end
     return "Enchanted"
   end
-  if slotId and ns.char and type(ns.char.scanEnchant) == "function" then
-    local scanned = safeStr(try(ns.char.scanEnchant, slotId))
-    if scanned ~= "" then return scanned end
+  -- Only weapon slots (16/17) can carry temporary enchants (oils/stones/poisons) without an item-link enchantID,
+  -- and GetWeaponEnchantInfo() tells us in O(1) whether one is active before ever touching a scanning tooltip.
+  if (slotId == 16 or slotId == 17) and ns.char and type(ns.char.scanEnchant) == "function" then
+    local hasMH, _, _, _, hasOH
+    if type(GetWeaponEnchantInfo) == "function" then
+      hasMH, _, _, _, hasOH = try(GetWeaponEnchantInfo)
+    end
+    local tempActive = (slotId == 16 and not isSecret(hasMH) and hasMH) or (slotId == 17 and not isSecret(hasOH) and hasOH)
+    if tempActive then
+      local scanned = safeStr(try(ns.char.scanEnchant, slotId))
+      if scanned ~= "" then return scanned end
+    end
   end
   return nil
 end
@@ -1044,7 +1059,8 @@ function TGT.getInventorySnapshot()
         name = name,
         icon = icon,
         quality = qual,
-        currentEnchant = TGT.extractEnchantText(link, slotId),
+        currentEnchant = nil,
+        _enchChecked = false,
         itemLocation = PS.makeItemLocation(slotId, nil, nil),
         subType = subType or "",
         equipLoc = equipLoc or "",
@@ -1125,6 +1141,10 @@ function TGT.targetsFromSnap(spec)
     if eq then
       local ok, slotLabel = TGT.itemMatches(spec, eq.itemID, eq.link, eq.name, slotId, true, eq.subType, eq.equipLoc, eq.classID, eq.subclassID)
       if ok then
+        if not eq._enchChecked then
+          eq._enchChecked = true
+          eq.currentEnchant = TGT.extractEnchantText(eq.link, slotId)
+        end
         local key = "eq:" .. tostring(slotId)
         seen[key] = true
         out[#out + 1] = {
@@ -1502,7 +1522,7 @@ local function readCraftRecipes(theme, countCache, toolCache)
         index = i,
         header = curHeader,
         recipeID = recipeID,
-        tools = readTools and readTools("craft", i, toolCache) or nil,
+        tools = nil, -- lazy-loaded for selected recipe only (saves 250+ C++ GetCraftSpellFocus calls on open)
         itemID = itemID,
         name = name,
         skillType = normSkill,
@@ -1576,7 +1596,7 @@ local function readClassicRecipes(theme, countCache, toolCache)
         header = curHeader,
         recipeID = recipeID,
         alternateVerb = safeStr(altVerb),
-        tools = readTools and readTools("classic", i, toolCache) or nil,
+        tools = nil, -- lazy-loaded for selected recipe only (saves 250+ C++ GetTradeSkillTools calls on open)
         itemID = itemID,
         name = name,
         skillType = normSkill,
@@ -1668,7 +1688,7 @@ local function readModernRecipes(theme, countCache, toolCache)
           itemLink = itemLink,
           recipeLink = safeStr(info.hyperlink),
           reagents = reagents,
-          tools = (ns.btnSkin and ns.btnSkin.readTools) and ns.btnSkin.readTools("modern", id, toolCache) or nil,
+          tools = nil, -- lazy-loaded for selected recipe only (saves 250+ C++ GetRecipeRequirements calls on open)
         }, theme, quality, itemIlvl)
       end
     end
@@ -1942,25 +1962,138 @@ local function toggleRecipeTrackMats(w, r)
   return ok and true or false
 end
 
+local function ensureRecipeTools(r, live)
+  if not (r and live) then return r and r.tools or nil end
+  if r.tools ~= nil then return r.tools end
+  if ns.btnSkin and ns.btnSkin.readTools then
+    local arg = (r.api == "modern") and r.recipeID or r.index
+    if arg then
+      r.tools = ns.btnSkin.readTools(r.api or "classic", arg)
+    end
+  end
+  return r.tools
+end
+
+local function recipesFromSnapshot(snap, theme, countCache)
+  if type(snap) ~= "table" or type(snap.entries) ~= "table" then return nil, 0 end
+  local list = {}
+  local isMod = (snap.api == "modern")
+  local isCraft = (snap.api == "craft")
+  local enchantEnum = isMod and ((type(Enum) == "table" and type(Enum.TradeskillRecipeType) == "table" and safeNum(Enum.TradeskillRecipeType.Enchant, nil)) or 2) or 2
+  for _, e in ipairs(snap.entries) do
+    local name = safeStr(e.name)
+    if name ~= "" then
+      local itemID = e.itemID
+      local itemLink = safeStr(e.itemLink)
+      local itemQ, itemIlvl, itemIcon
+      if itemID then
+        local _, gl, q, il, _, ic = getItemInfoSafe(itemID)
+        itemQ, itemIlvl, itemIcon = q, il, ic
+        if itemLink == "" and safeStr(gl) ~= "" then itemLink = safeStr(gl) end
+      end
+      local icon = (not isSecret(e.icon) and e.icon and e.icon ~= "") and e.icon or itemIcon or (theme and theme.icon) or PS.DEFAULT_ICON
+      local reagents = {}
+      for _, rg in ipairs(e.reagents or {}) do
+        if not isMod or rg.required ~= false then
+          local rId = rg.id
+          local rIdx = #reagents + 1
+          local need = max(1, floor(safeNum(rg.count, 1)))
+          local have = rId and getItemCountCached(rId, countCache) or max(0, floor(safeNum(rg.have, 0)))
+          local nm, ic, lk = resolveReagentInfo(theme, rId, rg.name, rg.icon, rIdx, rg.link)
+          local rLink = safeStr(rg.link)
+          if rLink == "" then rLink = safeStr(lk) end
+          if not rId and rLink ~= "" then rId = parseItemId(rLink) end
+          reagents[rIdx] = {
+            index = rIdx,
+            id = rId,
+            name = nm,
+            icon = ic,
+            count = need,
+            have = have,
+            link = rLink,
+          }
+        end
+      end
+      local skillType
+      if isMod then
+        local diff = safeStr(e.difficulty)
+        if not SKILL_PRIO[diff] then
+          diff = DIFF_FROM_NUM[safeNum(e.relativeDifficulty, 3)] or "trivial"
+        end
+        skillType = diff
+      else
+        local st0 = safeStr(e.skillType)
+        skillType = SKILL_PRIO[st0] and st0 or "trivial"
+      end
+      local rec = {
+        api = snap.api,
+        index = e.index,
+        header = safeStr(e.header),
+        headerPath = e.headerPath,
+        recipeID = e.recipeID,
+        itemID = itemID,
+        name = name,
+        skillType = skillType,
+        numAvailable = isSecret(e.numAvailable) and nil or tonumber(e.numAvailable),
+        icon = icon,
+        quality = safeNum(itemQ, 1),
+        desc = "",
+        itemLink = itemLink,
+        recipeLink = safeStr(e.recipeLink),
+        reagents = reagents,
+        tools = nil,
+      }
+      if isMod then
+        local altVerb = safeStr(e.alternateVerb)
+        local isEnch = (e.isEnchantingRecipe == true)
+        rec.recipeType = e.recipeType
+        rec.isEnchantingRecipe = isEnch
+        rec.alternateVerb = altVerb
+        rec.hasEnchantTarget = (e.recipeType == enchantEnum) or isEnch or (altVerb:lower() == "enchant")
+      elseif not isCraft then
+        rec.alternateVerb = safeStr(e.alternateVerb)
+      end
+      list[#list + 1] = enrichRecipe(rec, theme, itemQ, itemIlvl)
+    end
+  end
+  return list, snap.rawCount or #list
+end
+
 function PS.scanRecipes(key)
   local t = PS.get(key)
-  if not t then return {}, 0, 0, nil, 0, nil end
+  if not t then return {}, 0, 0, nil, 0, nil, "" end
   local preferCraft = (PS.session.open and PS.session.key == t.key and PS.session.api == "craft") or (t.isCraft and not (type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"))
   local prof, skill, maxSkill, src = PS.readSkill(preferCraft)
   local matched = PS.matchProfession(prof)
   if not matched or matched.key ~= t.key then
-    return {}, skill or 0, maxSkill or 0, nil, 0, src
+    return {}, skill or 0, maxSkill or 0, nil, 0, src, ""
   end
-  local countCache = (ns.btnSkin and ns.btnSkin.buildBagCountCache) and ns.btnSkin.buildBagCountCache(false) or {}
+  local BS = ns.btnSkin
+  local countCache = (BS and BS.buildBagCountCache) and BS.buildBagCountCache(true) or {}
   local toolCache = {}
-  local list, rawCount
-  if src == "craft" then
-    list, rawCount = readCraftRecipes(t, countCache, toolCache)
-  elseif src == "modern" then
-    list, rawCount = readModernRecipes(t, countCache, toolCache)
-    if list == nil then list, rawCount = readClassicRecipes(t, countCache, toolCache) end
-  else
-    list, rawCount = readClassicRecipes(t, countCache, toolCache)
+  local list, rawCount, fp
+  if BS and type(BS.readOpenProfSnapshot) == "function" then
+    local snap = BS.readOpenProfSnapshot({ isCraft = (src == "craft"), preferCraft = preferCraft, api = src, prof = prof })
+    if snap and type(snap.entries) == "table" then
+      if #snap.entries == 0 and src == "modern" and type(GetNumTradeSkills) == "function" then
+        snap = BS.readOpenProfSnapshot({ isCraft = false, api = "classic", prof = prof })
+      end
+      if snap and type(snap.entries) == "table" then
+        list, rawCount = recipesFromSnapshot(snap, t, countCache)
+        fp = snap.fp or ""
+      end
+    end
+  end
+  if list == nil then
+    if src == "craft" then
+      list, rawCount = readCraftRecipes(t, countCache, toolCache)
+    elseif src == "modern" then
+      list, rawCount = readModernRecipes(t, countCache, toolCache)
+      if list == nil then list, rawCount = readClassicRecipes(t, countCache, toolCache) end
+    else
+      list, rawCount = readClassicRecipes(t, countCache, toolCache)
+    end
+    fp = (BS and BS.profFingerprint) and BS.profFingerprint(src, prof, rawCount) or ""
   end
   list = ns.btnSkin.tagCategories(list or {})
   rawCount = rawCount or #list
@@ -1972,7 +2105,7 @@ function PS.scanRecipes(key)
   if #list > 0 and ns.btnSkin and ns.btnSkin.saveProfCache then
     ns.btnSkin.saveProfCache(t.key, list, skill, maxSkill)
   end
-  return list, skill or 0, maxSkill or 0, countCache, rawCount, src
+  return list, skill or 0, maxSkill or 0, countCache, rawCount, src, fp
 end
 
 -- ---------------------------------------------------------- UI Paint Helpers --
@@ -2657,7 +2790,7 @@ local function updateProgressIdle(w)
       ns.btnSkin.setTextIf(w.progressText, msg)
       ns.btnSkin.setColorIf(w.progressText, st.softSilver[1], st.softSilver[2], st.softSilver[3])
     end
-  elseif r.tools and r.tools.allMet == false then
+  elseif (function() local tl = ensureRecipeTools(r, live); return tl and tl.allMet == false end)() then
     updateTrackMatsBtn(w, false)
     if skinned then ns.btnSkin.setBarProgress(w.progressTrack, 0, { hide = true }) else w.progressFill:Hide() end
     ns.btnSkin.setTextIf(w.progressText, "Needs " .. ns.btnSkin.missingTools(r.tools))
@@ -3236,7 +3369,9 @@ function TGT.syncApply(w, freshCache)
 end
 
 function TGT.openMenu(w)
-  if not (w and w.targetMenu and w.targetBtn) then return end
+  if not (w and w.targetBtn) then return end
+  if not w.targetMenu and TGT.ensureMenu then TGT.ensureMenu(w) end
+  if not w.targetMenu then return end
   local st = w.theme.style
   local isEnchant = w.targetSpec and w.targetSpec.mode == "enchant"
   local rawList = w.eligibleTargets or {}
@@ -3306,10 +3441,12 @@ function TGT.openMenu(w)
 end
 
 function TGT.toggleMenu(w)
-  if not (w and w.targetMenu) then return end
-  if w.targetMenu:IsShown() then
+  if not w then return end
+  if w.targetMenu and w.targetMenu:IsShown() then
     TGT.closeMenu(w)
   else
+    if not w.targetMenu and TGT.ensureMenu then TGT.ensureMenu(w) end
+    if not w.targetMenu then return end
     if w.selectedRecipe and w.targetSpec then
       w.eligibleTargets = PS.eligibleTargets(w.selectedRecipe, w.theme.key, true)
     end
@@ -3468,6 +3605,13 @@ function TGT.buildPicker(w, ctrlBox, baseLvl, drag, signWrap)
     w.targetApplyBtn = applyBtn
   end
 
+  w._targetBaseLvl = baseLvl
+end
+
+function TGT.ensureMenu(w)
+  if not w or w.targetMenu then return w and w.targetMenu or nil end
+  local st = w.theme.style
+  local baseLvl = w._targetBaseLvl or safeNum(try(w.frame.GetFrameLevel, w.frame), 60)
   local catcher = x.newFrame("Button", nil, w.frame)
   if catcher then
     catcher:SetAllPoints(UIParent)
@@ -5730,6 +5874,7 @@ function PS.drawWindow(key, scrollOnly)
     else
       setBadge(w.availBadge, "Need mats", st.badgeShort, 66, 98)
     end
+    ensureRecipeTools(sel, live)
     local sumTxt = sel.summary or ""
     if sel._autoSummary and type(sel.reagents) == "table" and #sel.reagents > 0 then
       if sel.tools and safeStr(sel.tools.summary) ~= "" then
@@ -6004,25 +6149,36 @@ local function toolsChangedForSelected(w)
   if not arg then return false end
   local live = ns.btnSkin.readTools(sel.api or "classic", arg)
   local prev = sel.tools
+  if prev == nil then
+    sel.tools = live
+    return false
+  end
   local prevAll = not (prev and prev.allMet == false)
   local liveAll = not (live and live.allMet == false)
-  if prevAll ~= liveAll then return true end
   local prevSum = prev and prev.summary or ""
   local liveSum = live and live.summary or ""
-  return prevSum ~= liveSum
+  if prevAll ~= liveAll or prevSum ~= liveSum then
+    for _, r in ipairs(w.allRecipes or {}) do r.tools = nil end
+    sel.tools = live
+    return true
+  end
+  return false
 end
 
-local function recordScanMeta(w, countCache, rawCount, src)
+local isViewingOtherSession
+
+local function recordScanMeta(w, countCache, rawCount, src, fp)
   w._lastScanAt = nowTime()
   w._lastRawCount = rawCount or #(w.allRecipes or {})
   w._lastScanSkill = w.skill
   w._lastScanMaxSkill = w.maxSkill
   w._lastScanApi = src or PS.session.api
+  w._lastScanFp = fp or ""
   w._freshCountCache = countCache
   w._freshCountAt = w._lastScanAt
   w._sortDirty = false
   w._cdCacheAt = nil
-  w._forceFullRefresh = nil
+  w._forceFullRefresh = isViewingOtherSession() and true or nil
   local wb = w.theme and w.theme.workbench
   local cd = wb and wb.cooldown
   if type(cd) == "table" and cd.kind ~= "item" then
@@ -6036,15 +6192,58 @@ local function recordScanMeta(w, countCache, rawCount, src)
   end
 end
 
+isViewingOtherSession = function()
+  if type(C_TradeSkillUI) == "table" then
+    local a = try(C_TradeSkillUI.IsTradeSkillLinked)
+    if not isSecret(a) and a == true then return true end
+    local b = try(C_TradeSkillUI.IsTradeSkillGuild)
+    if not isSecret(b) and b == true then return true end
+    local c = try(C_TradeSkillUI.IsNPCCrafting)
+    if not isSecret(c) and c == true then return true end
+  end
+  if type(IsTradeSkillLinked) == "function" then
+    local a = try(IsTradeSkillLinked)
+    if not isSecret(a) and a == true then return true end
+  end
+  return false
+end
+
+local function canReuseLiveRecipes(w, k)
+  if not (w and not w._isCached and not w._forceFullRefresh and type(w.allRecipes) == "table" and #w.allRecipes > 0) then
+    return false
+  end
+  if isViewingOtherSession() then return false end
+  local t = w.theme or PS.get(k)
+  if not t then return false end
+  local preferCraft = (PS.session.open and PS.session.key == t.key and PS.session.api == "craft")
+    or (t.isCraft and not (type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function"))
+  local prof, sk, msk, src = PS.readSkill(preferCraft)
+  local matched = PS.matchProfession(prof)
+  if not matched or matched.key ~= t.key then return false end
+  if src ~= w._lastScanApi then return false end
+  local BS = ns.btnSkin
+  local rc, ids
+  if BS and BS.rawProfCount then
+    rc, ids = BS.rawProfCount(src)
+  else
+    rc = rawRecipeCount(src)
+  end
+  if rc <= 0 or rc ~= w._lastRawCount then return false end
+  if (sk or 0) ~= (w._lastScanSkill or 0) or (msk or 0) ~= (w._lastScanMaxSkill or 0) then return false end
+  local fp = (BS and BS.profFingerprint) and BS.profFingerprint(src, prof, rc, ids) or ""
+  if fp ~= (w._lastScanFp or "") then return false end
+  return true
+end
+
 function PS.refresh(key)
   local k = normKey(key) or PS.activeKey() or PS.session.key
   local w = k and PS.windows[k] or nil
   if not w then return end
   if PS.session.open and PS.session.key == k then
-    local list, sk, msk, countCache, rawCount, src = PS.scanRecipes(k)
+    local list, sk, msk, countCache, rawCount, src, fp = PS.scanRecipes(k)
     w.allRecipes, w.skill, w.maxSkill = list, sk, msk
     w._isCached = false
-    recordScanMeta(w, countCache, rawCount, src)
+    recordScanMeta(w, countCache, rawCount, src, fp)
   else
     loadCachedRecipes(w)
   end
@@ -6053,20 +6252,20 @@ function PS.refresh(key)
   end
 end
 
-function PS.refreshCounts(key, reuseShared)
+function PS.refreshCounts(key, reuseShared, noDraw)
   local k = normKey(key) or PS.activeKey() or PS.session.key
   local w = k and PS.windows[k] or nil
   if not w then return false end
   local live = (PS.session.open and PS.session.key == k)
   if not live then
     if type(w.allRecipes) ~= "table" or #w.allRecipes == 0 then
-      if w.frame and w.frame:IsShown() then PS.drawWindow(k) end
+      if not noDraw and w.frame and w.frame:IsShown() then PS.drawWindow(k) end
       return true
     end
   end
   local api = w._lastScanApi or PS.session.api
   if live and (type(w.allRecipes) ~= "table" or #w.allRecipes == 0 or rawRecipeCount(api) ~= w._lastRawCount) then
-    PS.refresh(k)
+    if not noDraw then PS.refresh(k) end
     return false
   end
   local countCache = (ns.btnSkin and ns.btnSkin.buildBagCountCache) and ns.btnSkin.buildBagCountCache(reuseShared) or {}
@@ -6131,7 +6330,7 @@ function PS.refreshCounts(key, reuseShared)
   if anyAvailChanged then
     w._sortDirty = true
   end
-  if anyChanged and w.frame and w.frame:IsShown() then
+  if not noDraw and anyChanged and w.frame and w.frame:IsShown() then
     PS.drawWindow(k)
   end
   return true
@@ -6189,7 +6388,7 @@ PS.REFRESH_DEBOUNCE = 0.08
 local refreshQueued = false
 local refreshPendingKey = nil
 local refreshPendingKind = nil
-local KIND_PRIO = { bags = 1, skill = 1.5, update = 2, full = 3 } -- skill: a full one if it changed, else as bags
+local KIND_PRIO = { bags = 1, skill = 1.5, update = 2, list = 2.5, full = 3 } -- skill: a full one if it changed, else as bags
 
 function PS.refreshSoon(key, kind)
   local k = normKey(key) or PS.activeKey() or PS.session.key
@@ -6214,7 +6413,10 @@ function PS.refreshSoon(key, kind)
     if rkind == "skill" and w and PS.session.open and PS.session.key == rk then
       local prof, sk, msk = PS.readSkill((w._lastScanApi or PS.session.api) == "craft")
       if prof and (sk ~= w.skill or msk ~= w.maxSkill) then
-        pcall(PS.refresh, rk)
+        if ns.btnSkin and ns.btnSkin.invalidateOpenProfSnapshot then
+      ns.btnSkin.invalidateOpenProfSnapshot()
+    end
+    pcall(PS.refresh, rk)
         return
       end
     end
@@ -6222,16 +6424,28 @@ function PS.refreshSoon(key, kind)
       pcall(PS.refreshCounts, rk, true)
       return
     end
-    if rkind == "update" and w and not w._forceFullRefresh and PS.session.open and PS.session.key == rk and type(w.allRecipes) == "table" and #w.allRecipes > 0 then
+    if (rkind == "update" or rkind == "list") and w and not w._forceFullRefresh and PS.session.open and PS.session.key == rk and type(w.allRecipes) == "table" and #w.allRecipes > 0 then
       local api = w._lastScanApi or PS.session.api
       local _, sk, msk = PS.readSkill(api == "craft")
-      if rawRecipeCount(api) == w._lastRawCount
+      local sameMeta = (rawRecipeCount(api) == w._lastRawCount
         and (sk or 0) == (w._lastScanSkill or 0)
-        and (msk or 0) == (w._lastScanMaxSkill or 0)
-        and not toolsChangedForSelected(w) then
+        and (msk or 0) == (w._lastScanMaxSkill or 0))
+      if rkind == "list" then
+        if sameMeta and w._lastScanAt and (nowTime() - w._lastScanAt) <= 0.12 then
+          pcall(PS.refreshCounts, rk, true)
+          return
+        end
+      elseif sameMeta then
+        if toolsChangedForSelected(w) then
+          if w.frame and w.frame:IsShown() then pcall(PS.drawWindow, rk) end
+          return
+        end
         pcall(PS.refreshCounts, rk, true)
         return
       end
+    end
+    if ns.btnSkin and ns.btnSkin.invalidateOpenProfSnapshot then
+      ns.btnSkin.invalidateOpenProfSnapshot()
     end
     pcall(PS.refresh, rk)
   end)
@@ -6323,10 +6537,17 @@ function PS.open(key, fromPie)
     ns.btnSkin.placeProfWindow(w.frame, nil, "ProfStudio_" .. k)
   end
   if PS.session.open and PS.session.key == k then
-    local list, sk, msk, countCache, rawCount, src = PS.scanRecipes(k)
-    w.allRecipes, w.skill, w.maxSkill = list, sk, msk
-    w._isCached = false
-    recordScanMeta(w, countCache, rawCount, src)
+    if canReuseLiveRecipes(w, k) then
+      for _, r in ipairs(w.allRecipes) do r.tools = nil end
+      w._cdCacheAt = nil
+      w._lastScanAt = nowTime()
+      PS.refreshCounts(k, true, true)
+    else
+      local list, sk, msk, countCache, rawCount, src, fp = PS.scanRecipes(k)
+      w.allRecipes, w.skill, w.maxSkill = list, sk, msk
+      w._isCached = false
+      recordScanMeta(w, countCache, rawCount, src, fp)
+    end
   else
     loadCachedRecipes(w)
   end
@@ -6588,19 +6809,28 @@ local function onProfessionShow(fromCraft)
           if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
           if shouldOverride(tk) then
             enforceOverride(tk, true)
-            if not PS.isOpen(tk) then PS.open(tk, fromPie) elseif PS.windows[tk] then PS.windows[tk]._cdCacheAt = nil; PS.refresh(tk) end
+            if not PS.isOpen(tk) then
+              PS.open(tk, fromPie)
+            elseif PS.windows[tk] then
+              local ww = PS.windows[tk]
+              ww._cdCacheAt = nil
+              if canReuseLiveRecipes(ww, tk) then
+                if not ww._lastScanAt or (nowTime() - ww._lastScanAt) > 0.02 then
+                  PS.refreshCounts(tk, true, true)
+                  PS.drawWindow(tk)
+                end
+              else
+                PS.refresh(tk)
+              end
+            end
           end
         end)
         after(0.05, function()
           if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
           enforceOverride(tk, true)
-          after(0.15, function()
+          after(0.35, function()
             if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
             enforceOverride(tk, true)
-            after(0.25, function()
-              if ns.btnSkin.profGen and ns.btnSkin.profGen() ~= gen then return end
-              enforceOverride(tk, true)
-            end)
           end)
         end)
       else
@@ -6776,7 +7006,7 @@ if evFrame then
           onProfessionShow(false) -- profession opened or switched in the game's window (or data arrived after TRADE_SKILL_SHOW)
         elseif t then
           if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key, true) end
-          if PS.isOpen(t.key) then PS.refreshSoon(t.key, (event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or nil) end
+          if PS.isOpen(t.key) then PS.refreshSoon(t.key, (event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "list" or nil) end
         elseif PS.session.open and PS.session.api ~= "craft" and prof then
           onProfessionShow(false)
         end
@@ -6793,7 +7023,7 @@ if evFrame then
           onProfessionShow(true)
         elseif t then
           if PS.session.open and PS.session.key == t.key and not PS.session.blizzardFallback and not inPieOrSecureClick() then enforceOverride(t.key, true) end
-          if PS.isOpen(t.key) then PS.refreshSoon(t.key, (event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "full" or nil) end
+          if PS.isOpen(t.key) then PS.refreshSoon(t.key, (event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED") and "list" or nil) end
         elseif PS.session.open and PS.session.api == "craft" and prof then
           onProfessionShow(true)
         end

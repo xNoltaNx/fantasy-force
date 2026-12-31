@@ -332,7 +332,7 @@ end
 
 c.fire("PLAYER_LOGIN")
 c.fire("PLAYER_ENTERING_WORLD")
-run(0.3)
+run(25.0) -- let unrelated login-settled timers (CharRegionGear, AutoPots, hello/sync timers) finish before profession benchmarks
 
 local cnt = {}
 local insideGame = 0
@@ -350,6 +350,8 @@ local function resetCounts()
     GetCraftSpellFocus = 0,
     GetContainerItemInfo = 0,
     GetInventoryItemLink = 0,
+    scanEnchant = 0,
+    skillLines = 0,
     layoutCalls = 0,
     textCalls = 0,
     paintCalls = 0,
@@ -441,6 +443,14 @@ if c.env.C_Container then
   wrapEnv(c.env.C_Container, "GetContainerItemLink", "GetContainerItemInfo", false)
 end
 wrapEnv(c.env, "GetInventoryItemLink", "GetInventoryItemLink", false)
+wrapEnv(c.env, "GetNumSkillLines", "skillLines", false)
+wrapEnv(c.env, "GetProfessions", "skillLines", false)
+if c.env.C_SkillInfo then
+  wrapEnv(c.env.C_SkillInfo, "GetNumSkillLines", "skillLines", false)
+end
+if c.ns.char and type(c.ns.char.scanEnchant) == "function" then
+  wrapEnv(c.ns.char, "scanEnchant", "scanEnchant", false)
+end
 
 -- Track Blizzard EnableMouse calls on TradeSkillFrame & CraftFrame descendants
 local function wrapBlizzMouse(f, seen)
@@ -530,7 +540,30 @@ end)
 local wAlch = PS.windows.alchemy
 check(wAlch and wAlch.frame and wAlch.frame:IsShown(), "Alchemy window opened")
 check(#(wAlch.allRecipes or {}) == 250, "Alchemy scanned 250 recipes, got " .. tostring(#(wAlch.allRecipes or {})))
+-- Open-latency budgets: single shared scan across FantasyForce + RpTradeAd + ProfStudio, lazy tools, low overlay/Blizzard churn!
+check(mAlchOpen.GetTradeSkillInfo <= 265, "1a Alchemy initial open must share 1 recipe scan (GetTradeSkillInfo <= 265), got " .. mAlchOpen.GetTradeSkillInfo)
+check(mAlchOpen.GetTradeSkillReagentInfo <= 1050, "1a Alchemy initial open must share 1 reagent scan (GetTradeSkillReagentInfo <= 1050), got " .. mAlchOpen.GetTradeSkillReagentInfo)
+check(mAlchOpen.GetTradeSkillTools <= 3, "1a Alchemy initial open must lazy-load tools for selected recipe only (<= 3), got " .. mAlchOpen.GetTradeSkillTools)
+check(mAlchOpen.syncOverlays <= 4, "1a Alchemy initial open must not thrash syncSecureOverlays (<= 4), got " .. mAlchOpen.syncOverlays)
+-- Verify FantasyForceDB.characters[me].recipes["Alchemy"] was ALSO recorded from the shared scan!
+local myRec = c.env.FantasyForceDB and c.env.FantasyForceDB.characters and c.env.FantasyForceDB.characters["Vexa Brewmoor"]
+check(myRec and type(myRec.recipes) == "table" and type(myRec.recipes.Alchemy) == "table" and #myRec.recipes.Alchemy == 250,
+  "1a Alchemy open must still record all 250 recipes in FantasyForceDB, got " .. tostring(myRec and myRec.recipes and myRec.recipes.Alchemy and #myRec.recipes.Alchemy))
 wrapAddonFrameTree(wAlch.frame)
+
+-- Close & reopen Alchemy (unchanged recipes -> O(1) reopen reuse, ZERO full rescans!)
+c.closeTradeSkill()
+run(0.2)
+local mAlchReopen = measure("1a2. Alchemy 250 reopen", function()
+  c.openTradeSkill(alchData)
+  run(0.5)
+end)
+check(wAlch.frame:IsShown() and #(wAlch.allRecipes or {}) == 250, "1a2 Alchemy reopened cleanly with 250 recipes")
+check(mAlchReopen.GetTradeSkillInfo <= 12, "1a2 Alchemy unchanged reopen must reuse live list (GetTradeSkillInfo <= 12), got " .. mAlchReopen.GetTradeSkillInfo)
+check(mAlchReopen.GetTradeSkillReagentInfo == 0, "1a2 Alchemy unchanged reopen must do 0 reagent rescans, got " .. mAlchReopen.GetTradeSkillReagentInfo)
+check(mAlchReopen.GetTradeSkillTools <= 3, "1a2 Alchemy reopen must lazy-load tools (<= 3), got " .. mAlchReopen.GetTradeSkillTools)
+check(mAlchReopen.GetItemInfo == 0, "1a2 Alchemy unchanged reopen must do 0 GetItemInfo calls, got " .. mAlchReopen.GetItemInfo)
+check(mAlchReopen.syncOverlays <= 4, "1a2 Alchemy reopen syncSecureOverlays <= 4, got " .. mAlchReopen.syncOverlays)
 
 -- Advance well past the old 0.12s window
 run(2.0)
@@ -656,7 +689,26 @@ end)
 local wEnch = PS.windows.enchanting
 check(wEnch and wEnch.frame and wEnch.frame:IsShown(), "Enchanting window opened")
 check(#(wEnch.allRecipes or {}) == 250, "Enchanting scanned 250 recipes, got " .. tostring(#(wEnch.allRecipes or {})))
+check(mEnchOpen.GetCraftInfo <= 260, "1c Enchanting initial open must share 1 craft scan (GetCraftInfo <= 260), got " .. mEnchOpen.GetCraftInfo)
+check(mEnchOpen.GetCraftReagentInfo <= 1050, "1c Enchanting initial open must share 1 reagent scan (<= 1050), got " .. mEnchOpen.GetCraftReagentInfo)
+check(mEnchOpen.GetCraftSpellFocus <= 3, "1c Enchanting initial open must lazy-load spell focus (<= 3), got " .. mEnchOpen.GetCraftSpellFocus)
+check(mEnchOpen.scanEnchant <= 2, "1c Enchanting initial open must not GameTooltip-scan all 15 worn slots (scanEnchant <= 2), got " .. mEnchOpen.scanEnchant)
+check(mEnchOpen.syncOverlays <= 4, "1c Enchanting initial open syncSecureOverlays <= 4, got " .. mEnchOpen.syncOverlays)
 wrapAddonFrameTree(wEnch.frame)
+
+-- Close & reopen Enchanting (O(1) reuse!)
+c.closeCraft()
+run(0.2)
+local mEnchReopen = measure("1c2. Enchanting 250 reopen", function()
+  c.openCraft(enchData)
+  run(0.5)
+end)
+check(wEnch.frame:IsShown() and #(wEnch.allRecipes or {}) == 250, "1c2 Enchanting reopened cleanly")
+check(mEnchReopen.GetCraftInfo <= 12, "1c2 Enchanting unchanged reopen must reuse live list (GetCraftInfo <= 12), got " .. mEnchReopen.GetCraftInfo)
+check(mEnchReopen.GetCraftReagentInfo == 0, "1c2 Enchanting unchanged reopen must do 0 reagent rescans, got " .. mEnchReopen.GetCraftReagentInfo)
+check(mEnchReopen.GetCraftSpellFocus <= 3, "1c2 Enchanting reopen spell focus <= 3, got " .. mEnchReopen.GetCraftSpellFocus)
+check(mEnchReopen.scanEnchant == 0, "1c2 Enchanting reopen scanEnchant == 0, got " .. mEnchReopen.scanEnchant)
+check(mEnchReopen.syncOverlays <= 4, "1c2 Enchanting reopen syncSecureOverlays <= 4, got " .. mEnchReopen.syncOverlays)
 run(2.0)
 
 local mEnchStorm = measure("1d. Enchanting 5x CRAFT_UPD", function()
@@ -722,11 +774,28 @@ run(0.2)
 -- SCENARIO 1e + 4c: Cooking 60 recipes — TS_UPDATE storm & 20x scroll (bestCampfire cache!)
 -- ============================================================
 local cookData = makeCooking60()
-c.openTradeSkill(cookData)
-run(0.5)
+local mCookOpen = measure("1e0. Cooking 60 initial open", function()
+  c.openTradeSkill(cookData)
+  run(0.5)
+end)
 local wCook = COOK.window
 check(wCook and wCook.frame and wCook.frame:IsShown(), "Cooking window opened")
+check(#(wCook.allRecipes or {}) == 60, "Cooking scanned 60 recipes")
+check(mCookOpen.GetTradeSkillInfo <= 70, "1e0 Cooking initial open must share 1 recipe scan (<= 70), got " .. mCookOpen.GetTradeSkillInfo)
+check(mCookOpen.GetTradeSkillTools <= 3, "1e0 Cooking initial open must lazy-load tools (<= 3), got " .. mCookOpen.GetTradeSkillTools)
+check(mCookOpen.syncOverlays <= 4, "1e0 Cooking initial open syncSecureOverlays <= 4, got " .. mCookOpen.syncOverlays)
 wrapAddonFrameTree(wCook.frame)
+
+c.closeTradeSkill()
+run(0.2)
+local mCookReopen = measure("1e1. Cooking 60 reopen", function()
+  c.openTradeSkill(cookData)
+  run(0.5)
+end)
+check(wCook.frame:IsShown() and #(wCook.allRecipes or {}) == 60, "1e1 Cooking reopened cleanly")
+check(mCookReopen.GetTradeSkillInfo <= 12, "1e1 Cooking unchanged reopen must reuse live list (<= 12), got " .. mCookReopen.GetTradeSkillInfo)
+check(mCookReopen.GetTradeSkillReagentInfo == 0, "1e1 Cooking unchanged reopen must do 0 reagent rescans, got " .. mCookReopen.GetTradeSkillReagentInfo)
+check(mCookReopen.GetTradeSkillTools <= 3, "1e1 Cooking reopen lazy tools <= 3, got " .. mCookReopen.GetTradeSkillTools)
 run(2.0)
 
 local mCookStorm = measure("1e. Cooking 5x TS_UPDATE", function()
@@ -759,11 +828,28 @@ run(0.2)
 -- SCENARIO 1f: First Aid 20 recipes — TS_UPDATE storm & 20x scroll
 -- ============================================================
 local faData = makeFirstAid20()
-c.openTradeSkill(faData)
-run(0.5)
+local mFAOpen = measure("1f0. FirstAid 20 initial open", function()
+  c.openTradeSkill(faData)
+  run(0.5)
+end)
 local wFA = FA.window
 check(wFA and wFA.frame and wFA.frame:IsShown(), "FirstAid window opened")
+check(#(wFA.allRecipes or {}) == 20, "FirstAid scanned 20 recipes")
+check(mFAOpen.GetTradeSkillInfo <= 28, "1f0 FirstAid initial open must share 1 recipe scan (<= 28), got " .. mFAOpen.GetTradeSkillInfo)
+check(mFAOpen.GetTradeSkillTools <= 3, "1f0 FirstAid initial open must lazy-load tools (<= 3), got " .. mFAOpen.GetTradeSkillTools)
+check(mFAOpen.syncOverlays <= 4, "1f0 FirstAid initial open syncSecureOverlays <= 4, got " .. mFAOpen.syncOverlays)
 wrapAddonFrameTree(wFA.frame)
+
+c.closeTradeSkill()
+run(0.2)
+local mFAReopen = measure("1f1. FirstAid 20 reopen", function()
+  c.openTradeSkill(faData)
+  run(0.5)
+end)
+check(wFA.frame:IsShown() and #(wFA.allRecipes or {}) == 20, "1f1 FirstAid reopened cleanly")
+check(mFAReopen.GetTradeSkillInfo <= 12, "1f1 FirstAid unchanged reopen must reuse live list (<= 12), got " .. mFAReopen.GetTradeSkillInfo)
+check(mFAReopen.GetTradeSkillReagentInfo == 0, "1f1 FirstAid unchanged reopen must do 0 reagent rescans, got " .. mFAReopen.GetTradeSkillReagentInfo)
+check(mFAReopen.GetTradeSkillTools <= 3, "1f1 FirstAid reopen lazy tools <= 3, got " .. mFAReopen.GetTradeSkillTools)
 run(2.0)
 
 local mFAStorm = measure("1f. FirstAid 5x TS_UPDATE", function()
@@ -779,12 +865,26 @@ c.closeTradeSkill()
 run(0.2)
 
 -- ============================================================
--- SCENARIO 7a: ProfThemes Overview panel — SPELLS_CHANGED burst
+-- SCENARIO 7a: ProfThemes Overview panel — open + SPELLS_CHANGED burst
 -- ============================================================
-OV.open()
-run(0.2)
+local mOvOpen = measure("7a0. Overview initial open", function()
+  OV.open()
+  run(0.2)
+end)
 check(OV.isOpen(), "Overview panel opened")
+check(mOvOpen.skillLines <= 6, "7a0 Overview open must snapshot skill lines once (<= 6), got " .. mOvOpen.skillLines)
+check(mOvOpen.syncOverlays <= 4, "7a0 Overview initial open syncSecureOverlays <= 4, got " .. mOvOpen.syncOverlays)
 wrapAddonFrameTree(OV.window.frame)
+
+OV.close()
+run(0.1)
+local mOvReopen = measure("7a1. Overview reopen", function()
+  OV.open()
+  run(0.2)
+end)
+check(OV.isOpen(), "Overview panel reopened")
+check(mOvReopen.layoutCalls <= 6, "7a1 Overview unchanged reopen must skip full card relayout (<= 6), got " .. mOvReopen.layoutCalls)
+check(mOvReopen.syncOverlays <= 4, "7a1 Overview reopen syncSecureOverlays <= 4, got " .. mOvReopen.syncOverlays)
 
 local mOvStorm = measure("7a. Overview 5x SPELLS_CHANGED", function()
   for _ = 1, 5 do
@@ -870,6 +970,221 @@ check(#activeUpdaters == 0, "7d Zero active idle OnUpdate handlers on profession
 
 -- Check zero taint across the entire benchmark!
 check(#c.taint == 0, "Zero Blizzard taint, got: " .. table.concat(c.taint, "; "))
+
+-- ============================================================
+-- SCENARIO 8: Modern 12.0 C_TradeSkillUI (WoW Forever 1.60.1) Open Burst + Reopen + K-Key
+-- ============================================================
+do
+  local mNow = 1794000000
+  local mTimers = {}
+  local function mAfter(sec, fn) mTimers[#mTimers + 1] = { at = mNow + sec, fn = fn } end
+  local function mRun(sec)
+    local stop = mNow + sec
+    while true do
+      local pick
+      for i, t in ipairs(mTimers) do
+        if t.at <= stop and (not pick or t.at < mTimers[pick].at) then pick = i end
+      end
+      if not pick then break end
+      local t = table.remove(mTimers, pick)
+      if t.at > mNow then mNow = t.at end
+      t.fn()
+    end
+    mNow = stop
+  end
+
+  -- 250 learned + 50 unlearned recipes; first 5 learned recipes have uncached output items (GetItemInfo -> nil)
+  local mItems = {}
+  for k, v in pairs(ITEMS) do mItems[k] = v end
+  for i = 1, 5 do
+    mItems[71000 + i] = { name = "Uncached Forever Brew #" .. i, quality = 2, icon = "Interface\\Icons\\INV_Potion_41", ilvl = 60, uncached = true }
+  end
+  local mAlch = makeAlchemy250()
+  local mList = {}
+  local learnedMap = {}
+  local idxLearned = 0
+  for _, entry in ipairs(mAlch.list) do
+    if entry.skillType ~= "header" then
+      idxLearned = idxLearned + 1
+      local copy = {}
+      for k, v in pairs(entry) do copy[k] = v end
+      if idxLearned <= 5 then copy.item = 71000 + idxLearned end
+      mList[#mList + 1] = copy
+      learnedMap[copy.id] = true
+    end
+  end
+  for u = 1, 50 do
+    local uid = 59000 + u
+    mList[#mList + 1] = {
+      id = uid,
+      name = "Unlearned Recipe #" .. u,
+      item = 70000 + u,
+      skillType = "optimal",
+      reagents = { { id = 13468, count = 1 } },
+    }
+    learnedMap[uid] = false
+  end
+  local mData = { prof = "Alchemy", skill = 295, max = 300, list = mList }
+
+  local mc = FakeGame.newClient({
+    name = "Vexa Brewmoor",
+    class = "MAGE",
+    race = { "Troll", "Troll" },
+    level = 60,
+    guild = "Fantasy Force",
+    sources = SOURCES,
+    db = {},
+    charDB = {},
+    items = mItems,
+    bags = makeBags(),
+    equipped = EQUIPPED,
+    modernTradeSkill = true,
+    profs = {
+      { name = "Alchemy", skill = 295, max = 300 },
+      { name = "Enchanting", skill = 300, max = 300 },
+      { name = "Cooking", skill = 290, max = 300 },
+      { name = "First Aid", skill = 295, max = 300 },
+    },
+    now = function() return mNow end,
+    time = function() return mNow end,
+    after = mAfter,
+  })
+  -- Populate realistic nested Blizzard ProfessionsFrame children (40 containers x 2 = 80 frames)
+  addBlizzChildren(mc.env.ProfessionsFrame, 40)
+
+  -- Uncached item mock on C_Item.GetItemInfo + C_TooltipInfo spy
+  local mcCnt = {
+    getAllIds = 0, getInfo = 0, getSchem = 0, getReqs = 0, tooltipInfo = 0,
+    blizzMouse = 0, syncOv = 0, getItemInfo = 0,
+  }
+  local function resetMc()
+    for k in pairs(mcCnt) do mcCnt[k] = 0 end
+  end
+
+  local origGetInfo = mc.env.C_TradeSkillUI.GetRecipeInfo
+  mc.env.C_TradeSkillUI.GetRecipeInfo = function(rid)
+    mcCnt.getInfo = mcCnt.getInfo + 1
+    local info = origGetInfo(rid)
+    if type(info) == "table" and learnedMap[rid] == false then
+      info.learned = false
+    end
+    return info
+  end
+  local origGetAll = mc.env.C_TradeSkillUI.GetAllRecipeIDs
+  mc.env.C_TradeSkillUI.GetAllRecipeIDs = function()
+    mcCnt.getAllIds = mcCnt.getAllIds + 1
+    return origGetAll()
+  end
+  local origGetSchem = mc.env.C_TradeSkillUI.GetRecipeSchematic
+  mc.env.C_TradeSkillUI.GetRecipeSchematic = function(rid, ...)
+    mcCnt.getSchem = mcCnt.getSchem + 1
+    return origGetSchem(rid, ...)
+  end
+  mc.env.C_TradeSkillUI.GetRecipeRequirements = function(rid)
+    mcCnt.getReqs = mcCnt.getReqs + 1
+    return { { name = "Philosopher's Stone", met = true } }
+  end
+  -- Mirror true WoW Forever 1.60.1 (12.0 Modern C_TradeSkillUI without legacy Classic GetNumTradeSkills)
+  mc.env.GetNumTradeSkills = nil
+  local origItemInfo = mc.env.C_Item.GetItemInfo
+  local function wrappedItemInfo(ref)
+    mcCnt.getItemInfo = mcCnt.getItemInfo + 1
+    local id = tonumber(ref) or (type(ref) == "string" and tonumber(ref:match("item:(%d+)")))
+    if id and mItems[id] and mItems[id].uncached then
+      return nil
+    end
+    local n, lk, q, il, rl, tp, sub, stk, eq, ic, sell, cid, scid, bt = origItemInfo(ref)
+    if n and bt == nil then bt = 0 end
+    return n, lk, q, il, rl, tp, sub, stk, eq, ic, sell, cid, scid, bt
+  end
+  mc.env.C_Item.GetItemInfo = wrappedItemInfo
+  mc.env.GetItemInfo = wrappedItemInfo
+  mc.env.C_TooltipInfo = {
+    GetHyperlink = function()
+      mcCnt.tooltipInfo = mcCnt.tooltipInfo + 1
+      return { lines = { { leftText = "Tooltip" } } }
+    end,
+    GetItemByID = function()
+      mcCnt.tooltipInfo = mcCnt.tooltipInfo + 1
+      return { lines = { { leftText = "Tooltip" } } }
+    end,
+  }
+  local function wrapMcBlizz(f, seen)
+    if not f or seen[f] then return end
+    seen[f] = true
+    local orig = f.EnableMouse
+    if type(orig) == "function" then
+      rawset(f, "EnableMouse", function(self, ...)
+        mcCnt.blizzMouse = mcCnt.blizzMouse + 1
+        return orig(self, ...)
+      end)
+    end
+    for _, ch in ipairs(f._children or {}) do wrapMcBlizz(ch, seen) end
+  end
+  wrapMcBlizz(mc.env.ProfessionsFrame, {})
+  local origMcOv = mc.ns.btnSkin.syncSecureOverlays
+  mc.ns.btnSkin.syncSecureOverlays = function(...)
+    mcCnt.syncOv = mcCnt.syncOv + 1
+    return origMcOv(...)
+  end
+
+  mc.fire("PLAYER_LOGIN")
+  mc.fire("PLAYER_ENTERING_WORLD")
+  mRun(25.0)
+
+  -- 8a. Modern 12.0 realistic open burst: ProfessionsFrame:Show + SHOW + DATA_SOURCE_CHANGED + LIST_UPDATE + UPDATE
+  resetMc()
+  local t0 = os.clock()
+  mc.opts.tradeskill = mData
+  mc.tradeSkillOpen = true
+  mc.env.ProfessionsFrame:Show()
+  mc.fire("TRADE_SKILL_SHOW")
+  mc.fire("TRADE_SKILL_DATA_SOURCE_CHANGED")
+  mc.fire("TRADE_SKILL_LIST_UPDATE")
+  mc.fire("TRADE_SKILL_UPDATE")
+  mRun(0.5)
+  local ms8a = (os.clock() - t0) * 1000
+  print(string.format(
+    "[PERF] %-32s | ms=%6.1f | AllIDs=%3d | RecInfo=%4d | Schem=%4d | Reqs=%4d | Tip=%3d | ItemInf=%4d | Blizz=%4d | Ov=%3d",
+    "8a. Modern 250 open burst", ms8a, mcCnt.getAllIds, mcCnt.getInfo, mcCnt.getSchem, mcCnt.getReqs,
+    mcCnt.tooltipInfo, mcCnt.getItemInfo, mcCnt.blizzMouse, mcCnt.syncOv
+  ))
+  local mw = mc.ns.profStudio.windows.alchemy
+  check(mw and mw.frame and mw.frame:IsShown() and #(mw.allRecipes or {}) == 250,
+    "8a Modern Alchemy opened with 250 learned recipes, got " .. tostring(mw and mw.allRecipes and #mw.allRecipes))
+  check(mcCnt.getInfo <= 320, "8a Modern open burst must do 1 scan (GetRecipeInfo <= 320), got " .. mcCnt.getInfo)
+  check(mcCnt.getSchem <= 260, "8a Modern open burst must do 1 schematic pass (GetRecipeSchematic <= 260), got " .. mcCnt.getSchem)
+  check(mcCnt.getReqs <= 3, "8a Modern open burst must lazy-load requirements (GetRecipeRequirements <= 3), got " .. mcCnt.getReqs)
+  check(mcCnt.tooltipInfo == 0, "8a Modern open burst must do 0 C_TooltipInfo calls on uncached items, got " .. mcCnt.tooltipInfo)
+  check(mcCnt.syncOv <= 4, "8a Modern open burst syncSecureOverlays <= 4, got " .. mcCnt.syncOv)
+
+  -- 8b. Modern close & reopen (O(1) reuse!)
+  mc.closeTradeSkill()
+  mRun(0.2)
+  resetMc()
+  t0 = os.clock()
+  mc.tradeSkillOpen = true
+  mc.env.ProfessionsFrame:Show()
+  mc.fire("TRADE_SKILL_SHOW")
+  mc.fire("TRADE_SKILL_DATA_SOURCE_CHANGED")
+  mc.fire("TRADE_SKILL_LIST_UPDATE")
+  mc.fire("TRADE_SKILL_UPDATE")
+  mRun(0.5)
+  local ms8b = (os.clock() - t0) * 1000
+  print(string.format(
+    "[PERF] %-32s | ms=%6.1f | AllIDs=%3d | RecInfo=%4d | Schem=%4d | Reqs=%4d | Tip=%3d | ItemInf=%4d | Blizz=%4d | Ov=%3d",
+    "8b. Modern 250 reopen burst", ms8b, mcCnt.getAllIds, mcCnt.getInfo, mcCnt.getSchem, mcCnt.getReqs,
+    mcCnt.tooltipInfo, mcCnt.getItemInfo, mcCnt.blizzMouse, mcCnt.syncOv
+  ))
+  check(mw.frame:IsShown() and #(mw.allRecipes or {}) == 250, "8b Modern Alchemy reopened with 250 recipes")
+  check(mcCnt.getInfo <= 6, "8b Modern unchanged reopen must reuse live list (GetRecipeInfo <= 6), got " .. mcCnt.getInfo)
+  check(mcCnt.getSchem == 0, "8b Modern unchanged reopen must do 0 GetRecipeSchematic calls, got " .. mcCnt.getSchem)
+  check(mcCnt.getReqs <= 3, "8b Modern reopen GetRecipeRequirements <= 3, got " .. mcCnt.getReqs)
+  check(mcCnt.tooltipInfo == 0, "8b Modern reopen C_TooltipInfo == 0, got " .. mcCnt.tooltipInfo)
+  check(mcCnt.syncOv <= 4, "8b Modern reopen syncSecureOverlays <= 4, got " .. mcCnt.syncOv)
+
+  check(#mc.taint == 0, "8 Zero Blizzard taint on modern client, got: " .. table.concat(mc.taint, "; "))
+end
 
 if #failures > 0 then
   error("PERF BENCHMARK FAILURES (" .. #failures .. "):\n  - " .. table.concat(failures, "\n  - "), 0)

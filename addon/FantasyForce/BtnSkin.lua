@@ -2467,14 +2467,43 @@ function BS.syncSecureOverlays(hostWin)
   if hostWin then
     local list = secHosts[hostWin]
     if not list then return end
+    local hostUp = isFrameVisible(hostWin)
+    if not hostUp then
+      if hostWin._ffOvAllHidden then return end
+      for _, rec in ipairs(list) do
+        if rec.ov and rec.ov:IsShown() then
+          setPressedVisual(rec.visualBtn, rec.visualBtn and rec.visualBtn._ffBtnSkin, false)
+          try(rec.visualBtn.UnlockHighlight, rec.visualBtn)
+          try(rec.ov.Hide, rec.ov)
+        end
+      end
+      hostWin._ffOvAllHidden = true
+      return
+    end
+    hostWin._ffOvAllHidden = false
     for _, rec in ipairs(list) do
       syncOverlayRec(rec)
     end
     return
   end
-  for _, list in pairs(secHosts) do
-    for _, rec in ipairs(list) do
-      syncOverlayRec(rec)
+  for hw, list in pairs(secHosts) do
+    local hostUp = isFrameVisible(hw)
+    if not hostUp then
+      if not hw._ffOvAllHidden then
+        for _, rec in ipairs(list) do
+          if rec.ov and rec.ov:IsShown() then
+            setPressedVisual(rec.visualBtn, rec.visualBtn and rec.visualBtn._ffBtnSkin, false)
+            try(rec.visualBtn.UnlockHighlight, rec.visualBtn)
+            try(rec.ov.Hide, rec.ov)
+          end
+        end
+        hw._ffOvAllHidden = true
+      end
+    else
+      hw._ffOvAllHidden = false
+      for _, rec in ipairs(list) do
+        syncOverlayRec(rec)
+      end
     end
   end
 end
@@ -2492,7 +2521,10 @@ function BS.attachSecureOverlay(hostWin, visualBtn, globalName, opts)
 
   local existing = secByVisual[visualBtn]
   if existing then
-    BS.syncSecureOverlays(hostWin)
+    if isFrameVisible(hostWin) then
+      hostWin._ffOvAllHidden = false
+      syncOverlayRec(existing)
+    end
     return existing.ov, existing
   end
 
@@ -2539,9 +2571,17 @@ function BS.attachSecureOverlay(hostWin, visualBtn, globalName, opts)
     end)
   end
 
-  -- Hook visualBtn show/hide so overlay visibility tracks it automatically
+  -- Hook visualBtn show/hide so overlay visibility tracks it automatically (single-rec fast path!)
   if type(visualBtn.HookScript) == "function" then
-    local function syncVis() pcall(BS.syncSecureOverlays, hostWin) end
+    local function syncVis()
+      if secInLockdown() then return end
+      if not isFrameVisible(hostWin) then
+        if rec.ov and rec.ov:IsShown() then try(rec.ov.Hide, rec.ov) end
+        return
+      end
+      hostWin._ffOvAllHidden = false
+      pcall(syncOverlayRec, rec)
+    end
     pcall(visualBtn.HookScript, visualBtn, "OnShow", syncVis)
     pcall(visualBtn.HookScript, visualBtn, "OnHide", syncVis)
   end
@@ -2569,7 +2609,12 @@ function BS.attachSecureOverlay(hostWin, visualBtn, globalName, opts)
   end
 
   ensureOverlay(rec)
-  BS.syncSecureOverlays(hostWin)
+  if isFrameVisible(hostWin) then
+    hostWin._ffOvAllHidden = false
+    syncOverlayRec(rec)
+  elseif rec.ov and rec.ov:IsShown() then
+    try(rec.ov.Hide, rec.ov)
+  end
   return rec.ov, rec
 end
 
@@ -4362,6 +4407,8 @@ local function mouseOff(f, kids, seen, depth)
   if type(f.IsMouseMotionEnabled) ~= "function" or try(f.IsMouseMotionEnabled, f) ~= false then try(f.SetMouseMotionEnabled, f, false) end
   if type(f.IsMouseWheelEnabled) ~= "function" or try(f.IsMouseWheelEnabled, f) ~= false then try(f.EnableMouseWheel, f, false) end
   if depth >= AWAY_DEPTH or type(f.GetChildren) ~= "function" then return end
+  local nKids = type(f.GetNumChildren) == "function" and try(f.GetNumChildren, f) or nil
+  if type(nKids) == "number" and nKids == 0 then return end
   local inside = { pcall(f.GetChildren, f) } -- (try gives back eleven at most)
   if not inside[1] then return end
   for i = 2, #inside do mouseOff(inside[i], kids, seen, depth + 1) end
@@ -4369,16 +4416,20 @@ end
 
 function BS.hideBlizzard(f, who, force)
   if type(f) ~= "table" or secInLockdown() then return false end
+  local nowT = num(try(GetTime), 0)
   local st = away[f]
   if not st then
     local alpha = num(try(f.GetAlpha, f), 1)
     st = { alpha = alpha > 0 and alpha or 1, kids = {} }
     away[f] = st
-  elseif not force and st.who == who and num(try(f.GetAlpha, f), 1) == 0
+  elseif st.who == who and num(try(f.GetAlpha, f), 1) == 0
     and (type(f.IsMouseEnabled) ~= "function" or try(f.IsMouseEnabled, f) == false) then
-    return true
+    if not force or (st.sweptAt and (nowT - st.sweptAt) < 0.025) then
+      return true
+    end
   end
   st.who = who
+  st.sweptAt = nowT
   try(f.SetAlpha, f, 0)
   mouseOff(f, st.kids, {}, 0)
   return true
@@ -5521,9 +5572,56 @@ local function knownProf(p)
   return nil
 end
 
+-- One-pass snapshot of all player skill lines so callers like All Professions Overview
+-- scan C_SkillInfo / GetProfessions / GetNumSkillLines once instead of 13 times.
+function BS.skillRankSnapshot()
+  local byName, byId = {}, {}
+  local function take(name, rank, most, id)
+    local nm = cleanStr(name)
+    if isSecretVal(rank) or isSecretVal(most) then return end
+    local r, m = num(rank, 0), num(most, 0)
+    if m <= 0 then return end
+    local rec = { rank = r, most = m, name = nm }
+    if nm ~= "" and not byName[nm] then byName[nm] = rec end
+    if id and not isSecretVal(id) and not byId[id] then byId[id] = rec end
+  end
+  local S = type(C_SkillInfo) == "table" and C_SkillInfo or {}
+  for i = 1, num(try(S.GetNumSkillLines), 0) do
+    local l = try(S.GetSkillLineInfo, i)
+    if type(l) == "table" and not l.isHeader then
+      take(l.name, l.rank, l.maxRank, l.skillID or l.skillLineID)
+    end
+  end
+  local slots = { try(GetProfessions) }
+  for i = 1, 6 do
+    if type(slots[i]) == "number" then
+      local name, _, rank, most, _, _, id = try(GetProfessionInfo, slots[i])
+      take(name, rank, most, id)
+    end
+  end
+  for i = 1, num(try(GetNumSkillLines), 0) do
+    local name, header, _, rank, _, _, most = try(GetSkillLineInfo, i)
+    if not header then
+      take(name, rank, most)
+    end
+  end
+  return { byName = byName, byId = byId }
+end
+
 -- The skill the game's skill list has under one of these names (want: { [name] = true }), or under the game's number for
 -- it (line, when given), the most it can be, and its name; nil where it doesn't say.
-local function profRank(want, line)
+local function profRank(want, line, snap)
+  if type(snap) == "table" then
+    for k in pairs(want) do
+      local hit = snap.byName and snap.byName[k]
+      if hit then return hit.rank, hit.most, hit.name end
+    end
+    if line and snap.byId and snap.byId[line] then
+      local hit = snap.byId[line]
+      return hit.rank, hit.most, hit.name
+    end
+    return nil
+  end
   local function good(name, rank, most, id)
     if (want[cleanStr(name)] or (line and not isSecretVal(id) and id == line))
       and not isSecretVal(rank) and not isSecretVal(most) and num(most, 0) > 0 then
@@ -5636,11 +5734,11 @@ function BS.profTabSpec(key)
 end
 -- A skill by its names (English, and the client's by a spell's number) and the game's own number for it: its rank, the
 -- most it can be, and its name here; nil when the character hasn't it.
-function BS.skillRank(name, spell, line)
+function BS.skillRank(name, spell, line, snap)
   local want = skillNames(name)
   local here = spellNameOf(spell)
   if here then want[here] = true end
-  return profRank(want, line)
+  return profRank(want, line, snap)
 end
 
 -- The window's own tab lit and a little into the frame; the others quiet, and grey in a fight.
@@ -5751,12 +5849,399 @@ local function spellIconSafe(idOrName)
   return nil
 end
 
+-- ----------------------------------- Shared Single-Pass Open Profession Snapshot --
+-- FantasyForce.lua (DB recording), RpTradeAd.lua (Trade Ad BoP/CD stamping), and
+-- ProfStudio/CookingUI/FirstAidUI (UI list) all react to the same TRADE_SKILL_SHOW / CRAFT_SHOW
+-- burst. Reading the live WoW profession API once into a short-lived snapshot (valid for the open
+-- burst, invalidated on close/NEW_RECIPE_LEARNED or any fingerprint/count/skill mismatch) cuts
+-- 3x-10x duplicate scans down to 1x, with 0 tools/tooltip queries during bulk scan.
+local function parseSnapItemId(link)
+  local s = cleanStr(link)
+  if s == "" then return nil end
+  return tonumber(s:match("item:(%d+)"))
+end
+
+local function parseSnapSpellId(link)
+  local s = cleanStr(link)
+  if s == "" then return nil end
+  return tonumber(s:match("enchant:(%d+)")) or tonumber(s:match("spell:(%d+)"))
+end
+
+function BS.rawProfCount(api)
+  if api == "craft" then
+    return type(GetNumCrafts) == "function" and floor(num(try(GetNumCrafts), 0)) or 0, nil
+  elseif api == "modern" then
+    if type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function" then
+      local ids = try(C_TradeSkillUI.GetAllRecipeIDs)
+      if type(ids) == "table" and not isSecretVal(ids) then
+        return #ids, ids
+      end
+    end
+    return 0, nil
+  else
+    return type(GetNumTradeSkills) == "function" and floor(num(try(GetNumTradeSkills), 0)) or 0, nil
+  end
+end
+
+function BS.profFingerprint(api, prof, rawCount, ids)
+  rawCount = floor(num(rawCount, 0))
+  if rawCount <= 0 then return "" end
+  if api == "modern" then
+    if type(ids) ~= "table" then
+      rawCount, ids = BS.rawProfCount("modern")
+    end
+    if type(ids) ~= "table" or #ids == 0 then return "" end
+    local n = #ids
+    local mid = floor((n + 1) / 2)
+    return tostring(prof or "") .. "|m|" .. tostring(n) .. "|" .. tostring(ids[1] or "") .. ":" .. tostring(ids[mid] or "") .. ":" .. tostring(ids[n] or "")
+  end
+  local nowT = num(try(GetTime), 0)
+  local c = BS._profFpCache
+  if c and c.api == api and c.prof == prof and c.rawCount == rawCount and (nowT - c.at) <= 0.05 then
+    return c.fp
+  end
+  local fp = ""
+  if api == "craft" then
+    if type(GetCraftInfo) ~= "function" then return "" end
+    local mid = floor((rawCount + 1) / 2)
+    local function tag(idx)
+      local nm, _, st = try(GetCraftInfo, idx)
+      return cleanStr(nm) .. "/" .. cleanStr(st), cleanStr(st)
+    end
+    local p1, st1 = tag(1)
+    local p2 = (mid ~= 1 and mid ~= rawCount) and (tag(mid)) or ""
+    local p3 = (rawCount ~= 1) and (tag(rawCount)) or ""
+    local rIdx = ((st1 == "header" or st1 == "subheader") and rawCount >= 2) and 2 or 1
+    local rl1 = type(GetCraftReagentItemLink) == "function" and cleanStr(try(GetCraftReagentItemLink, rIdx, 1)) or ""
+    fp = tostring(prof or "") .. "|c|" .. tostring(rawCount) .. "|" .. p1 .. ":" .. p2 .. ":" .. p3 .. "|" .. rl1
+  else
+    if type(GetTradeSkillInfo) ~= "function" then return "" end
+    local mid = floor((rawCount + 1) / 2)
+    local function tag(idx)
+      local nm, st = try(GetTradeSkillInfo, idx)
+      return cleanStr(nm) .. "/" .. cleanStr(st), cleanStr(st)
+    end
+    local p1, st1 = tag(1)
+    local p2 = (mid ~= 1 and mid ~= rawCount) and (tag(mid)) or ""
+    local p3 = (rawCount ~= 1) and (tag(rawCount)) or ""
+    local rIdx = ((st1 == "header" or st1 == "subheader") and rawCount >= 2) and 2 or 1
+    local rl1 = type(GetTradeSkillReagentItemLink) == "function" and cleanStr(try(GetTradeSkillReagentItemLink, rIdx, 1)) or ""
+    fp = tostring(prof or "") .. "|t|" .. tostring(rawCount) .. "|" .. p1 .. ":" .. p2 .. ":" .. p3 .. "|" .. rl1
+  end
+  BS._profFpCache = { api = api, prof = prof, rawCount = rawCount, at = nowT, fp = fp }
+  return fp
+end
+
+function BS.invalidateOpenProfSnapshot()
+  BS._openScanSnap = nil
+  BS._profFpCache = nil
+end
+
+local function readOpenProfHeader(preferCraft, isCraftOnly)
+  local function readCraft()
+    if type(GetCraftDisplaySkillLine) == "function" then
+      local ln, ls, lm = try(GetCraftDisplaySkillLine)
+      local pn = cleanStr(ln)
+      if pn ~= "" then return pn, num(ls, 0), num(lm, 0), "craft" end
+    end
+    if type(GetCraftName) == "function" then
+      local pn = cleanStr(try(GetCraftName))
+      if pn ~= "" then return pn, 0, 0, "craft" end
+    end
+    return nil
+  end
+  local function readTrade()
+    local isModern = (type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function")
+    if type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetBaseProfessionInfo) == "function" then
+      local info = try(C_TradeSkillUI.GetBaseProfessionInfo)
+      if type(info) == "table" and not isSecretVal(info) then
+        local pn = cleanStr(info.professionName)
+        if pn == "" then pn = cleanStr(info.parentProfessionName) end
+        if pn ~= "" then
+          return pn, num(info.skillLevel, 0), num(info.maxSkillLevel, 0), isModern and "modern" or "classic"
+        end
+      end
+    end
+    if type(GetTradeSkillLine) == "function" then
+      local ln, ls, lm = try(GetTradeSkillLine)
+      local pn = cleanStr(ln)
+      if pn ~= "" and pn ~= "UNKNOWN" then
+        return pn, num(ls, 0), num(lm, 0), isModern and "modern" or "classic"
+      end
+    end
+    if type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetChildProfessionInfo) == "function" then
+      local info = try(C_TradeSkillUI.GetChildProfessionInfo)
+      if type(info) == "table" and not isSecretVal(info) then
+        local pn = cleanStr(info.professionName)
+        if pn == "" then pn = cleanStr(info.parentProfessionName) end
+        if pn ~= "" then
+          return pn, num(info.skillLevel, 0), num(info.maxSkillLevel, 0), isModern and "modern" or "classic"
+        end
+      end
+    end
+    return nil
+  end
+  if isCraftOnly then
+    return readCraft()
+  elseif preferCraft then
+    local n, s, m, a = readCraft()
+    if n then return n, s, m, a end
+    return readTrade()
+  else
+    local n, s, m, a = readTrade()
+    if n then return n, s, m, a end
+    return readCraft()
+  end
+end
+
+function BS.readOpenProfSnapshot(opts)
+  opts = type(opts) == "table" and opts or {}
+  local prof, skill, maxSkill, api = readOpenProfHeader(opts.preferCraft == true or opts.isCraft == true, opts.isCraft == true)
+  if opts.api then api = opts.api end
+  if not api then
+    if opts.isCraft then api = "craft"
+    elseif type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function" then api = "modern"
+    elseif type(GetNumTradeSkills) == "function" then api = "classic"
+    elseif type(GetNumCrafts) == "function" then api = "craft"
+    else return nil end
+  end
+  prof = cleanStr(opts.prof or prof)
+  skill = num(skill, 0)
+  maxSkill = num(maxSkill, 0)
+  local rawCount, ids = BS.rawProfCount(api)
+  local isOther = isViewingOtherTradeskill()
+  local nowT = num(try(GetTime), 0)
+  local fp = BS.profFingerprint(api, prof, rawCount, ids)
+  local prev = BS._openScanSnap
+  if not opts.force and not isOther and prev
+    and prev.api == api and prev.prof == prof and prev.rawCount == rawCount and prev.fp == fp
+    and prev.skill == skill and prev.maxSkill == maxSkill
+    and rawCount > 0 and (nowT - prev.at) <= 0.05 then
+    return prev
+  end
+
+  local entries = {}
+  if api == "craft" then
+    if type(GetCraftInfo) ~= "function" then return nil end
+    local hasIcon = type(GetCraftIcon) == "function"
+    local hasItemLink = type(GetCraftItemLink) == "function"
+    local hasRecipeLink = type(GetCraftRecipeLink) == "function"
+    local hasNumReg = type(GetCraftNumReagents) == "function"
+    local hasRegInfo = type(GetCraftReagentInfo) == "function"
+    local hasRegLink = type(GetCraftReagentItemLink) == "function"
+    local curHeader = ""
+    for i = 1, rawCount do
+      local name, _, skillType, numAvail = try(GetCraftInfo, i)
+      name = cleanStr(name)
+      skillType = cleanStr(skillType)
+      if skillType == "header" or skillType == "subheader" then
+        curHeader = name
+      elseif name ~= "" then
+        local itemLink = hasItemLink and cleanStr(try(GetCraftItemLink, i)) or ""
+        local recipeLink = hasRecipeLink and cleanStr(try(GetCraftRecipeLink, i)) or ""
+        local rLinkEff = recipeLink ~= "" and recipeLink or itemLink
+        local icon = hasIcon and try(GetCraftIcon, i) or nil
+        if isSecretVal(icon) then icon = nil end
+        local regs = {}
+        local nReg = hasNumReg and floor(num(try(GetCraftNumReagents, i), 0)) or 0
+        for j = 1, nReg do
+          local rName, rTex, rCount, rHave
+          if hasRegInfo then rName, rTex, rCount, rHave = try(GetCraftReagentInfo, i, j) end
+          local rLink = hasRegLink and cleanStr(try(GetCraftReagentItemLink, i, j)) or ""
+          regs[#regs + 1] = {
+            index = j,
+            id = parseSnapItemId(rLink),
+            name = cleanStr(rName),
+            icon = (not isSecretVal(rTex)) and rTex or nil,
+            count = max(1, floor(num(rCount, 1))),
+            have = max(0, floor(num(rHave, 0))),
+            link = rLink,
+          }
+        end
+        entries[#entries + 1] = {
+          api = "craft",
+          index = i,
+          header = curHeader,
+          name = name,
+          skillType = skillType,
+          numAvailable = isSecretVal(numAvail) and nil or tonumber(numAvail),
+          icon = icon,
+          itemLink = itemLink,
+          recipeLink = rLinkEff,
+          itemID = parseSnapItemId(itemLink),
+          recipeID = parseSnapSpellId(rLinkEff) or parseSnapSpellId(itemLink),
+          reagents = regs,
+        }
+      end
+    end
+  elseif api == "modern" then
+    if type(ids) ~= "table" then return nil end
+    local hasInfo = type(C_TradeSkillUI.GetRecipeInfo) == "function"
+    local hasSchem = type(C_TradeSkillUI.GetRecipeSchematic) == "function"
+    local hasItemLink = type(C_TradeSkillUI.GetRecipeItemLink) == "function"
+    local cats = {}
+    for idx, rid in ipairs(ids) do
+      local info = hasInfo and try(C_TradeSkillUI.GetRecipeInfo, rid) or nil
+      if type(info) == "table" and not isSecretVal(info) and info.learned ~= false then
+        local name = cleanStr(info.name)
+        if name ~= "" then
+          local hdr, hdrPath = BS.recipeCategory(info.categoryID, cats)
+          local schem = hasSchem and try(C_TradeSkillUI.GetRecipeSchematic, rid, false) or nil
+          if isSecretVal(schem) or type(schem) ~= "table" then schem = nil end
+          local itemLink = cleanStr(info.hyperlink)
+          if itemLink == "" and hasItemLink then
+            itemLink = cleanStr(try(C_TradeSkillUI.GetRecipeItemLink, rid))
+          end
+          local rawItem = (schem and not isSecretVal(schem.outputItemID) and schem.outputItemID)
+            or (not isSecretVal(info.outputItemID) and info.outputItemID)
+            or (not isSecretVal(info.itemID) and info.itemID)
+            or nil
+          local itemID = tonumber(rawItem) or parseSnapItemId(itemLink)
+          if itemID and itemID <= 0 then itemID = nil end
+          local regs = {}
+          if schem and not isSecretVal(schem.reagentSlotSchematics) and type(schem.reagentSlotSchematics) == "table" then
+            for _, slot in ipairs(schem.reagentSlotSchematics) do
+              if type(slot) == "table" and not isSecretVal(slot)
+                and not isSecretVal(slot.reagents) and type(slot.reagents) == "table"
+                and type(slot.reagents[1]) == "table" and not isSecretVal(slot.reagents[1]) then
+                local rgId = tonumber(not isSecretVal(slot.reagents[1].itemID) and slot.reagents[1].itemID or nil)
+                if rgId and rgId > 0 then
+                  local reqFlag = isSecretVal(slot.required) or (slot.required ~= false)
+                  local rType = (not isSecretVal(slot.reagentType)) and slot.reagentType or nil
+                  regs[#regs + 1] = {
+                    index = #regs + 1,
+                    id = rgId,
+                    count = max(1, floor(num(slot.quantityRequired, 1))),
+                    required = reqFlag,
+                    reagentType = rType,
+                  }
+                end
+              end
+            end
+          end
+          local icon = (not isSecretVal(info.icon) and info.icon and info.icon ~= "") and info.icon
+            or (schem and not isSecretVal(schem.icon) and schem.icon and schem.icon ~= "" and schem.icon) or nil
+          local schemType = (schem and not isSecretVal(schem.recipeType)) and tonumber(schem.recipeType) or nil
+          local infoType = (not isSecretVal(info.recipeType)) and tonumber(info.recipeType) or nil
+          local isBop = ((not isSecretVal(info.bop) and info.bop == true)
+            or (schem and not isSecretVal(schem.bop) and schem.bop == true)) and true or nil
+          entries[#entries + 1] = {
+            api = "modern",
+            index = idx,
+            header = hdr,
+            headerPath = hdrPath,
+            recipeID = (not isSecretVal(rid)) and rid or nil,
+            name = name,
+            learned = (not isSecretVal(info.learned)) and info.learned or nil,
+            difficulty = cleanStr(info.difficulty),
+            relativeDifficulty = (not isSecretVal(info.relativeDifficulty)) and tonumber(info.relativeDifficulty) or nil,
+            numAvailable = isSecretVal(info.numAvailable) and nil or tonumber(info.numAvailable),
+            icon = icon,
+            itemID = itemID,
+            itemLink = itemLink,
+            recipeLink = cleanStr(info.hyperlink),
+            description = cleanStr(info.description),
+            recipeType = schemType or infoType,
+            isEnchantingRecipe = (not isSecretVal(info.isEnchantingRecipe) and info.isEnchantingRecipe == true) or false,
+            alternateVerb = cleanStr(info.alternateVerb),
+            bop = isBop,
+            reagents = regs,
+          }
+        end
+      end
+    end
+  else
+    if type(GetTradeSkillInfo) ~= "function" then return nil end
+    local hasIcon = type(GetTradeSkillIcon) == "function"
+    local hasItemLink = type(GetTradeSkillItemLink) == "function"
+    local hasRecipeLink = type(GetTradeSkillRecipeLink) == "function"
+    local hasNumReg = type(GetTradeSkillNumReagents) == "function"
+    local hasRegInfo = type(GetTradeSkillReagentInfo) == "function"
+    local hasRegLink = type(GetTradeSkillReagentItemLink) == "function"
+    local curHeader = ""
+    for i = 1, rawCount do
+      local name, skillType, numAvail, _, altVerb = try(GetTradeSkillInfo, i)
+      name = cleanStr(name)
+      skillType = cleanStr(skillType)
+      if skillType == "header" or skillType == "subheader" then
+        curHeader = name
+      elseif name ~= "" then
+        local itemLink = hasItemLink and cleanStr(try(GetTradeSkillItemLink, i)) or ""
+        local recipeLink = hasRecipeLink and cleanStr(try(GetTradeSkillRecipeLink, i)) or ""
+        local icon = hasIcon and try(GetTradeSkillIcon, i) or nil
+        if isSecretVal(icon) then icon = nil end
+        local regs = {}
+        local nReg = hasNumReg and floor(num(try(GetTradeSkillNumReagents, i), 0)) or 0
+        for j = 1, nReg do
+          local rName, rTex, rCount, rHave
+          if hasRegInfo then rName, rTex, rCount, rHave = try(GetTradeSkillReagentInfo, i, j) end
+          local rLink = hasRegLink and cleanStr(try(GetTradeSkillReagentItemLink, i, j)) or ""
+          regs[#regs + 1] = {
+            index = j,
+            id = parseSnapItemId(rLink),
+            name = cleanStr(rName),
+            icon = (not isSecretVal(rTex)) and rTex or nil,
+            count = max(1, floor(num(rCount, 1))),
+            have = max(0, floor(num(rHave, 0))),
+            link = rLink,
+          }
+        end
+        entries[#entries + 1] = {
+          api = "classic",
+          index = i,
+          header = curHeader,
+          name = name,
+          skillType = skillType,
+          numAvailable = isSecretVal(numAvail) and nil or tonumber(numAvail),
+          alternateVerb = cleanStr(altVerb),
+          icon = icon,
+          itemLink = itemLink,
+          recipeLink = recipeLink,
+          itemID = parseSnapItemId(itemLink),
+          recipeID = parseSnapSpellId(recipeLink),
+          reagents = regs,
+        }
+      end
+    end
+  end
+
+  local snap = {
+    api = api,
+    prof = prof,
+    skill = skill,
+    maxSkill = maxSkill,
+    rawCount = rawCount,
+    fp = fp,
+    at = nowT,
+    isOther = isOther,
+    entries = entries,
+  }
+  if not isOther and rawCount > 0 then
+    BS._openScanSnap = snap
+  end
+  return snap
+end
+
+BS._savedProfCacheSig = BS._savedProfCacheSig or {}
+
 function BS.saveProfCache(profKey, recipes, skill, maxSkill)
   local k = type(profKey) == "string" and profKey:lower():gsub("^%s+", ""):gsub("%s+$", "") or ""
   if k == "" or type(recipes) ~= "table" or #recipes == 0 then return false end
   if isViewingOtherTradeskill() then return false end
   if type(FantasyForceCharDB) ~= "table" then FantasyForceCharDB = {} end
   if type(FantasyForceCharDB.profRecipeCache) ~= "table" then FantasyForceCharDB.profRecipeCache = {} end
+  local skN = max(0, floor(num(skill, 0)))
+  local mskN = max(0, floor(num(maxSkill, 0)))
+  local nRec = #recipes
+  local firstNm = type(recipes[1]) == "table" and cleanStr(recipes[1].name) or ""
+  local lastNm = type(recipes[nRec]) == "table" and cleanStr(recipes[nRec].name) or ""
+  local sig = tostring(nRec) .. ":" .. tostring(skN) .. ":" .. tostring(mskN) .. ":" .. firstNm .. ":" .. lastNm
+  local existing = FantasyForceCharDB.profRecipeCache[k]
+  if type(existing) == "table" and type(existing.recipes) == "table" and #existing.recipes == nRec
+    and existing.skill == skN and existing.maxSkill == mskN
+    and BS._savedProfCacheSig[k] == sig then
+    return true
+  end
   local out = {}
   for _, r in ipairs(recipes) do
     if type(r) == "table" then
@@ -5847,10 +6332,11 @@ function BS.saveProfCache(profKey, recipes, skill, maxSkill)
   if stamp <= 0 then stamp = num(try(GetTime), 0) end
   FantasyForceCharDB.profRecipeCache[k] = {
     recipes = out,
-    skill = max(0, floor(num(skill, 0))),
-    maxSkill = max(0, floor(num(maxSkill, 0))),
+    skill = skN,
+    maxSkill = mskN,
     updatedAt = stamp,
   }
+  BS._savedProfCacheSig[k] = sig
   return true
 end
 
@@ -6223,6 +6709,10 @@ local function refreshProfTabs(strip)
   if #have > 0 then table.insert(have, 1, { p = OVERVIEW_TAB, name = OVERVIEW_TAB.name }) end
   local sig = table.concat(sigParts, "|")
   if strip._lastTabSig == sig then
+    for _, tab in pairs(strip.tabs) do aimProfTab(tab) end
+    if strip.frame then
+      try(strip.frame.SetClampRectInsets, strip.frame, 0, #have > 0 and BS.PROF_TAB_SIZE - strip.offsetX or 0, 0, 0)
+    end
     return true
   end
   strip._lastTabSig = sig
@@ -6246,7 +6736,9 @@ local function refreshProfTabs(strip)
   paintProfTabs(strip, false)
   -- the tabs are kept on the screen with their window
   try(f.SetClampRectInsets, f, 0, #have > 0 and BS.PROF_TAB_SIZE - strip.offsetX or 0, 0, 0)
-  BS.syncSecureOverlays(f)
+  if isFrameVisible(f) then
+    BS.syncSecureOverlays(f)
+  end
   return true
 end
 
@@ -6362,7 +6854,7 @@ function BS.placeProfWindow(frame, fromFrame, legacyKey)
     pcall(frame.ClearAllPoints, frame)
     pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "BOTTOMLEFT", pos.rightWallX / s - fw + ox, pos.tabTopY / s - sy)
     BS.snapFrame(frame)
-    if not secInLockdown() and BS.syncSecureOverlays then pcall(BS.syncSecureOverlays, frame) end
+    if isFrameVisible(frame) and not secInLockdown() and BS.syncSecureOverlays then pcall(BS.syncSecureOverlays, frame) end
     return true
   end
   local leg = readLegacyProfPos(legacyKey)
@@ -6371,7 +6863,7 @@ function BS.placeProfWindow(frame, fromFrame, legacyKey)
     pcall(frame.SetPoint, frame, leg.point, UIParent, leg.relPoint or leg.point, num(leg.x, 0), num(leg.y, 0))
     BS.snapFrame(frame)
     BS.saveProfPos(frame)
-    if not secInLockdown() and BS.syncSecureOverlays then pcall(BS.syncSecureOverlays, frame) end
+    if isFrameVisible(frame) and not secInLockdown() and BS.syncSecureOverlays then pcall(BS.syncSecureOverlays, frame) end
     return true
   end
   local uiW = num(try(UIParent and UIParent.GetWidth, UIParent), 0)
@@ -6386,7 +6878,7 @@ function BS.placeProfWindow(frame, fromFrame, legacyKey)
     pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "BOTTOMLEFT", rightWallX / s - fw + ox, tabTopY / s - sy)
     BS.snapFrame(frame)
     BS.saveProfPos(frame)
-    if not secInLockdown() and BS.syncSecureOverlays then pcall(BS.syncSecureOverlays, frame) end
+    if isFrameVisible(frame) and not secInLockdown() and BS.syncSecureOverlays then pcall(BS.syncSecureOverlays, frame) end
     return true
   end
   pcall(frame.ClearAllPoints, frame)
@@ -6409,7 +6901,7 @@ function BS.attachProfTabs(frame, activeKey, opts)
     function strip:Refresh() self._lastTabSig = nil; return refreshProfTabs(self) end
     frame._ffProfTabs = strip
     profStrips[#profStrips + 1] = strip
-    pcall(frame.HookScript, frame, "OnShow", function() strip._lastTabSig = nil; refreshProfTabs(strip) end)
+    pcall(frame.HookScript, frame, "OnShow", function() refreshProfTabs(strip) end)
   end
   strip.active = activeKey
   if isNew then BS.placeProfWindow(frame, nil, opts.legacyPosKey) end
@@ -6420,10 +6912,15 @@ end
 local profTabEvents = x.newFrame("Frame")
 if profTabEvents then
   for _, ev in ipairs({ "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-    "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "TRADE_SKILL_SHOW", "CRAFT_SHOW" }) do
+    "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "TRADE_SKILL_SHOW", "CRAFT_SHOW",
+    "TRADE_SKILL_CLOSE", "CRAFT_CLOSE", "NEW_RECIPE_LEARNED", "EQUIPMENT_SETS_CHANGED", "PLAYER_TALENT_UPDATE" }) do
     pcall(profTabEvents.RegisterEvent, profTabEvents, ev)
   end
   profTabEvents:SetScript("OnEvent", function(_, event)
+    if event == "TRADE_SKILL_CLOSE" or event == "CRAFT_CLOSE" or event == "NEW_RECIPE_LEARNED" then
+      BS.invalidateOpenProfSnapshot()
+      return
+    end
     for _, strip in ipairs(profStrips) do
       if event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" then
         -- The one clicked has opened. A window only closes itself for its own kind of session (a trade skill's, or
@@ -6435,6 +6932,9 @@ if profTabEvents then
             if isFrameVisible(strip.frame) and not secInLockdown() then pcall(strip.close) end
           end)
         end
+      elseif event == "EQUIPMENT_SETS_CHANGED" or event == "PLAYER_TALENT_UPDATE" then
+        strip._lastTabSig = nil
+        if isFrameVisible(strip.frame) then refreshProfTabs(strip) end
       elseif isFrameVisible(strip.frame) then -- (one that isn't is refreshed as it opens)
         if event == "PLAYER_REGEN_DISABLED" then
           paintProfTabs(strip, true)
@@ -6443,6 +6943,8 @@ if profTabEvents then
         else
           paintProfTabs(strip, false)
         end
+      elseif event == "SKILL_LINES_CHANGED" or event == "SPELLS_CHANGED" or event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+        strip._lastTabSig = nil
       end
     end
   end)

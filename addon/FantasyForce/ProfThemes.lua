@@ -1051,10 +1051,10 @@ local function drawSkill(card, rank, most, name)
   end
 end
 
-local function readSkill(def)
+local function readSkill(def, skillSnap)
   if def.norank then return nil end
   local spec = BS.profTabSpec(def.key)
-  return BS.skillRank(def.name, def.spell or (spec and spec.spell), def.line)
+  return BS.skillRank(def.name, def.spell or (spec and spec.spell), def.line, skillSnap)
 end
 
 -- Whether the character has it: its skill, else a spell of its own (a client whose list is silent).
@@ -1143,10 +1143,11 @@ end
 function O.refresh()
   local w = O.window
   if not (w and w.frame:IsShown()) then return false end
+  local skillSnap = BS.skillRankSnapshot and BS.skillRankSnapshot() or nil
   if inCombat() then
     w.dirty = true
     for _, card in pairs(O.cards) do
-      if card:IsShown() and card.known then drawSkill(card, readSkill(card.def)) end
+      if card:IsShown() and card.known then drawSkill(card, readSkill(card.def, skillSnap)) end
     end
     paintActs(true)
     return false
@@ -1156,7 +1157,7 @@ function O.refresh()
     { id = "class", title = "Class Professions", list = {}, entries = {} } }
   local sigParts = { (BS.isPlayerDead and BS.isPlayerDead()) and "D" or "A" }
   local function add(sec, def, always)
-    local rank, most, name = readSkill(def)
+    local rank, most, name = readSkill(def, skillSnap)
     local has = known(def, rank)
     if has or always then
       local aSig = ""
@@ -1565,7 +1566,6 @@ end
 -- quiet: another window is taking its place, with a sound of its own.
 function O.close(quiet)
   if not O.isOpen() then return false end
-  O.window._lastRefreshSig = nil
   O.window.frame:Hide()
   if not quiet then BS.playPanelSound("overview", false) end
   return true

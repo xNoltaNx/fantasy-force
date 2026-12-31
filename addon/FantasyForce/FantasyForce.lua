@@ -685,36 +685,94 @@ local function readCraftsClassic()
   return out
 end
 
+local function recipesFromSnapshot(snap)
+  if type(snap) ~= "table" or type(snap.entries) ~= "table" or #snap.entries == 0 then return nil end
+  local out = {}
+  local isMod = (snap.api == "modern")
+  for _, e in ipairs(snap.entries) do
+    if str(e.name) ~= "" and (not isMod or e.learned) then
+      local regs
+      if type(e.reagents) == "table" and #e.reagents > 0 then
+        local ro = {}
+        for _, rg in ipairs(e.reagents) do
+          if isMod then
+            if rg.id and (rg.reagentType == nil or rg.reagentType == 1) then
+              ro[#ro + 1] = { item = rg.id, count = num(rg.count, 1) }
+            end
+          elseif rg.id or str(rg.name) ~= "" then
+            ro[#ro + 1] = { item = rg.id, count = num(rg.count, 1), name = str(rg.name) ~= "" and rg.name or nil }
+          end
+        end
+        if #ro > 0 then regs = ro end
+      end
+      out[#out + 1] = {
+        name = e.name,
+        id = e.recipeID,
+        item = e.itemID,
+        reagents = regs,
+      }
+    end
+  end
+  return out
+end
+
 local function recordRecipes(event)
   pcall(function()
     if viewingSomeoneElse() then return end -- a linked or guild recipe list isn't this character's
     local db = initDB()
-    local rec = db.characters[readName()]
+    local charName = readName()
+    local rec = db.characters[charName]
     if type(rec) ~= "table" then return end
+    if event == "NEW_RECIPE_LEARNED" then
+      ns._lastRecByProf = {}
+      if ns.btnSkin and ns.btnSkin.invalidateOpenProfSnapshot then ns.btnSkin.invalidateOpenProfSnapshot() end
+    end
     local isCraft = (event == "CRAFT_SHOW" or event == "CRAFT_UPDATE")
     local prof = isCraft and str((try(GetCraftDisplaySkillLine))) or tradeSkillName()
     if prof == "" then return end
-    local rawCount = 0
-    if isCraft and type(GetNumCrafts) == "function" then
+    local BS = ns.btnSkin
+    local isMod = (not isCraft) and (type(C_TradeSkillUI) == "table" and type(C_TradeSkillUI.GetAllRecipeIDs) == "function")
+    local api = isCraft and "craft" or (isMod and "modern" or "classic")
+    local rawCount, ids = 0, nil
+    if BS and type(BS.rawProfCount) == "function" then
+      rawCount, ids = BS.rawProfCount(api)
+    elseif isCraft and type(GetNumCrafts) == "function" then
       rawCount = num(try(GetNumCrafts), 0)
     elseif not isCraft and type(GetNumTradeSkills) == "function" then
       rawCount = num(try(GetNumTradeSkills), 0)
     end
     local nowT = (type(GetTime) == "function" and tonumber(try(GetTime))) or 0
-    local prev = ns._lastRecScan
-    local isUpdateEvt = (event == "CRAFT_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE")
-    if event ~= "NEW_RECIPE_LEARNED" and rawCount > 0 and prev and prof == prev.prof
-      and rawCount == prev.count and (isUpdateEvt or (prev.at and (nowT - prev.at) <= 0.35)) then
+    ns._lastRecByProf = ns._lastRecByProf or {}
+    local prev = ns._lastRecByProf[prof]
+    local hasExisting = type(rec.recipes) == "table" and type(rec.recipes[prof]) == "table" and #rec.recipes[prof] > 0
+    if (event == "TRADE_SKILL_UPDATE" or event == "CRAFT_UPDATE") and rawCount > 0 and hasExisting and prev
+      and prev.char == charName and prev.api == api and prev.count == rawCount then
+      return
+    end
+    local fp = (BS and type(BS.profFingerprint) == "function") and BS.profFingerprint(api, prof, rawCount, ids) or ""
+    if event ~= "NEW_RECIPE_LEARNED" and rawCount > 0 and hasExisting and prev
+      and prev.char == charName and prev.api == api and prev.count == rawCount and prev.fp == fp then
       return
     end
     local list
-    if isCraft then
-      list = readCraftsClassic()
-    else
-      list = readRecipesModern()
-      if type(list) ~= "table" or #list == 0 then list = readRecipesClassic() end
+    if BS and type(BS.readOpenProfSnapshot) == "function" then
+      local snap = BS.readOpenProfSnapshot({ isCraft = isCraft, api = api, prof = prof, force = (event == "NEW_RECIPE_LEARNED") })
+      list = recipesFromSnapshot(snap)
+      if (type(list) ~= "table" or #list == 0) and isMod and type(GetNumTradeSkills) == "function" then
+        local cSnap = BS.readOpenProfSnapshot({ isCraft = false, api = "classic", prof = prof, force = (event == "NEW_RECIPE_LEARNED") })
+        list = recipesFromSnapshot(cSnap)
+      end
+    end
+    if type(list) ~= "table" or #list == 0 then
+      if isCraft then
+        list = readCraftsClassic()
+      else
+        list = readRecipesModern()
+        if type(list) ~= "table" or #list == 0 then list = readRecipesClassic() end
+      end
     end
     if type(list) ~= "table" or #list == 0 then return end
+    ns._lastRecByProf[prof] = { char = charName, api = api, count = (rawCount > 0 and rawCount or #list), fp = fp, at = nowT }
     ns._lastRecScan = { prof = prof, count = (rawCount > 0 and rawCount or #list), at = nowT }
     if type(rec.recipes) ~= "table" then rec.recipes = {} end
     rec.recipes[prof] = list
