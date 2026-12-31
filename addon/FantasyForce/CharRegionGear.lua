@@ -573,6 +573,18 @@ local TARGET_CREATURE_MAP = {
   mechanical = "mechanical",
 }
 
+local function nowTime()
+  return type(GetTime) == "function" and tonumber(try(GetTime)) or 0
+end
+
+local function inCombatNow()
+  local lk = type(InCombatLockdown) == "function" and try(InCombatLockdown) or false
+  if not isSec(lk) and lk then return true end
+  local af = type(UnitAffectingCombat) == "function" and try(UnitAffectingCombat, "player") or false
+  if not isSec(af) and af then return true end
+  return false
+end
+
 local function currentHostileTargetCreature()
   if type(UnitExists) ~= "function" or type(UnitCanAttack) ~= "function" or type(UnitCreatureType) ~= "function" then
     return nil, false
@@ -641,12 +653,14 @@ function RG.currentLocation()
   if resting or (RG._targetZone and RG._targetZone ~= zKey) then
     RG._targetCreature, RG._targetZone = nil, nil
   end
-  local tgtC, isHostile = currentHostileTargetCreature()
-  if isHostile then
-    if tgtC then
-      RG._targetCreature, RG._targetZone = tgtC, zKey
-    else
-      RG._targetCreature, RG._targetZone = nil, nil
+  if not inCombatNow() then
+    local tgtC, isHostile = currentHostileTargetCreature()
+    if isHostile then
+      if tgtC then
+        RG._targetCreature, RG._targetZone = tgtC, zKey
+      else
+        RG._targetCreature, RG._targetZone = nil, nil
+      end
     end
   end
   if RG._targetCreature and not resting then addCreature(RG._targetCreature) end
@@ -1137,15 +1151,38 @@ local function findBagItem(itemID, wantSig)
   return fbBag, fbSlot
 end
 
+local function isInvSlotLocked(slot)
+  if type(IsInventoryItemLocked) ~= "function" then return false end
+  local v = try(IsInventoryItemLocked, slot)
+  return (not isSec(v)) and v and true or false
+end
+
+local function isBagSlotLocked(bag, bs)
+  if type(C_Container) == "table" and type(C_Container.GetContainerItemInfo) == "function" then
+    local info = try(C_Container.GetContainerItemInfo, bag, bs)
+    if type(info) == "table" and not isSec(info) and not isSec(info.isLocked) then
+      return info.isLocked and true or false
+    end
+  elseif type(GetContainerItemInfo) == "function" then
+    local _, _, locked = try(GetContainerItemInfo, bag, bs)
+    if not isSec(locked) then return locked and true or false end
+  end
+  return false
+end
+
 local function equipToSlot(slot, itemID, wantSig)
-  if not slot or not itemID or itemID <= 0 then return false end
+  if not slot or not itemID or itemID <= 0 then return false, nil, false end
   local curId, curSig = wornItem(slot), wornSig(slot)
   if curId == itemID and (not wantSig or not curSig or curSig == wantSig) then
-    return true
+    return true, curSig, false
   end
+  if isInvSlotLocked(slot) then return false, nil, false end
   local bag, bs = findBagItem(itemID, wantSig)
+  if bag == nil or bs == nil then return false, nil, false end
+  if isBagSlotLocked(bag, bs) then return false, nil, false end
+  local newSig = linkSig(bagLink(bag, bs)) or (tostring(itemID) .. ":0")
   local pickupBag = (type(C_Container) == "table" and C_Container.PickupContainerItem) or PickupContainerItem
-  if bag ~= nil and bs ~= nil and type(pickupBag) == "function" then
+  if type(pickupBag) == "function" then
     try(ClearCursor)
     try(pickupBag, bag, bs)
     if type(EquipCursorItem) == "function" then
@@ -1154,21 +1191,23 @@ local function equipToSlot(slot, itemID, wantSig)
       try(PickupInventoryItem, slot)
     end
     try(ClearCursor)
-    return wornItem(slot) == itemID
+    return true, newSig, true
   end
   if type(EquipItemByName) == "function" then
     try(EquipItemByName, itemID, slot)
-    return wornItem(slot) == itemID
+    return true, newSig, true
   end
-  return false
+  return false, nil, false
 end
 
 local function unequipSlot(slot)
-  if wornItem(slot) == 0 then return true end
+  if wornItem(slot) == 0 then return true, false end
+  if isInvSlotLocked(slot) then return false, false end
   if type(C.takeOff) == "function" then
     pcall(C.takeOff, { data = { slot = slot, item = true } })
+    return true, true
   end
-  return wornItem(slot) == 0
+  return wornItem(slot) == 0, false
 end
 
 local function isCombatEquipmentSet(set)
@@ -1255,13 +1294,20 @@ local function slotsForRule(rule)
   return fits
 end
 
+local SWAP_INFLIGHT_GRACE = 1.5
+
 local function stillPut(slot, sw)
   if type(sw) ~= "table" then return false end
   local curId = wornItem(slot)
-  if curId ~= sw.putId then return false end
-  local curSig = wornSig(slot)
-  if sw.putSig and curSig and curSig ~= sw.putSig then return false end
-  return true
+  if curId == sw.putId then
+    local curSig = wornSig(slot)
+    if sw.putSig and curSig and curSig ~= sw.putSig then return false end
+    return true
+  end
+  if sw.at and curId == sw.prevId and (nowTime() - sw.at) < SWAP_INFLIGHT_GRACE then
+    return true
+  end
+  return false
 end
 
 -- Returns currently verified active swaps ({ [slot] = swapRec }).
@@ -1482,18 +1528,23 @@ function RG.evaluate(reason)
             hadName = "Empty slot"
           end
         end
-        if equipToSlot(slot, r.itemID) then
+        local prevWorn = wornItem(slot) or 0
+        local okEq, newSig = equipToSlot(slot, r.itemID)
+        if okEq then
+          local settled = wornItem(slot) == r.itemID
           local m = itemMeta(r.itemID)
           d.swap[slot] = {
             putId = r.itemID,
-            putSig = wornSig(slot) or (tostring(r.itemID) .. ":0"),
+            putSig = (settled and wornSig(slot)) or newSig or (tostring(r.itemID) .. ":0"),
             putName = r.name,
             hadId = hadId,
             hadSig = hadSig,
             hadName = hadName,
+            prevId = prevWorn,
             ruleId = r.id,
             regionLabel = w.regionLabel,
             regionKey = w.regionKey,
+            at = (not settled) and nowTime() or nil,
           }
           equipped[#equipped + 1] = {
             slot = slot,
@@ -1514,18 +1565,20 @@ function RG.evaluate(reason)
   if C.frame and C.frame:IsVisible() and C.refreshSoon then pcall(C.refreshSoon) end
   syncUI()
   if #equipped > 0 then
+    RG._lastSwap = { reason = tostring(reason or "?"), kind = "equip", name = equipped[1].name, at = nowTime() }
     local pending = RG._pendingSetBanner
     RG._pendingSetBanner = nil
     local bInfo = { kind = "equip", items = equipped }
     if pending and pending.name and pending.name ~= "" then
       bInfo.setName = pending.name
       bInfo.setColor = pending.accentCol
-      local t = type(GetTime) == "function" and tonumber(try(GetTime)) or 0
+      local t = nowTime()
       RG._lastSetBannerKey = pending.dedupeKey
       RG._lastSetBannerAt = t
     end
     RG.showBanner(bInfo)
   elseif #reverted > 0 then
+    RG._lastSwap = { reason = tostring(reason or "?"), kind = "revert", name = reverted[1].name, at = nowTime() }
     RG.showBanner({ kind = "revert", items = reverted })
   end
   checkDiscoveryToast(loc)
@@ -3496,6 +3549,17 @@ function RG.command(rest)
     RG.evaluate("slash-scan")
     return "Region Gear: scanned bags (" .. tostring(#inv.detected) .. " region items detected, "
       .. tostring(RG.activeCount()) .. " active)."
+  elseif arg == "debug" or arg == "status" then
+    local loc = RG.currentLocation()
+    local d = RG.db()
+    local ls = RG._lastSwap
+    local lastTxt = ls and (ls.kind .. ":" .. tostring(ls.name or "?") .. "@" .. tostring(ls.reason or "?")) or "none"
+    return "Region debug: on=" .. tostring(d.enabled)
+      .. " pending=" .. tostring(RG.pending == true)
+      .. " zone=" .. (loc.zone ~= "" and loc.zone or "?")
+      .. " target=" .. tostring(RG._targetCreature or "none")
+      .. " active=" .. tostring(RG.activeCount())
+      .. " lastSwap=" .. lastTxt
   elseif arg == "unignore" then
     RG.db().ignored = {}
     RG._toastDismissed = {}
@@ -3634,12 +3698,28 @@ if RG.watch then
     end
     if ev == "BAG_UPDATE_DELAYED" or ev == "PLAYER_EQUIPMENT_CHANGED" then
       RG._bagRev = RG._bagRev + 1
+      if ev == "PLAYER_EQUIPMENT_CHANGED" then
+        local d = RG.db()
+        for slot, sw in pairs(d.swap) do
+          local s = tonumber(slot)
+          if s and type(sw) == "table" and sw.at and wornItem(s) == sw.putId then
+            sw.at = nil
+          end
+        end
+      end
       if not RG._swapping then
         pcall(C.paintRegionBadges)
         pcall(C.syncRegionButton)
         pcall(C.drawRegionDrawer)
         pcall(RG.refreshBagIcons)
       end
+      return
+    end
+    if ev == "PLAYER_TARGET_CHANGED" then
+      if inCombatNow() or (type(C.swapBlock) == "function" and C.swapBlock() ~= nil) then
+        return
+      end
+      pcall(RG.evaluate, ev)
       return
     end
     if ev == "PLAYER_LOGIN" then

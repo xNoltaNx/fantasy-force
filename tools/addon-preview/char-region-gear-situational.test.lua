@@ -240,14 +240,18 @@ do
   c.fire("PLAYER_TARGET_CHANGED")
   run(0.2)
   check(c.wears(F2) == 2009, "5: targeting a hostile Humanoid reverts Dragonkin ring")
-  -- Targeting an Undead mob in combat yields cleanly without blocked call
+  -- Targeting an Undead mob in combat yields cleanly without blocked call or surprise post-combat swap
   FakeGame.enterCombat(c)
   c.target = { hostile = true, ctype = "Undead" }
   c.fire("PLAYER_TARGET_CHANGED")
   check(c.wears(T2) == 2004, "5: no swap in combat on target change")
   FakeGame.leaveCombat(c)
   run(0.5)
-  check(c.wears(T2) == 19812, "5: deferred target Undead swap applies cleanly once combat ends")
+  check(c.wears(T2) == 2004, "5: leaving combat does not surprise-swap from mid-fight target")
+  -- Targeting a living hostile Undead out of combat (pre-pull) equips immediately
+  c.fire("PLAYER_TARGET_CHANGED")
+  run(0.2)
+  check(c.wears(T2) == 19812, "5: out-of-combat target Undead swap applies cleanly before pull")
   -- Zoning back to Orgrimmar clears target creature and reverts
   c.target = nil
   c.travel("Orgrimmar", "", "none")
