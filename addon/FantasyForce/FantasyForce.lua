@@ -7546,7 +7546,7 @@ end
 
 -- The page's sections, each a charcoal panel of its own under the one before (so one that opens its More moves the
 -- rest down), with two columns of controls. Roleplay and Force Favors share the last row, each half across.
-panel.SECTION_H = { character = 130, chat = 102, roleplay = 108, favors = 108, more = 24 }
+panel.SECTION_H = { character = 154, chat = 102, roleplay = 108, favors = 108, more = 24 }
 function panel.makeOptions(page)
   local o, LEFT, RIGHT = {}, 12, 376
   panel.options = o
@@ -7615,11 +7615,11 @@ function panel.makeOptions(page)
   if ns.bankView then
     o.bankReplace = check(s, LEFT + 148, -58, "Replace in-game bank UI", function(on) ns.bankView.setReplacesBank(on) end,
       "Replaces Blizzard's Guild Bank and (for the bank alt) Bank windows with FantasyForce's sorted view out of combat. Off: shows Blizzard's window.")
-    o.bankView = check(s, RIGHT + 22, -130, "Open the Guild Bank view at the bank", function(on) ns.bankView.setOpensAtBank(on) end,
+    o.bankView = check(s, RIGHT + 22, -154, "Open the Guild Bank view at the bank", function(on) ns.bankView.setOpensAtBank(on) end,
       "At the bank, FantasyForce's sorted Guild Bank view opens automatically. Off: only Blizzard's bank window.")
   end
   if ns.bankSort then
-    o.sortOnOpen = check(s, RIGHT + 22, ns.bankView and -154 or -130, "Sort the bank when I open it",
+    o.sortOnOpen = check(s, RIGHT + 22, ns.bankView and -178 or -154, "Sort the bank when I open it",
       function(on) ns.bankSort.setSortsOnOpen(on) end,
       "Each time you open the bank, its things and your bags go into the guild bank's order.")
   end
@@ -7645,6 +7645,13 @@ function panel.makeOptions(page)
       for _, k in ipairs(ns.profStudio.keys()) do ns.profStudio.setReplaces(k, on) end
     end
   end, "Replaces Blizzard's Alchemy, Enchanting, Engineering, Blacksmithing, Tailoring, Leatherworking, Smelting, and Poisons windows out of combat. Individual toggles: /ff <prof> on|off or Blizzard UI button.")
+  o.noMountInInstance = check(s, LEFT, -130, "Skip mounted set in dungeons / raids", function(on)
+    if ns.char and type(ns.char.setSkipMountSetInInstances) == "function" then
+      ns.char.setSkipMountSetInInstances(on)
+    else
+      if on then initDB().skipMountSetInInstances = nil else initDB().skipMountSetInInstances = false end
+    end
+  end, "Keep your combat gear on when mounting inside 5-player dungeons and raids (still swaps in the open world and battlegrounds).")
   o.moreCharacter = more(s)
   if ns.combatJuice then
     o.combatJuice = ui.stockButton(s, 20)
@@ -7667,9 +7674,9 @@ function panel.makeOptions(page)
       ui.tip(o.autoPots, "Auto-Potions (/ff pots)", "Macros that use the best healing, mana, bandage, food and utility items you carry.")
     end
   end
-  o.lootLabel = line(s, LEFT, -134, 70)
+  o.lootLabel = line(s, LEFT, -158, 70)
   o.lootLabel:SetText("Raid loot")
-  o.loot = ui.choiceRow(s, 86, -130, { { "rare", "Rare+", "Record rare (blue) raid loot and better." },
+  o.loot = ui.choiceRow(s, 86, -154, { { "rare", "Rare+", "Record rare (blue) raid loot and better." },
     { "epic", "Epic", "Record epic (purple) raid loot and better." } }, function(v) cmd.loot(v == "rare") end)
 
   s = section("chat", "Chat")
@@ -7832,8 +7839,9 @@ function panel.layoutOptions(width)
     place(o.cookingReplace, cs, LEFT - 4, -106)
     place(o.firstAidReplace, cs, LEFT + floor((RIGHT - LEFT) * 0.48) - 4, -106)
     place(o.profReplace, cs, RIGHT - 4, -106)
-    place(o.bankView, cs, RIGHT + 18, -130)
-    place(o.sortOnOpen, cs, RIGHT + 18, o.bankView and -154 or -130)
+    place(o.noMountInInstance, cs, LEFT - 4, -130)
+    place(o.bankView, cs, RIGHT + 18, -154)
+    place(o.sortOnOpen, cs, RIGHT + 18, o.bankView and -178 or -154)
   end
   local chs = o.chatSection
   if chs then
@@ -7913,6 +7921,7 @@ function panel.refreshOptions()
   for _, r in ipairs(Sync and Sync.rolesFor(db.characters[me]) or {}) do roles[r] = true end
   for role, b in pairs(o.roles) do ui.setToggle(b, roles[role], false) end
   setChecked(o.minimap, not (type(db.minimap) == "table" and db.minimap.hide))
+  setChecked(o.noMountInInstance, db.skipMountSetInInstances ~= false)
   if o.charKey and ns.char and type(ns.char.drawKeys) == "function" then pcall(ns.char.drawKeys) end
   local moreChar = o.moreCharacter and o.moreCharacter.open
   local H = panel.SECTION_H

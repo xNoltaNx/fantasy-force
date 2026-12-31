@@ -2323,6 +2323,25 @@ function C.setMountedSet(id, name)
   return C.mountedSet()
 end
 
+local function inDungeonOrRaid()
+  if type(IsInInstance) ~= "function" then return false end
+  local inInst, instType = try(IsInInstance)
+  if C.secret(inInst) or C.secret(instType) then return false end
+  if not inInst then return false end
+  return instType == "party" or instType == "raid"
+end
+
+-- Skip automatic mounted gear set swaps inside 5-player dungeons and raids (default ON).
+function C.skipMountSetInInstances()
+  return not (type(FantasyForceDB) == "table" and FantasyForceDB.skipMountSetInInstances == false)
+end
+function C.setSkipMountSetInInstances(on)
+  if type(FantasyForceDB) ~= "table" then FantasyForceDB = {} end
+  if on then FantasyForceDB.skipMountSetInInstances = nil else FantasyForceDB.skipMountSetInInstances = false end
+  if ff.panel and type(ff.panel.refreshOptions) == "function" then pcall(ff.panel.refreshOptions) end
+  return C.skipMountSetInInstances()
+end
+
 local function mountSwap()
   local r = type(FantasyForceCharDB) == "table" and FantasyForceCharDB.mountedSwap
   return type(r) == "table" and type(r.items) == "table" and type(r.gear) == "table" and r or nil
@@ -2615,6 +2634,7 @@ function C.syncMount(ev, fromTimer)
   end
   if on then
     mountWant = false
+    if C.skipMountSetInInstances() and inDungeonOrRaid() then return end
     if r then r.restoring, r.tries = nil, nil end
     wearMounted()
   elseif r then
@@ -2636,6 +2656,8 @@ end
 
 ff.mountedSet = function() return C.mountedSet() end
 ff.setMountedSet = function(id, name) return C.setMountedSet(id, name) end
+ff.skipMountSetInInstances = function() return C.skipMountSetInInstances() end
+ff.setSkipMountSetInInstances = function(on) return C.setSkipMountSetInInstances(on) end
 ff.mountSwapped = function() return C.mountSwapped() end
 ff.isMountSwap = function(id) return C.isMountSwap(id) end
 ff.takeMountSwap = function() return C.takeMountSwap() end
@@ -2733,6 +2755,8 @@ function C.mountCommand(rest)
       .. " block=" .. tostring(mountSwapBlock())
       .. " tries=" .. tostring(r and r.tries or 0)
       .. " left=" .. tostring(leftN)
+      .. " skipInst=" .. tostring(C.skipMountSetInInstances())
+      .. " inInst=" .. tostring(inDungeonOrRaid())
   end
   local yours = #names > 0 and (" Your sets: " .. table.concat(names, ", ") .. ".") or " You have no equipment sets yet."
   if low ~= "" then return "No equipment set called " .. name .. "." .. yours end
