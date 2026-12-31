@@ -2353,14 +2353,27 @@ local function dropSwap(keepId)
   mountAttemptAt, mountWearAt, mountWearSettled = nil, nil, false
 end
 
-local function swapDone(r)
+local function swapDone(r, restoredSid, silent)
   dropSwap(r and r.prior and r.prior.id or nil)
   if r.last ~= nil then C.lastSet = r.last end
   pcall(C.recordCombatState)
   if ns.fishingMode and type(ns.fishingMode.recordCombatState) == "function" then pcall(ns.fishingMode.recordCombatState) end
   C.drawSetsSoon()
-  if ns.regionGear and type(ns.regionGear.onContextChanged) == "function" then
-    pcall(ns.regionGear.onContextChanged, "dismount")
+  local rg = ns.regionGear
+  if not silent and rg and type(rg.queueSetBanner) == "function" then
+    local prior = r and r.prior or nil
+    pcall(rg.queueSetBanner, {
+      id = restoredSid or (prior and prior.id) or nil,
+      name = prior and prior.name or nil,
+      icon = prior and prior.icon or nil,
+      reason = "dismount",
+    })
+  end
+  if rg and type(rg.onContextChanged) == "function" then
+    pcall(rg.onContextChanged, "dismount")
+  end
+  if not silent and rg and type(rg.flushSetBanner) == "function" then
+    pcall(rg.flushSetBanner)
   end
 end
 
@@ -2379,7 +2392,7 @@ function C.mountPicked(id)
   if new[16] ~= nil or new[17] ~= nil then new[16], new[17] = new[16] or 0, new[17] or 0 end
   for slot in pairs(new) do r.items[slot] = nil end
   r.prior, r.last = nil, nil
-  if next(r.items) == nil then swapDone(r) end
+  if next(r.items) == nil then swapDone(r, nil, true) end
 end
 
 -- For Fishing Mode, started from the saddle: the gear to go back to after it, { set (nil unless it gives every slot
@@ -4328,8 +4341,10 @@ if C.sheetWatch then
       local sid = (not C.secret(b)) and tonumber(b) or nil
       C.swapOn = nil
       local r = mountSwap()
+      local mountedFinished = false
       if r and sid ~= nil and sid == r.id then
         mountWearSettled = true
+        mountedFinished = true
         if told(IsMounted) == false then
           pcall(C.syncMount, ev)
         end
@@ -4337,14 +4352,27 @@ if C.sheetWatch then
       r = mountSwap()
       if r and r.restoring and C.isMountSwap(sid) and select(2, toRestore(r)) == 0 then
         if sid then C.lastSet = sid end
-        swapDone(r)
+        swapDone(r, sid)
       else
+        local rg = ns.regionGear
+        if mountedFinished and r and sid ~= nil and sid == r.id then
+          if rg and type(rg.showSetBanner) == "function" then
+            pcall(rg.showSetBanner, { id = sid, reason = "mount" })
+          end
+        end
         C.mountPicked(sid)
         if sid then C.chooseSet(sid) end
         C.recordCombatState()
         if sid and not inFight() then closeOtherProfUIs(C.setProfession(sid)) end
         if ns.regionGear and type(ns.regionGear.onSetChanged) == "function" then
-          pcall(ns.regionGear.onSetChanged, sid)
+          local wantBanner = sid ~= nil and not C.isMountSwap(sid)
+          if wantBanner and type(rg.queueSetBanner) == "function" then
+            pcall(rg.queueSetBanner, { id = sid, reason = "equip" })
+          end
+          pcall(rg.onSetChanged, sid)
+          if wantBanner and type(rg.flushSetBanner) == "function" then
+            pcall(rg.flushSetBanner)
+          end
         end
       end
     end

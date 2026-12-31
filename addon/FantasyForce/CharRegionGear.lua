@@ -1514,7 +1514,17 @@ function RG.evaluate(reason)
   if C.frame and C.frame:IsVisible() and C.refreshSoon then pcall(C.refreshSoon) end
   syncUI()
   if #equipped > 0 then
-    RG.showBanner({ kind = "equip", items = equipped })
+    local pending = RG._pendingSetBanner
+    RG._pendingSetBanner = nil
+    local bInfo = { kind = "equip", items = equipped }
+    if pending and pending.name and pending.name ~= "" then
+      bInfo.setName = pending.name
+      bInfo.setColor = pending.accentCol
+      local t = type(GetTime) == "function" and tonumber(try(GetTime)) or 0
+      RG._lastSetBannerKey = pending.dedupeKey
+      RG._lastSetBannerAt = t
+    end
+    RG.showBanner(bInfo)
   elseif #reverted > 0 then
     RG.showBanner({ kind = "revert", items = reverted })
   end
@@ -1604,6 +1614,14 @@ function RG.openSettings()
   if type(C.open) == "function" then pcall(C.open) end
   if type(C.setColumn) == "function" then pcall(C.setColumn, "sets") end
   if type(C.openRegionDrawer) == "function" then pcall(C.openRegionDrawer) end
+end
+
+function RG.openSets()
+  RG.hideBanner()
+  RG.hideToast()
+  if type(C.open) == "function" then pcall(C.open) end
+  if type(C.setColumn) == "function" then pcall(C.setColumn, "sets") end
+  if type(C.closeRegionDrawer) == "function" then pcall(C.closeRegionDrawer) end
 end
 
 local function setBannerFade(t, c, a, way)
@@ -1874,6 +1892,48 @@ function RG.hideToast()
 end
 
 -- ------------------------------------------------------- zone-style swap banner --
+local SET_BANNER_COLORS = {
+  combat   = { 0.96, 0.78, 0.34, hex = "f5c754" },
+  mount    = { 0.94, 0.72, 0.34, hex = "f0b857" },
+  fishing  = RG.REGION_COLORS.water,
+  prof     = { 0.92, 0.64, 0.34, hex = "eba357" },
+  dismount = RG.REGION_COLORS.revert,
+}
+
+local PROF_DISPLAY = {
+  fishing        = "Fishing",
+  cooking        = "Cooking",
+  firstaid       = "First Aid",
+  alchemy        = "Alchemy",
+  enchanting     = "Enchanting",
+  engineering    = "Engineering",
+  blacksmithing  = "Blacksmithing",
+  tailoring      = "Tailoring",
+  leatherworking = "Leatherworking",
+  smelting       = "Smelting",
+}
+
+local function formatSetHeadline(name, hex)
+  local clean = trim(name)
+  if clean == "" then return "|cff" .. hex .. "Gear Set|r" end
+  local low = clean:lower()
+  if low:match("%f[%a]gear$") or low:match("%f[%a]set$") then
+    return "|cff" .. hex .. clean .. "|r"
+  end
+  return "|cff" .. hex .. clean .. "|r |cfff2e8d5Gear|r"
+end
+
+local function setBannerLink(f, label, tip, action)
+  local b = f and f.settingsBtn
+  if not b then return end
+  b.text:SetText(label)
+  local tw = num(try(b.text.GetStringWidth, b.text), 0)
+  if tw <= 0 then tw = #label * 5.8 end
+  b:SetWidth(max(24, floor(tw + 6)))
+  f._bannerTip = tip
+  f._bannerAction = action
+end
+
 function RG.ensureBanner()
   if RG.banner then return RG.banner end
   local f = makeZonePlate("FantasyForceRegionBanner", 16)
@@ -1887,9 +1947,21 @@ function RG.ensureBanner()
   try(f.detail.SetShadowColor, f.detail, 0, 0, 0, 0.95)
 
   f.sep = makeDotSep(row)
-  f.settingsBtn = makeInlineLink(row, "Settings", LINK_MUTED, LINK_HOVER,
-    "Open Region Gear settings.",
-    function() RG.openSettings() end)
+  f._bannerTip = "Open Region Gear settings."
+  f._bannerAction = RG.openSettings
+  f.settingsBtn = makeInlineLink(row, "Settings", LINK_MUTED, LINK_HOVER, nil,
+    function()
+      if type(f._bannerAction) == "function" then f._bannerAction() end
+    end)
+  f.settingsBtn:SetScript("OnEnter", function(self)
+    self.text:SetTextColor(LINK_HOVER[1], LINK_HOVER[2], LINK_HOVER[3])
+    self.line:Show()
+    if f._bannerTip and GameTooltip and GameTooltip.SetOwner then
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+      GameTooltip:SetText(f._bannerTip, 0.95, 0.92, 0.85, 1, true)
+      GameTooltip:Show()
+    end
+  end)
   f.sep:SetPoint("LEFT", f.detail, "RIGHT", 7, 0)
   f.settingsBtn:SetPoint("LEFT", f.sep, "RIGHT", 4, 0)
 
@@ -1934,65 +2006,89 @@ function RG.hideBanner()
 end
 
 function RG.showBanner(info)
-  if type(info) ~= "table" or type(info.items) ~= "table" or #info.items == 0 then return end
+  if type(info) ~= "table" then return end
+  local kind = info.kind or "equip"
+  if kind ~= "set" and (type(info.items) ~= "table" or #info.items == 0) then return end
   local f = RG.ensureBanner()
   if not f then return end
 
-  local kind = info.kind or "equip"
-  local items = info.items
-  local accentCol, headText
+  local accentCol, headText, detailText, plainLen
+  local iconTex, edgeR, edgeG, edgeB
+  local soft = false
 
-  if kind == "revert" then
-    accentCol = RG.REGION_COLORS.revert
-    headText = "|cff" .. accentCol.hex .. "Base Gear Restored|r"
+  if kind == "set" then
+    accentCol = info.accentCol or SET_BANNER_COLORS.combat
+    soft = info.soft and true or false
+    headText = info.headline or formatSetHeadline(info.name, accentCol.hex)
+    local plain = tostring(info.detailPlain or "Equipped")
+    detailText = info.detailText or ("|cffd8d2c6" .. plain .. "|r")
+    plainLen = #plain
+    iconTex = info.icon
+    edgeR, edgeG, edgeB = accentCol[1], accentCol[2], accentCol[3]
+    setBannerLink(f, "Sets", "Open Equipment Sets.", RG.openSets)
   else
-    local regs, seen = {}, {}
-    for _, it in ipairs(items) do
-      local lbl = tostring(it.regionLabel or "Region")
-      local key = it.regionKey or lbl
-      local sig = lbl:lower()
-      if not seen[sig] then
-        seen[sig] = true
-        regs[#regs + 1] = { label = lbl, col = RG.regionColor(key) }
+    local items = info.items
+    if kind == "revert" then
+      accentCol = RG.REGION_COLORS.revert
+      soft = true
+      headText = "|cff" .. accentCol.hex .. "Base Gear Restored|r"
+    else
+      local regs, seen = {}, {}
+      for _, it in ipairs(items) do
+        local lbl = tostring(it.regionLabel or "Region")
+        local key = it.regionKey or lbl
+        local sig = lbl:lower()
+        if not seen[sig] then
+          seen[sig] = true
+          regs[#regs + 1] = { label = lbl, col = RG.regionColor(key) }
+        end
+      end
+      accentCol = (regs[1] and regs[1].col) or RG.REGION_COLORS.zone
+      local parts = {}
+      for _, reg in ipairs(regs) do
+        parts[#parts + 1] = "|cff" .. reg.col.hex .. reg.label .. "|r"
+      end
+      local regHead = table.concat(parts, "|cffb8b0a0 & |r") .. " |cfff2e8d5Gear|r"
+      if type(info.setName) == "string" and info.setName ~= "" then
+        local sCol = info.setColor or SET_BANNER_COLORS.combat
+        headText = "|cff" .. sCol.hex .. info.setName .. "|r |cffb8b0a0+|r " .. regHead
+      else
+        headText = regHead
       end
     end
-    accentCol = (regs[1] and regs[1].col) or RG.REGION_COLORS.zone
-    local parts = {}
-    for _, reg in ipairs(regs) do
-      parts[#parts + 1] = "|cff" .. reg.col.hex .. reg.label .. "|r"
-    end
-    headText = table.concat(parts, "|cffb8b0a0 & |r") .. " |cfff2e8d5Gear|r"
-  end
 
-  paintTaperStrip(f.glowStrip, accentCol, kind == "revert" and 0.04 or 0.09)
-  paintTaperStrip(f.topRule, accentCol, kind == "revert" and 0.56 or 0.84)
-  paintTaperStrip(f.botRule, accentCol, kind == "revert" and 0.30 or 0.46)
-  f.headline:SetText(headText)
-
-  local first = items[1]
-  local r1, g1, b1 = qualColor(first.quality, BANNER_CONTRAST_BG)
-  local hex1 = rgbHex(r1, g1, b1)
-  local n1 = tostring(first.name or "Item")
-  local detailText, plainLen
-  if #items == 1 then
-    detailText = "|cff" .. hex1 .. n1 .. "|r"
-    plainLen = #n1
-  elseif #items == 2 then
-    local second = items[2]
-    local n2 = tostring(second.name or "Item")
-    if (#n1 + #n2) <= 36 then
-      local r2, g2, b2 = qualColor(second.quality, BANNER_CONTRAST_BG)
-      detailText = "|cff" .. hex1 .. n1 .. "|r|cff8e929c \194\183 |r|cff" .. rgbHex(r2, g2, b2) .. n2 .. "|r"
-      plainLen = #n1 + #n2 + 3
+    local first = items[1]
+    local r1, g1, b1 = qualColor(first.quality, BANNER_CONTRAST_BG)
+    local hex1 = rgbHex(r1, g1, b1)
+    local n1 = tostring(first.name or "Item")
+    if #items == 1 then
+      detailText = "|cff" .. hex1 .. n1 .. "|r"
+      plainLen = #n1
+    elseif #items == 2 then
+      local second = items[2]
+      local n2 = tostring(second.name or "Item")
+      if (#n1 + #n2) <= 36 then
+        local r2, g2, b2 = qualColor(second.quality, BANNER_CONTRAST_BG)
+        detailText = "|cff" .. hex1 .. n1 .. "|r|cff8e929c \194\183 |r|cff" .. rgbHex(r2, g2, b2) .. n2 .. "|r"
+        plainLen = #n1 + #n2 + 3
+      else
+        detailText = "|cff" .. hex1 .. n1 .. "|r |cffb5bcc8(+1 more)|r"
+        plainLen = #n1 + 10
+      end
     else
-      detailText = "|cff" .. hex1 .. n1 .. "|r |cffb5bcc8(+1 more)|r"
-      plainLen = #n1 + 10
+      local extra = " (+" .. tostring(#items - 1) .. " more)"
+      detailText = "|cff" .. hex1 .. n1 .. "|r|cffb5bcc8" .. extra .. "|r"
+      plainLen = #n1 + #extra
     end
-  else
-    local extra = " (+" .. tostring(#items - 1) .. " more)"
-    detailText = "|cff" .. hex1 .. n1 .. "|r|cffb5bcc8" .. extra .. "|r"
-    plainLen = #n1 + #extra
+    iconTex = first.icon
+    edgeR, edgeG, edgeB = r1, g1, b1
+    setBannerLink(f, "Settings", "Open Region Gear settings.", RG.openSettings)
   end
+
+  paintTaperStrip(f.glowStrip, accentCol, soft and 0.04 or 0.09)
+  paintTaperStrip(f.topRule, accentCol, soft and 0.56 or 0.84)
+  paintTaperStrip(f.botRule, accentCol, soft and 0.30 or 0.46)
+  f.headline:SetText(headText)
 
   f.detail:SetWidth(0)
   f.detail:SetText(detailText)
@@ -2002,10 +2098,10 @@ function RG.showBanner(info)
   if tw >= 296 then f.detail:SetWidth(296) end
 
   local setExtra = 7 + 5 + 4 + f.settingsBtn:GetWidth()
-  if first.icon then
-    f.icon:SetTexture(first.icon)
+  if iconTex then
+    f.icon:SetTexture(iconTex)
     f.icon:Show()
-    f.iconEdge:SetVertexColor(r1, g1, b1, 0.92)
+    f.iconEdge:SetVertexColor(edgeR, edgeG, edgeB, 0.92)
     f.iconEdge:Show()
     f.detail:ClearAllPoints()
     f.detail:SetPoint("LEFT", f.icon, "RIGHT", 6, 0)
@@ -2031,6 +2127,106 @@ function RG.showBanner(info)
         RG.hideBanner()
       end
     end)
+  end
+end
+
+function RG.resolveSetBanner(info)
+  if type(info) ~= "table" then return nil end
+  local reason = info.reason or "equip"
+  local sid = (info.id ~= nil and not isSec(info.id)) and tonumber(info.id) or nil
+  local name = (type(info.name) == "string" and not isSec(info.name) and trim(info.name) ~= "") and trim(info.name) or nil
+  local icon = (not isSec(info.icon)) and info.icon or nil
+  if sid ~= nil and (not name or not icon) then
+    local E = C_EquipmentSet
+    if type(E) == "table" and type(E.GetEquipmentSetInfo) == "function" then
+      local sName, sIcon = try(E.GetEquipmentSetInfo, sid)
+      if not name and type(sName) == "string" and not isSec(sName) and trim(sName) ~= "" then
+        name = trim(sName)
+      end
+      if not icon and sIcon and not isSec(sIcon) then
+        icon = sIcon
+      end
+    end
+  end
+  if sid == nil and not name and reason ~= "dismount" then return nil end
+
+  local isMount = (reason == "mount") or (sid ~= nil and type(C.isMountedSet) == "function" and C.isMountedSet(sid))
+  local prof = sid ~= nil and type(C.setProfession) == "function" and C.setProfession(sid) or nil
+  local isFish = (prof == "fishing")
+  if not isFish and sid ~= nil and ns.fishingMode and type(ns.fishingMode.isFishingSet) == "function" then
+    local ok, f = pcall(ns.fishingMode.isFishingSet, { id = sid, name = name })
+    if ok and f then isFish = true end
+  end
+
+  local accentCol, headline, detailPlain, soft
+  if reason == "dismount" then
+    if name then
+      accentCol = isFish and SET_BANNER_COLORS.fishing or (prof and SET_BANNER_COLORS.prof or SET_BANNER_COLORS.combat)
+      headline = formatSetHeadline(name, accentCol.hex)
+      detailPlain = "Dismounted"
+    else
+      accentCol = SET_BANNER_COLORS.dismount
+      headline = "|cff" .. accentCol.hex .. "Base Gear Restored|r"
+      detailPlain = "Dismounted"
+      soft = true
+    end
+  elseif isMount then
+    accentCol = SET_BANNER_COLORS.mount
+    headline = formatSetHeadline(name or "Riding", accentCol.hex)
+    detailPlain = "Mounted"
+  elseif isFish then
+    accentCol = SET_BANNER_COLORS.fishing
+    headline = formatSetHeadline(name or "Fishing", accentCol.hex)
+    detailPlain = "Fishing Mode"
+  elseif prof then
+    accentCol = SET_BANNER_COLORS.prof
+    headline = formatSetHeadline(name or (PROF_DISPLAY[prof] or prof), accentCol.hex)
+    detailPlain = PROF_DISPLAY[prof] or prof
+  else
+    accentCol = SET_BANNER_COLORS.combat
+    headline = formatSetHeadline(name, accentCol.hex)
+    detailPlain = "Equipped"
+  end
+
+  return {
+    kind = "set",
+    id = sid,
+    name = name,
+    icon = icon,
+    reason = reason,
+    accentCol = accentCol,
+    headline = headline,
+    detailPlain = detailPlain,
+    detailText = "|cffd8d2c6" .. detailPlain .. "|r",
+    soft = soft,
+    force = info.force and true or false,
+    dedupeKey = reason .. ":" .. tostring(sid or name or "base"),
+  }
+end
+
+function RG.showSetBanner(info)
+  local spec = (type(info) == "table" and info.kind == "set" and info.dedupeKey) and info or RG.resolveSetBanner(info)
+  if not spec then return false end
+  local t = type(GetTime) == "function" and tonumber(try(GetTime)) or 0
+  if not spec.force and RG._lastSetBannerKey == spec.dedupeKey
+    and RG._lastSetBannerAt and (t - RG._lastSetBannerAt) < 1.5 then
+    return false
+  end
+  RG._lastSetBannerKey = spec.dedupeKey
+  RG._lastSetBannerAt = t
+  RG.showBanner(spec)
+  return true
+end
+
+function RG.queueSetBanner(info)
+  RG._pendingSetBanner = RG.resolveSetBanner(info)
+end
+
+function RG.flushSetBanner()
+  local pending = RG._pendingSetBanner
+  RG._pendingSetBanner = nil
+  if pending then
+    RG.showSetBanner(pending)
   end
 end
 
@@ -3307,7 +3503,21 @@ function RG.command(rest)
     return "Region Gear: cleared ignored items."
   elseif arg == "banner" or arg:sub(1, 7) == "banner " then
     local which = norm(arg:sub(8))
-    if which == "revert" or which == "restore" then
+    if which == "set" then
+      local cur = type(C.activeSet) == "function" and C.activeSet() or nil
+      if not cur and type(C.equipmentSets) == "function" then
+        local list = C.equipmentSets()
+        cur = list and list[1] or nil
+      end
+      RG.showSetBanner({
+        id = cur and cur.id or nil,
+        name = (cur and cur.name) or "Frost",
+        icon = (cur and cur.icon) or "Interface\\Icons\\INV_Staff_13",
+        reason = "equip",
+        force = true,
+      })
+      return "Region Gear: previewing Gear Set banner."
+    elseif which == "revert" or which == "restore" then
       local worn = wornItem(14) or wornItem(13)
       local m = worn and worn > 0 and itemMeta(worn) or nil
       RG.showBanner({
