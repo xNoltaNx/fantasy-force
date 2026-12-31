@@ -132,6 +132,31 @@ function RG.regionColor(key)
   return RG.REGION_COLORS.zone
 end
 
+function RG.rulePrimaryColor(rule)
+  if type(rule) == "table" then
+    if type(rule.biomes) == "table" then
+      for _, b in ipairs(RG.BIOMES) do
+        if rule.biomes[b.key] then return RG.REGION_COLORS[b.key] end
+      end
+    end
+    if type(rule.creatures) == "table" then
+      for _, c in ipairs(RG.CREATURES) do
+        if rule.creatures[c.key] then return RG.REGION_COLORS[c.key] end
+      end
+    end
+    if type(rule.contexts) == "table" then
+      for _, ctx in ipairs(RG.CONTEXTS) do
+        if rule.contexts[ctx.key] then return RG.REGION_COLORS[ctx.key] end
+      end
+    end
+    if rule.water then return RG.REGION_COLORS.water end
+    if type(rule.zones) == "table" and next(rule.zones) ~= nil then
+      return RG.REGION_COLORS.zone
+    end
+  end
+  return RG.REGION_COLORS.forest
+end
+
 -- Multi-biome map for Classic + WoW Forever zones, cities, dungeons, raids, and battlegrounds.
 RG.ZONE_BIOMES = {
   -- Forest & Grassland
@@ -1263,6 +1288,7 @@ local function syncUI()
   if C.paintRegionBadges then pcall(C.paintRegionBadges) end
   if C.syncRegionButton then pcall(C.syncRegionButton) end
   if C.drawRegionDrawer then pcall(C.drawRegionDrawer) end
+  if RG.refreshBagIcons then pcall(RG.refreshBagIcons) end
 end
 
 local function checkDiscoveryToast(loc)
@@ -2244,6 +2270,266 @@ end
 
 RG.hookTooltips()
 
+-- ------------------------------------------------------- bag & bank corner icons --
+local CORNER_RING_TEX = "Interface\\AddOns\\FantasyForce\\Media\\CharBadge"
+local CORNER_STAR_TEX = "Interface\\AddOns\\FantasyForce\\Media\\FavorStar"
+local CORNER_SIZE = 14
+local CORNER_STAR_SIZE = 10
+local bagOverlays = {}
+
+local function makeCornerBadge(parent)
+  if not parent then return nil end
+  local f = x.newFrame("Frame", nil, parent)
+  if not f then return nil end
+  f:SetSize(CORNER_SIZE, CORNER_SIZE)
+  try(f.EnableMouse, f, false)
+  f.ring = C.tex(f, "OVERLAY", 5, CORNER_RING_TEX)
+  f.ring:SetAllPoints(f)
+  f.star = C.tex(f, "OVERLAY", 6, CORNER_STAR_TEX)
+  f.star:SetSize(CORNER_STAR_SIZE, CORNER_STAR_SIZE)
+  f.star:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.ffRegionCornerBadge = true
+  f:Hide()
+  return f
+end
+
+local function paintCornerBadge(badge, rule, paused)
+  if not badge then return end
+  if paused then
+    try(badge.SetAlpha, badge, 0.55)
+    badge.ring:SetVertexColor(0.75, 0.78, 0.84, 1)
+    badge.star:SetVertexColor(0.72, 0.76, 0.82, 1)
+  else
+    local col = RG.rulePrimaryColor(rule)
+    try(badge.SetAlpha, badge, 1)
+    badge.ring:SetVertexColor(1, 1, 1, 1)
+    badge.star:SetVertexColor(col[1], col[2], col[3], 1)
+  end
+end
+
+local function baganatorItemID(details)
+  if type(details) ~= "table" or isSec(details) then return nil end
+  local rawId = details.itemID
+  if rawId ~= nil and not isSec(rawId) then
+    local id = tonumber(rawId)
+    if id and id > 0 then return id end
+  end
+  local link = details.itemLink
+  if type(link) == "string" and not isSec(link) then
+    local id = tonumber(link:match("item:(%d+)"))
+    if id and id > 0 then return id end
+  end
+  return nil
+end
+
+local function onBaganatorInit(itemButton)
+  local badge = makeCornerBadge(itemButton)
+  if badge then
+    try(badge.SetFrameLevel, badge, num(try(itemButton.GetFrameLevel, itemButton), 1) + 4)
+  end
+  return badge
+end
+
+local function onBaganatorUpdate(cornerFrame, details)
+  local itemID = baganatorItemID(details)
+  if not itemID then return false end
+  local rule = RG.ruleForItem(itemID)
+  if not rule or rule.enabled == false then return false end
+  paintCornerBadge(cornerFrame, rule, not RG.db().enabled)
+  local p = type(cornerFrame.GetParent) == "function" and try(cornerFrame.GetParent, cornerFrame) or nil
+  if p then
+    try(cornerFrame.SetFrameLevel, cornerFrame, num(try(p.GetFrameLevel, p), 1) + 4)
+  end
+  return true
+end
+
+local function refreshBaganatorWidgets()
+  local B = _G and _G.Baganator
+  if type(B) ~= "table" or type(B.API) ~= "table" then return end
+  if type(B.API.RequestItemButtonsRefresh) ~= "function" then return end
+  local reason = type(B.Constants) == "table" and type(B.Constants.RefreshReason) == "table"
+    and B.Constants.RefreshReason.ItemWidgets
+  if reason ~= nil then
+    pcall(B.API.RequestItemButtonsRefresh, { reason })
+  else
+    pcall(B.API.RequestItemButtonsRefresh)
+  end
+end
+
+function RG.registerBaganator()
+  if RG._baganatorRegistered then return true end
+  local B = _G and _G.Baganator
+  if type(B) ~= "table" or type(B.API) ~= "table" or type(B.API.RegisterCornerWidget) ~= "function" then
+    return false
+  end
+  local ok = pcall(B.API.RegisterCornerWidget,
+    "Region Gear",
+    "ff_region_gear",
+    onBaganatorUpdate,
+    onBaganatorInit,
+    { corner = "top_right", priority = 1 },
+    true
+  )
+  if ok then
+    RG._baganatorRegistered = true
+    refreshBaganatorWidgets()
+    return true
+  end
+  return false
+end
+
+local function containerItemID(bag, slot)
+  if bag == nil or slot == nil then return nil end
+  local idFn = (type(C_Container) == "table" and C_Container.GetContainerItemID) or GetContainerItemID
+  if type(idFn) ~= "function" then return nil end
+  local raw = try(idFn, bag, slot)
+  if raw == nil or isSec(raw) then return nil end
+  local id = tonumber(raw)
+  return (id and id > 0) and id or nil
+end
+
+local function updateBlizzSlot(btn, paused, explicitBag, explicitSlot)
+  if type(btn) ~= "table" or isSec(btn) then return end
+  local bag = explicitBag
+  if bag == nil and type(btn.GetBagID) == "function" then
+    bag = tonumber(try(btn.GetBagID, btn))
+  end
+  if bag == nil and type(btn.GetBankTabID) == "function" then
+    bag = tonumber(try(btn.GetBankTabID, btn))
+  end
+  if bag == nil and type(btn.GetParent) == "function" then
+    local p = try(btn.GetParent, btn)
+    if type(p) == "table" and type(p.GetID) == "function" then
+      bag = tonumber(try(p.GetID, p))
+    end
+  end
+  local slot = explicitSlot
+  if slot == nil and type(btn.GetContainerSlotID) == "function" then
+    slot = tonumber(try(btn.GetContainerSlotID, btn))
+  end
+  if slot == nil and type(btn.GetID) == "function" then
+    slot = tonumber(try(btn.GetID, btn))
+  end
+  local itemID = (bag ~= nil and slot ~= nil and slot > 0) and containerItemID(bag, slot) or nil
+  local rule = itemID and RG.ruleForItem(itemID) or nil
+  if rule and rule.enabled ~= false then
+    local badge = bagOverlays[btn]
+    if not badge then
+      badge = makeCornerBadge(btn)
+      if not badge then return end
+      badge:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -2, -2)
+      bagOverlays[btn] = badge
+    end
+    try(badge.SetFrameLevel, badge, num(try(btn.GetFrameLevel, btn), 1) + 5)
+    paintCornerBadge(badge, rule, paused)
+    badge:Show()
+  elseif bagOverlays[btn] then
+    bagOverlays[btn]:Hide()
+  end
+end
+
+local function scanContainerFrame(f, paused)
+  if type(f) ~= "table" or not try(f.IsShown, f) then return end
+  if type(f.EnumerateValidItems) == "function" then
+    local ok, iter, state, init = pcall(f.EnumerateValidItems, f)
+    if ok and type(iter) == "function" then
+      for a, b in iter, state, init do
+        local btn = type(b) == "table" and b or a
+        if type(btn) == "table" then updateBlizzSlot(btn, paused) end
+      end
+      return
+    end
+  end
+  if type(f.Items) == "table" then
+    for _, btn in ipairs(f.Items) do
+      updateBlizzSlot(btn, paused)
+    end
+    return
+  end
+  local fname = type(f.GetName) == "function" and sstr(try(f.GetName, f)) or ""
+  if fname ~= "" and type(_G) == "table" then
+    local bagId = type(f.GetID) == "function" and tonumber(try(f.GetID, f)) or nil
+    local maxSlots = num(f.size, 36)
+    for j = 1, maxSlots do
+      local btn = _G[fname .. "Item" .. tostring(j)]
+      if btn then updateBlizzSlot(btn, paused, bagId, nil) end
+    end
+  end
+end
+
+local function refreshBlizzBags()
+  local paused = not RG.db().enabled
+  if _G and _G.ContainerFrameCombinedBags then
+    scanContainerFrame(_G.ContainerFrameCombinedBags, paused)
+  end
+  local nFrames = num(_G and _G.NUM_CONTAINER_FRAMES, 13)
+  for i = 1, nFrames do
+    local f = _G and _G["ContainerFrame" .. tostring(i)]
+    if f then scanContainerFrame(f, paused) end
+  end
+  if _G and _G.BankPanel and try(_G.BankPanel.IsShown, _G.BankPanel) then
+    scanContainerFrame(_G.BankPanel, paused)
+  end
+  local bf = _G and _G.BankFrame
+  if bf and try(bf.IsShown, bf) then
+    local bankBag = num(_G and _G.BANK_CONTAINER, -1)
+    for j = 1, 88 do
+      local btn = _G and _G["BankFrameItem" .. tostring(j)]
+      if btn then
+        local b = type(btn.GetBagID) == "function" and tonumber(try(btn.GetBagID, btn)) or bankBag
+        local s = type(btn.GetID) == "function" and tonumber(try(btn.GetID, btn)) or j
+        updateBlizzSlot(btn, paused, b, s)
+      elseif j > 28 then
+        break
+      end
+    end
+    local bsf = _G and _G.BankSlotsFrame
+    if type(bsf) == "table" then
+      for j = 1, 28 do
+        local btn = bsf["Item" .. tostring(j)]
+        if btn then updateBlizzSlot(btn, paused, bankBag, j) end
+      end
+    end
+  end
+end
+
+function RG.refreshBagIcons()
+  refreshBaganatorWidgets()
+  refreshBlizzBags()
+end
+
+function RG.hookBagFrames()
+  if RG._blizzBagsHooked then return end
+  RG._blizzBagsHooked = true
+  local function soon()
+    pcall(RG.refreshBagIcons)
+    if ns.after then ns.after(0.05, function() pcall(RG.refreshBagIcons) end) end
+  end
+  if type(EventRegistry) == "table" and type(EventRegistry.RegisterCallback) == "function" then
+    local owner = {}
+    for _, ev in ipairs({ "ContainerFrame.OpenBag", "ContainerFrame.OpenAllBags" }) do
+      pcall(EventRegistry.RegisterCallback, EventRegistry, ev, soon, owner)
+    end
+  end
+  if type(hooksecurefunc) == "function" then
+    if _G and type(_G.ContainerFrameCombinedBags) == "table"
+      and type(_G.ContainerFrameCombinedBags.UpdateItems) == "function" then
+      pcall(hooksecurefunc, _G.ContainerFrameCombinedBags, "UpdateItems", function() pcall(refreshBlizzBags) end)
+    end
+    if _G and type(_G.ContainerFrame_Update) == "function" then
+      pcall(hooksecurefunc, "ContainerFrame_Update", function(f) pcall(scanContainerFrame, f, not RG.db().enabled) end)
+    end
+    if _G and type(_G.BankFrameItemButton_Update) == "function" then
+      pcall(hooksecurefunc, "BankFrameItemButton_Update", function(btn)
+        pcall(updateBlizzSlot, btn, not RG.db().enabled)
+      end)
+    end
+  end
+end
+
+RG.registerBaganator()
+RG.hookBagFrames()
+
 -- ------------------------------------------------------- Sets -> Region Drawer UI --
 function C.syncRegionButton()
   local S = C.setsSheet
@@ -3108,18 +3394,32 @@ end
 RG.watch = x.newFrame("Frame", nil, UIParent)
 if RG.watch then
   for _, ev in ipairs({
-    "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD",
+    "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD",
     "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
     "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
+    "PLAYERBANKSLOTS_CHANGED", "BANKFRAME_OPENED",
     "MIRROR_TIMER_START", "MIRROR_TIMER_STOP",
     "PLAYER_TARGET_CHANGED", "PLAYER_UPDATE_RESTING",
     "PLAYER_REGEN_DISABLED",
   }) do
     pcall(RG.watch.RegisterEvent, RG.watch, ev)
   end
-  RG.watch:SetScript("OnEvent", function(_, ev)
+  RG.watch:SetScript("OnEvent", function(_, ev, arg1)
+    if ev == "ADDON_LOADED" then
+      if not RG._baganatorRegistered and (arg1 == "Baganator" or (_G and _G.Baganator)) then
+        pcall(RG.registerBaganator)
+      end
+      return
+    end
     if ev == "PLAYER_REGEN_DISABLED" then
       RG.hideToast()
+      return
+    end
+    if ev == "PLAYERBANKSLOTS_CHANGED" or ev == "BANKFRAME_OPENED" then
+      pcall(RG.refreshBagIcons)
+      if ev == "BANKFRAME_OPENED" and ns.after then
+        ns.after(0.05, function() pcall(RG.refreshBagIcons) end)
+      end
       return
     end
     if ev == "BAG_UPDATE_DELAYED" or ev == "PLAYER_EQUIPMENT_CHANGED" then
@@ -3128,16 +3428,21 @@ if RG.watch then
         pcall(C.paintRegionBadges)
         pcall(C.syncRegionButton)
         pcall(C.drawRegionDrawer)
+        pcall(RG.refreshBagIcons)
       end
       return
     end
     if ev == "PLAYER_LOGIN" then
       RG.db()
+      pcall(RG.registerBaganator)
+      pcall(RG.hookBagFrames)
+      pcall(RG.refreshBagIcons)
       return
     end
     if ev == "PLAYER_ENTERING_WORLD" then
       RG._bagRev = RG._bagRev + 1
       RG._targetCreature, RG._targetZone = nil, nil
+      pcall(RG.refreshBagIcons)
       if ns.after then
         ns.after(0.8, function() pcall(RG.evaluate, "world-enter") end)
       else
