@@ -115,6 +115,27 @@ function BM.showTip(owner, entry)
     try(tt.AddLine, tt, "Group upgrade: auto-casts " .. entry.groupSpell .. " when party/raid allies need it.",
       0.72, 0.86, 1.00, true)
   end
+  if entry.soulstone and type(B.soulstoneStatus) == "function" then
+    local okSs, st = pcall(B.soulstoneStatus)
+    if okSs and type(st) == "table" then
+      local function fmtTime(sec)
+        if type(sec) ~= "number" or sec <= 0 then return "0s" end
+        if R and type(R.restClock) == "function" then return R.restClock(sec) end
+        return tostring(floor(sec / 60)) .. "m"
+      end
+      if st.state == "active" then
+        local leftTxt = (st.left and st.left < 1e9) and (" (" .. fmtTime(st.left) .. " left)") or ""
+        try(tt.AddLine, tt, "Active on " .. tostring(st.holder or "ally") .. leftTxt .. ".", 0.78, 0.56, 1.00, true)
+      elseif st.state == "cooldown" then
+        try(tt.AddLine, tt, "On cooldown (" .. fmtTime(st.cd) .. " left).", 0.95, 0.74, 0.42, true)
+      elseif st.state == "ready" then
+        try(tt.AddLine, tt, "Ready to cast (" .. tostring(st.stone and st.stone.name or "Soulstone") .. " in bags).", 0.35, 0.92, 0.45, true)
+      else
+        try(tt.AddLine, tt, "No Soulstone in bags (create one first).", 0.80, 0.76, 0.70, true)
+      end
+    end
+    try(tt.AddLine, tt, "Healers mode falls back to yourself when solo. (/rp ss)", 0.76, 0.82, 0.96, true)
+  end
   if entry.kind ~= "conjure" then
     local winSec = B.refreshWindow(entry)
     try(tt.AddLine, tt, "Refreshes when under " .. B.refreshLabel(winSec) .. " left.", 0.80, 0.80, 0.80, true)

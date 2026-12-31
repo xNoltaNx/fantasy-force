@@ -146,6 +146,7 @@ BB.SPELL_ICONS = {
   ["Create Soulstone"] = "Spell_Shadow_SoulGem",
   ["Create Soulstone (Lesser)"] = "Spell_Shadow_SoulGem",
   ["Create Soulstone (Minor)"] = "Spell_Shadow_SoulGem",
+  ["Soulstone Resurrection"] = "Spell_Shadow_SoulGem",
 }
 
 -- Spell-matched glow/ring colors keyed by spell name / base spell (school, gem, or buff hue).
@@ -222,6 +223,7 @@ BB.SPELL_COLORS = {
   ["Create Soulstone"] = { r = 0.72, g = 0.44, b = 1.00 },
   ["Create Soulstone (Lesser)"] = { r = 0.72, g = 0.44, b = 1.00 },
   ["Create Soulstone (Minor)"] = { r = 0.72, g = 0.44, b = 1.00 },
+  ["Soulstone Resurrection"] = { r = 0.72, g = 0.44, b = 1.00 },
   -- Shaman
   ["Lightning Shield"] = { r = 0.30, g = 0.76, b = 1.00 },
   ["Water Shield"] = { r = 0.28, g = 0.88, b = 0.96 },
@@ -502,6 +504,21 @@ function BB.scan()
           conjure = true,
           count = 1,
           targets = { "You" },
+        }
+        missingTotal = missingTotal + 1
+      end
+    elseif entry.soulstone then
+      local okSs, ssPick = pcall(B.evalEntry, entry, true)
+      if okSs and type(ssPick) == "table" and type(ssPick.line) == "string" and ssPick.line ~= "" then
+        needs[#needs + 1] = {
+          spell = ssPick.spell,
+          base = ssPick.base or ssPick.spell,
+          icon = BB.spellIcon(ssPick.spell, "Create Soulstone (Major)"),
+          isSelf = ssPick.unit == "player",
+          soulstone = true,
+          count = 1,
+          targets = { pickTargetLabel(ssPick) },
+          left = ssPick.left,
         }
         missingTotal = missingTotal + 1
       end
@@ -917,7 +934,7 @@ function BB.nextPollDelay()
   local ok, queue = pcall(B.effectiveQueue)
   for _, entry in ipairs(ok and queue or {}) do
     if entry.skipOnCooldown then
-      local rem = B.realCooldownLeft(entry.spell)
+      local rem = type(B.entryCooldownLeft) == "function" and B.entryCooldownLeft(entry) or B.realCooldownLeft(entry.spell)
       if rem > 0 and rem + 0.10 < wait then wait = rem + 0.10 end
     end
   end
@@ -941,6 +958,99 @@ function BB.schedulePoll()
     BB.pollAt = nil
     if not lockedDown() then pcall(BB.refresh) end
   end)
+end
+
+-- Subtle, click-through zone-style notification for Warlock Soulstone expiration / cooldown completion.
+-- Plain Frame on UIParent (EnableMouse false, zero buttons, zero UISpecialFrames, zero idle OnUpdate, combat-safe).
+BB._ssNoticeGen = 0
+local function ensureSoulstoneNotice()
+  if BB.ssNotice then return BB.ssNotice end
+  local f = newFrame("Frame", "FantasyForceSoulstoneNotice", UIParent)
+  if not f then return nil end
+  f:SetSize(440, 56)
+  f:SetFrameStrata("HIGH")
+  f:EnableMouse(false)
+  try(f.SetClampedToScreen, f, true)
+
+  local topRule = f:CreateTexture(nil, "ARTWORK", nil, 1)
+  topRule:SetPoint("TOP", f, "TOP", 0, -2)
+  topRule:SetSize(280, 1)
+  topRule:SetColorTexture(0.72, 0.44, 1.00, 0.72)
+  f.topRule = topRule
+
+  local botRule = f:CreateTexture(nil, "ARTWORK", nil, 1)
+  botRule:SetPoint("BOTTOM", f, "BOTTOM", 0, 2)
+  botRule:SetSize(210, 1)
+  botRule:SetColorTexture(0.72, 0.44, 1.00, 0.36)
+  f.botRule = botRule
+
+  local head = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+  head:SetPoint("TOP", f, "TOP", 0, -7)
+  head:SetJustifyH("CENTER")
+  try(head.SetTextColor, head, 0.82, 0.62, 1.00)
+  try(head.SetShadowOffset, head, 1, -1)
+  try(head.SetShadowColor, head, 0, 0, 0, 0.92)
+  f.headline = head
+
+  local sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  sub:SetPoint("TOP", head, "BOTTOM", 0, -3)
+  sub:SetJustifyH("CENTER")
+  try(sub.SetTextColor, sub, 0.95, 0.91, 0.83)
+  try(sub.SetShadowOffset, sub, 1, -1)
+  try(sub.SetShadowColor, sub, 0, 0, 0, 0.90)
+  f.subline = sub
+
+  if type(f.CreateAnimationGroup) == "function" then
+    local okAg, ag = pcall(f.CreateAnimationGroup, f)
+    if okAg and type(ag) == "table" and type(ag.CreateAnimation) == "function" then
+      local okIn, fadeIn = pcall(ag.CreateAnimation, ag, "Alpha")
+      if okIn and fadeIn then
+        try(fadeIn.SetFromAlpha, fadeIn, 0)
+        try(fadeIn.SetToAlpha, fadeIn, 1)
+        try(fadeIn.SetDuration, fadeIn, 0.25)
+        try(fadeIn.SetOrder, fadeIn, 1)
+      end
+      local okOut, fadeOut = pcall(ag.CreateAnimation, ag, "Alpha")
+      if okOut and fadeOut then
+        try(fadeOut.SetFromAlpha, fadeOut, 1)
+        try(fadeOut.SetToAlpha, fadeOut, 0)
+        try(fadeOut.SetStartDelay, fadeOut, 4.4)
+        try(fadeOut.SetDuration, fadeOut, 0.9)
+        try(fadeOut.SetOrder, fadeOut, 2)
+      end
+      try(ag.SetScript, ag, "OnFinished", function() f:Hide() end)
+      f.anim = ag
+    end
+  end
+
+  f:Hide()
+  BB.ssNotice = f
+  return f
+end
+
+function BB.showSoulstoneNotice(headline, subline)
+  local f = ensureSoulstoneNotice()
+  if not f then return end
+  local rg = ns.regionGear
+  local yOff = (rg and rg.banner and try(rg.banner.IsShown, rg.banner)) and -254 or -176
+  f:ClearAllPoints()
+  f:SetPoint("TOP", UIParent, "TOP", 0, yOff)
+  f.headline:SetText(tostring(headline or "Soulstone Expired"))
+  f.subline:SetText(tostring(subline or "Ready to recast"))
+  if f.anim then try(f.anim.Stop, f.anim) end
+  try(f.SetAlpha, f, 1)
+  f:Show()
+  if f.anim then try(f.anim.Play, f.anim) end
+  BB._ssNoticeGen = (BB._ssNoticeGen or 0) + 1
+  local gen = BB._ssNoticeGen
+  local function hideLater()
+    if gen == BB._ssNoticeGen and BB.ssNotice then BB.ssNotice:Hide() end
+  end
+  if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+    pcall(C_Timer.After, 5.6, hideLater)
+  elseif type(ns.after) == "function" then
+    pcall(ns.after, 5.6, hideLater)
+  end
 end
 
 -- ------------------------------------------------------ attach to RP icon --
@@ -1255,6 +1365,9 @@ if ev then
     "UNIT_SPELLCAST_INTERRUPTED",
     "UNIT_SPELLCAST_FAILED",
     "BAG_UPDATE_DELAYED",
+    "BAG_UPDATE_COOLDOWN",
+    "PLAYER_ALIVE",
+    "PLAYER_UNGHOST",
     "PLAYERBANKSLOTS_CHANGED",
     "ZONE_CHANGED_NEW_AREA",
   }) do

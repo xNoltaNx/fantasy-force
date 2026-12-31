@@ -169,6 +169,7 @@ local function mk(extra)
     bags = extra.bags or baseBags(),
     sets = extra.sets ~= nil and extra.sets or baseSets(),
     hardware = true,
+    noTooltipProcessor = extra.noTooltipProcessor,
     bindingsXml = BINDINGS_XML,
     time = function() return math.floor(now) end,
     now = function() return now end,
@@ -794,4 +795,149 @@ do
   RG.hideToast()
 
   assertClean(c, "8. region swap banner")
+end
+
+-- =========================================================================
+-- 9. Item Hover Tooltip Indicator (Biome / Region Auto-Use)
+-- =========================================================================
+do
+  local c = mk({ zone = "Orgrimmar" })
+  local RG = c.ns.regionGear
+  local C = c.ns.char
+
+  -- Configure Volcanic (91005), multi-biome Forest+Mountain (91002), Water (91006), and Raid-only Cavern (91004)
+  RG.addRule({ itemID = 91005, biomes = { volcanic = true }, slotMode = "auto" })
+  RG.addRule({ itemID = 91002, biomes = { forest = true, mountain = true }, slotMode = "auto" })
+  RG.addRule({ itemID = 91006, water = true, slotMode = "auto" })
+  local cavRule = RG.addRule({ itemID = 91004, biomes = { cavern = true }, sets = { [1] = "Raid" }, slotMode = "auto" })
+
+  local function findBagSlot(itemID)
+    for idx, entry in ipairs(c.opts.bags[0]) do
+      if entry and entry.id == itemID then return 0, idx end
+    end
+    error("item " .. tostring(itemID) .. " not in bag 0", 2)
+  end
+
+  local function tipText(tt)
+    return table.concat((tt or c.tooltip)._lines or {}, "\n")
+  end
+
+  local function countMatches(str, needle)
+    local n, pos = 0, 1
+    while true do
+      local i = str:find(needle, pos, true)
+      if not i then break end
+      n = n + 1
+      pos = i + #needle
+    end
+    return n
+  end
+
+  -- 9.1 Hovering a configured Volcanic item in bags shows Region Gear auto-use + Volcanic
+  local b, s = findBagSlot(91005)
+  c.tooltip:SetBagItem(b, s)
+  local txtVolc = tipText()
+  check(txtVolc:find("Region Gear", 1, true) ~= nil and txtVolc:find("Volcanic", 1, true) ~= nil,
+    "9.1: bag hover on Volcanic item must show Region Gear & Volcanic, got: " .. txtVolc)
+  check(countMatches(txtVolc, "Region Gear") == 1,
+    "9.1: Region Gear line must appear exactly once, got: " .. txtVolc)
+
+  -- 9.2 Hovering a multi-biome item in bags lists both biomes
+  b, s = findBagSlot(91002)
+  c.tooltip:SetBagItem(b, s)
+  local txtMulti = tipText()
+  check(txtMulti:find("Forest", 1, true) ~= nil and txtMulti:find("Mountain", 1, true) ~= nil,
+    "9.2: bag hover on multi-biome item must list Forest and Mountain, got: " .. txtMulti)
+
+  -- 9.3 Hovering a Water item in bags shows Water
+  b, s = findBagSlot(91006)
+  c.tooltip:SetBagItem(b, s)
+  local txtWater = tipText()
+  check(txtWater:find("Region Gear", 1, true) ~= nil and txtWater:find("Water", 1, true) ~= nil,
+    "9.3: bag hover on Water item must show Water, got: " .. txtWater)
+
+  -- 9.4 Hovering a set-restricted item in bags shows the set filter (Raid)
+  b, s = findBagSlot(91004)
+  c.tooltip:SetBagItem(b, s)
+  local txtSet = tipText()
+  check(txtSet:find("Cavern", 1, true) ~= nil and txtSet:find("Raid", 1, true) ~= nil,
+    "9.4: bag hover on set-restricted item must show Cavern and Raid, got: " .. txtSet)
+
+  -- 9.5 Hovering a PAUSED rule still identifies it as a biome set item, labeled Paused
+  RG.toggleRule(cavRule.id, false)
+  c.tooltip:SetBagItem(b, s)
+  local txtPaused = tipText()
+  check(txtPaused:find("Region Gear", 1, true) ~= nil and txtPaused:find("Paused", 1, true) ~= nil
+    and txtPaused:find("Cavern", 1, true) ~= nil,
+    "9.5: paused rule bag hover must show Paused and Cavern, got: " .. txtPaused)
+  RG.toggleRule(cavRule.id, true)
+
+  -- 9.6 Hovering a NORMAL non-Region-Gear item adds ZERO Region Gear lines
+  b, s = findBagSlot(2005)
+  c.tooltip:SetBagItem(b, s)
+  local txtNorm = tipText()
+  check(txtNorm:find("Region Gear", 1, true) == nil,
+    "9.6: normal item hover must not show Region Gear, got: " .. txtNorm)
+
+  -- 9.7 Travel into Burning Steppes (Volcanic) -> Embercore Talisman auto-equips -> paperdoll slot hover shows Active + Reverts to WITHOUT duplicates!
+  c.travel("Burning Steppes", "")
+  check(c.wears(T2) == 91005, "9.7: Embercore Talisman auto-equipped in Volcanic zone")
+  C.open()
+  C.refresh()
+  local aroundT2 = C.aroundView.slots.trinket2
+  aroundT2._scripts.OnEnter(aroundT2)
+  local txtEquipped = tipText()
+  check(txtEquipped:find("Region Gear", 1, true) ~= nil and txtEquipped:find("Volcanic", 1, true) ~= nil
+    and txtEquipped:find("Devilsaur Eye", 1, true) ~= nil,
+    "9.7: equipped active slot hover shows Region Gear, Volcanic & revert item, got: " .. txtEquipped)
+  check(countMatches(txtEquipped, "Region Gear") == 1,
+    "9.7: paperdoll slot hover must NOT duplicate Region Gear lines, got: " .. txtEquipped)
+  aroundT2._scripts.OnLeave(aroundT2)
+  C.close()
+
+  -- 9.8 Blizzard GameTooltip:SetInventoryItem (without FantasyForce panel) also shows active override + revert item
+  c.tooltip:SetOwner(c.env.UIParent, "ANCHOR_NONE")
+  c.tooltip:SetInventoryItem("player", T2)
+  local txtBlizzSlot = tipText()
+  check(txtBlizzSlot:find("Region Gear", 1, true) ~= nil and txtBlizzSlot:find("Devilsaur Eye", 1, true) ~= nil,
+    "9.8: Blizzard inventory slot hover shows active override & revert item, got: " .. txtBlizzSlot)
+  check(countMatches(txtBlizzSlot, "Region Gear") == 1,
+    "9.8: Blizzard inventory slot hover must appear once, got: " .. txtBlizzSlot)
+
+  -- 9.9 Item link hover (ItemRefTooltip) also shows Region Gear biome info
+  if c.env.ItemRefTooltip then
+    c.env.ItemRefTooltip:SetHyperlink("|cffa335ee|Hitem:91005::::::::60:::::|h[Embercore Talisman]|h|r")
+    local txtRef = tipText(c.env.ItemRefTooltip)
+    check(txtRef:find("Region Gear", 1, true) ~= nil and txtRef:find("Volcanic", 1, true) ~= nil,
+      "9.9: ItemRefTooltip link hover shows Region Gear & Volcanic, got: " .. txtRef)
+  end
+
+  -- 9.10 Secret tooltip data does not throw
+  local SECRET = setmetatable({}, { __tostring = function() error("secret") end })
+  c.env.issecretvalue = function(v) return rawequal(v, SECRET) end
+  if c.ttItemPost then
+    c.ttItemPost(c.tooltip, SECRET)
+    c.ttItemPost(c.tooltip, { id = SECRET })
+  end
+
+  assertClean(c, "9. item hover tooltip indicator")
+end
+
+-- Legacy client without TooltipDataProcessor: paperdoll C.regionSlotTip fallback still works with zero hooks!
+do
+  local c = mk({ zone = "Orgrimmar", noTooltipProcessor = true })
+  local RG = c.ns.regionGear
+  local C = c.ns.char
+  RG.addRule({ itemID = 91005, biomes = { volcanic = true }, slotMode = "auto" })
+  c.travel("Burning Steppes", "")
+  C.open()
+  C.refresh()
+  local aroundT2 = C.aroundView.slots.trinket2
+  aroundT2._scripts.OnEnter(aroundT2)
+  local txtLegacy = table.concat(c.tooltip._lines or {}, "\n")
+  check(txtLegacy:find("Region Gear", 1, true) ~= nil and txtLegacy:find("Devilsaur Eye", 1, true) ~= nil,
+    "9.11: legacy client without TooltipDataProcessor still shows paperdoll Region Gear tooltip, got: " .. txtLegacy)
+  aroundT2._scripts.OnLeave(aroundT2)
+  C.close()
+  assertClean(c, "9.11 legacy tooltip fallback")
 end

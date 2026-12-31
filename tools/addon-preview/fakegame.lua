@@ -808,6 +808,7 @@ function FakeGame.newClient(o)
   function Frame.SetBagItem(f, bag, slot)
     local s = o.bags and o.bags[bag] and o.bags[bag][slot]
     f._bagItem = { bag = bag, slot = slot }
+    f._invSlot = nil
     if s and s.id then
       f:SetItemByID(s.id)
     else
@@ -826,8 +827,9 @@ function FakeGame.newClient(o)
   function Frame.SetInventoryItem(f, unit, slot)
     local link = unit == "player" and client.wornLink and client.wornLink(slot)
     if not link then return false end
-    f:SetHyperlink(link:match("|H(item:[^|]+)|h"))
+    f._bagItem = nil
     f._invSlot = slot
+    f:SetHyperlink(link:match("|H(item:[^|]+)|h"))
     if f == client.tooltip and client.opts.alwaysCompare then env.GameTooltip_ShowCompareItem(f) end
     return true
   end
@@ -3069,8 +3071,16 @@ function FakeGame.newClient(o)
   env.Enum.PlayerInteractionType = env.Enum.PlayerInteractionType or {}
   env.Enum.PlayerInteractionType.MailInfo = 17
   if not o.noTooltipProcessor then
+    client.ttPostList = {}
+    client.ttItemPostList = {}
     env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
-      if kind == 2 then client.ttPost = fn elseif kind == 0 then client.ttItemPost = fn end
+      if kind == 2 then
+        client.ttPostList[#client.ttPostList + 1] = fn
+        client.ttPost = function(...) for _, f in ipairs(client.ttPostList) do f(...) end end
+      elseif kind == 0 then
+        client.ttItemPostList[#client.ttItemPostList + 1] = fn
+        client.ttItemPost = function(...) for _, f in ipairs(client.ttItemPostList) do f(...) end end
+      end
     end }
   end
   client.hooks = {}

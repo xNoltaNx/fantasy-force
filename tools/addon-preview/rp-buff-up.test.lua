@@ -1052,7 +1052,12 @@ do
   check(got.said and W.said[#W.said].msg:find("Fresh Soulstone.", 1, true), "Warlock Soulstone fires RP line")
 
   -- Carrying Major Soulstone (16896) -> All buffed.
+  -- Carrying Major Soulstone (16896) without Soulstone Resurrection -> applies Soulstone on self, then All buffed.
   wBags[0][3] = { id = 16896, count = 1 }
+  got = doubleTap(W)
+  check(got.spell == "item:16896" and got.on == "Guldan",
+    "Warlock seq 4: applies Major Soulstone on self: " .. tostring(got.spell) .. " on " .. tostring(got.on))
+  W.auras["Soulstone Resurrection"] = 1800
   got = doubleTap(W)
   check(not got.cast and not got.said and printed(W, "All buffed.", got.chat + 1),
     "Warlock carrying both stones: All buffed.: " .. tostring(got.spell))

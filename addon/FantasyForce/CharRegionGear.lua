@@ -53,7 +53,33 @@ RG.BIOMES = {
 local BIOME_BY_KEY = {}
 for _, b in ipairs(RG.BIOMES) do BIOME_BY_KEY[b.key] = b end
 
--- Distinct, high-contrast Warcraft colors for every WoW Forever biome, water, zone, and base-gear revert.
+-- Situational creature-type & instance/context triggers (Undead, Dragonkin, Demons, Beasts, etc.)
+RG.CREATURES = {
+  { key = "undead",     label = "Undead",     short = "Undead" },
+  { key = "dragonkin",  label = "Dragonkin",  short = "Dragonkin" },
+  { key = "demon",      label = "Demons",     short = "Demon" },
+  { key = "beast",      label = "Beasts",     short = "Beast" },
+  { key = "elemental",  label = "Elementals", short = "Elemental" },
+  { key = "giant",      label = "Giants",     short = "Giant" },
+  { key = "humanoid",   label = "Humanoids",  short = "Humanoid" },
+  { key = "mechanical", label = "Mechanical", short = "Mechanical" },
+}
+
+local CREATURE_BY_KEY = {}
+for _, c in ipairs(RG.CREATURES) do CREATURE_BY_KEY[c.key] = c end
+
+RG.CONTEXTS = {
+  { key = "bg",       label = "Battlegrounds", short = "Battleground" },
+  { key = "dungeon",  label = "Dungeons",      short = "Dungeon" },
+  { key = "raid",     label = "Raids",         short = "Raid" },
+  { key = "outdoors", label = "Outdoors",      short = "Outdoors" },
+  { key = "indoors",  label = "Indoors",       short = "Indoors" },
+}
+
+local CONTEXT_BY_KEY = {}
+for _, ctx in ipairs(RG.CONTEXTS) do CONTEXT_BY_KEY[ctx.key] = ctx end
+
+-- Distinct, high-contrast Warcraft colors for every WoW Forever biome, creature type, context, water, zone, and base-gear revert.
 RG.REGION_COLORS = {
   forest     = { 0.36, 0.88, 0.48, hex = "5ce07a" },
   marsh      = { 0.32, 0.84, 0.70, hex = "52d6b3" },
@@ -65,6 +91,19 @@ RG.REGION_COLORS = {
   cavern     = { 0.56, 0.68, 0.98, hex = "8fadfa" },
   stronghold = { 0.96, 0.78, 0.32, hex = "f5c752" },
   volcanic   = { 1.00, 0.44, 0.24, hex = "ff703d" },
+  undead     = { 0.64, 0.92, 0.46, hex = "a3eb75" },
+  dragonkin  = { 1.00, 0.54, 0.34, hex = "ff8a57" },
+  demon      = { 0.86, 0.44, 1.00, hex = "db70ff" },
+  beast      = { 0.94, 0.72, 0.36, hex = "f0b85c" },
+  elemental  = { 0.40, 0.86, 1.00, hex = "66dbff" },
+  giant      = { 0.84, 0.74, 0.60, hex = "d6bd99" },
+  humanoid   = { 0.92, 0.82, 0.66, hex = "ebd1a8" },
+  mechanical = { 0.74, 0.84, 0.90, hex = "bdd6e6" },
+  bg         = { 1.00, 0.38, 0.38, hex = "ff6161" },
+  dungeon    = { 0.52, 0.82, 1.00, hex = "85d1ff" },
+  raid       = { 0.98, 0.76, 0.30, hex = "fac24d" },
+  outdoors   = { 0.56, 0.90, 0.56, hex = "8fe68f" },
+  indoors    = { 0.76, 0.76, 0.86, hex = "c2c2db" },
   water      = { 0.28, 0.74, 1.00, hex = "47bdff" },
   zone       = { 0.95, 0.85, 0.56, hex = "f2d98f" },
   revert     = { 0.78, 0.80, 0.84, hex = "c7ccd6" },
@@ -77,6 +116,16 @@ function RG.regionColor(key)
     for _, b in ipairs(RG.BIOMES) do
       if b.short:lower() == low or b.label:lower() == low then
         return RG.REGION_COLORS[b.key]
+      end
+    end
+    for _, c in ipairs(RG.CREATURES) do
+      if c.short:lower() == low or c.label:lower() == low then
+        return RG.REGION_COLORS[c.key]
+      end
+    end
+    for _, ctx in ipairs(RG.CONTEXTS) do
+      if ctx.short:lower() == low or ctx.label:lower() == low then
+        return RG.REGION_COLORS[ctx.key]
       end
     end
   end
@@ -176,7 +225,9 @@ RG.ZONE_BIOMES = {
   ["vord'anaar prison"] = { "cavern", "stronghold" },
   ["caverns of time"] = { "cavern" },
   ["excavation site"] = { "cavern" },
+  ["excavation site: wetlands"] = { "marsh", "cavern" },
   ["blackmaw hold"] = { "cavern", "stronghold" },
+  ["shaper's terrace"] = { "forest", "mountain" },
   ["the stockade"] = { "cavern", "stronghold" },
   ["stormwind stockade"] = { "cavern", "stronghold" },
   ["deeprun tram"] = { "cavern" },
@@ -193,6 +244,7 @@ RG.ZONE_BIOMES = {
   ["hall of thanes"] = { "stronghold", "cavern" },
   ["krol'dok stronghold"] = { "stronghold" },
   ["alcaz prison"] = { "stronghold" },
+  ["alcaz island prison"] = { "stronghold" },
   -- Volcanic
   ["searing gorge"] = { "volcanic" },
   ["burning steppes"] = { "volcanic" },
@@ -220,6 +272,39 @@ RG.SUBZONE_BIOMES = {
   ["slitherblade shore"] = { "marsh" },
 }
 
+-- High-confidence dungeon / raid / zone creature-type affinities (layered with live out-of-combat target type).
+RG.ZONE_CREATURES = {
+  ["stratholme"] = { "undead" },
+  ["scholomance"] = { "undead" },
+  ["naxxramas"] = { "undead" },
+  ["razorfen downs"] = { "undead" },
+  ["karazhan crypts"] = { "undead" },
+  ["eastern plaguelands"] = { "undead" },
+  ["western plaguelands"] = { "undead" },
+  ["ruins of lordaeron"] = { "undead" },
+  ["duskwood"] = { "undead" },
+  ["onyxia's lair"] = { "dragonkin" },
+  ["blackwing lair"] = { "dragonkin" },
+  ["upper blackrock spire"] = { "dragonkin" },
+  ["blasted lands"] = { "demon" },
+  ["dire maul"] = { "demon" },
+  ["molten core"] = { "elemental" },
+  ["gnomeregan"] = { "mechanical" },
+}
+
+RG.SUBZONE_CREATURES = {
+  ["graveyard"] = { "undead" },
+  ["wyrmbog"] = { "dragonkin" },
+  ["mazthoril"] = { "dragonkin" },
+  ["dreadmaul rock"] = { "dragonkin" },
+  ["grim batol"] = { "dragonkin" },
+  ["blackwing"] = { "dragonkin" },
+  ["darkwhisper gorge"] = { "demon" },
+  ["jaedenar"] = { "demon" },
+  ["shadow hold"] = { "demon" },
+  ["tainted scar"] = { "demon" },
+}
+
 -- Keyword patterns used inside conditional tooltip lines to map WoW Forever text -> biome keys.
 local BIOME_KEYWORDS = {
   { key = "forest",     words = { "forest and grassland", "forests and grasslands", "forest", "grassland", "woodland", "jungle" } },
@@ -234,17 +319,56 @@ local BIOME_KEYWORDS = {
   { key = "volcanic",   words = { "volcanic", "volcano", "lava", "magma" } },
 }
 
+local CREATURE_KEYWORDS = {
+  { key = "undead",     words = { "undead", "scourge", "scourgestone", "scourgestones" } },
+  { key = "dragonkin",  words = { "dragonkin", "dragons", "dragon", "drake", "wyrm", "shadow flame" } },
+  { key = "demon",      words = { "demons", "demon", "demonic" } },
+  { key = "beast",      words = { "beasts", "beast" } },
+  { key = "elemental",  words = { "elementals", "elemental" } },
+  { key = "giant",      words = { "giants", "giant" } },
+  { key = "humanoid",   words = { "humanoids", "humanoid" } },
+  { key = "mechanical", words = { "mechanicals", "mechanical" } },
+}
+
+local CONTEXT_KEYWORDS = {
+  { key = "bg",       words = { "battlegrounds", "battleground", "in pvp", "against players", "enemy players" } },
+  { key = "dungeon",  words = { "in dungeons", "in a dungeon", "5-player", "party instances" } },
+  { key = "raid",     words = { "in raids", "in a raid", "raid instances" } },
+  { key = "outdoors", words = { "while outdoors", "when outdoors", "in outdoor" } },
+  { key = "indoors",  words = { "while indoors", "when indoors", "in indoor" } },
+}
+
 local COND_PATTERNS = {
   "while in ", "when in ", "while inside ", "when inside ",
   "while fighting in ", "when fighting in ", "while exploring ",
-  "in or on water", "while swimming", "while in water", "when in water",
-  "areas", "zones", "regions", "environments",
+  "in or on water", "in or near water", "while swimming", "while in water", "when in water",
+  "underwater", "swim speed",
+  "areas", "zones", "regions", "environments", "biome",
   "bonus in ", "increased in ", "doubled in ", "tripled in ", "stronger in ", "empowered in ",
   "only works in ", "only usable in ", "active in ",
+  "battleground", "in dungeons", "in a dungeon", "in raids", "in a raid", "outdoors", "indoors",
+}
+
+local CREATURE_LINE_PATTERNS = {
+  "against ", "done to ", "dealt to ", "damage to ", "healing to ", "when fighting ", "while fighting ",
+  "when attacking ", "while attacking ", "when battling ", "while battling ",
+  "when in combat with ", "while in combat with ",
+  "versus ", "vs ", "vs. ", "from the undead", "from undead", "from dragon", "from demon",
+  "from beast", "from elemental", "from giant", "from humanoid", "from mechanical",
+  "to the undead", "to undead", "to dragon", "to demon", "to beast", "to elemental",
+  "to giant", "to humanoid", "to mechanical",
+  "slaying", "scourgestone", "shadow flame", "silithid", "qiraji",
+}
+
+local REJECT_PATTERNS = {
+  "teleport", "returns you to", "transports",
+  "summons a", "summons an", "activates your", "calls forth",
+  "creates a", "conjures a", "transforms you", "teaches you", "companion",
 }
 
 local WATER_PATTERNS = {
-  "in or on water", "while swimming", "while in water", "when in water", "underwater",
+  "in or on water", "in or near water", "while swimming", "while in water", "when in water",
+  "underwater", "swim speed",
 }
 
 local SLOT_SHORT = {
@@ -412,7 +536,39 @@ local function nextRuleId()
   return id
 end
 
--- ------------------------------------------------------- location & biome classifier --
+-- ------------------------------------------------------- location, creature & context classifier --
+local TARGET_CREATURE_MAP = {
+  undead = "undead",
+  dragonkin = "dragonkin",
+  demon = "demon",
+  beast = "beast",
+  elemental = "elemental",
+  giant = "giant",
+  humanoid = "humanoid",
+  mechanical = "mechanical",
+}
+
+local function currentHostileTargetCreature()
+  if type(UnitExists) ~= "function" or type(UnitCanAttack) ~= "function" or type(UnitCreatureType) ~= "function" then
+    return nil, false
+  end
+  local exists = try(UnitExists, "target")
+  if isSec(exists) or not exists then return nil, false end
+  local canAtk = try(UnitCanAttack, "player", "target")
+  if isSec(canAtk) or not canAtk then return nil, false end
+  if type(UnitIsDeadOrGhost) == "function" then
+    local dead = try(UnitIsDeadOrGhost, "target")
+    if isSec(dead) or dead then return nil, false end
+  end
+  if type(UnitIsPlayer) == "function" then
+    local isPlr = try(UnitIsPlayer, "target")
+    if isSec(isPlr) or isPlr then return nil, true end
+  end
+  local raw = try(UnitCreatureType, "target")
+  if isSec(raw) or type(raw) ~= "string" then return nil, true end
+  return TARGET_CREATURE_MAP[norm(raw)], true
+end
+
 function RG.currentLocation()
   local rawReal = type(GetRealZoneText) == "function" and try(GetRealZoneText) or nil
   local zone = trim(rawReal)
@@ -439,6 +595,57 @@ function RG.currentLocation()
       end
     end
   end
+  -- Creature-type affinities: zone + subzone + live/sticky out-of-combat hostile target
+  local creatures, creatureList = {}, {}
+  local function addCreature(k)
+    if k and CREATURE_BY_KEY[k] and not creatures[k] then
+      creatures[k] = true
+      creatureList[#creatureList + 1] = k
+    end
+  end
+  for _, cKey in ipairs(RG.ZONE_CREATURES[zKey] or {}) do addCreature(cKey) end
+  for _, cKey in ipairs(RG.SUBZONE_CREATURES[sKey] or {}) do addCreature(cKey) end
+  if sKey ~= "" and not RG.SUBZONE_CREATURES[sKey] then
+    for k, list in pairs(RG.SUBZONE_CREATURES) do
+      if sKey:find(k, 1, true) then
+        for _, cKey in ipairs(list) do addCreature(cKey) end
+      end
+    end
+  end
+  local resting = type(IsResting) == "function" and (not isSec(try(IsResting)) and try(IsResting) and true or false) or false
+  if resting or (RG._targetZone and RG._targetZone ~= zKey) then
+    RG._targetCreature, RG._targetZone = nil, nil
+  end
+  local tgtC, isHostile = currentHostileTargetCreature()
+  if isHostile then
+    if tgtC then
+      RG._targetCreature, RG._targetZone = tgtC, zKey
+    else
+      RG._targetCreature, RG._targetZone = nil, nil
+    end
+  end
+  if RG._targetCreature and not resting then addCreature(RG._targetCreature) end
+  -- Instance / outdoor / indoor contexts
+  local contexts = {}
+  if type(IsInInstance) == "function" then
+    local okI, inInst, instType = pcall(IsInInstance)
+    if okI and not isSec(inInst) and inInst and not isSec(instType) then
+      if instType == "pvp" then contexts.bg = true
+      elseif instType == "party" then contexts.dungeon = true
+      elseif instType == "raid" then contexts.raid = true end
+    end
+  end
+  if zKey == "warsong gulch" or zKey == "arathi basin" or zKey == "alterac valley" then
+    contexts.bg = true
+  end
+  if type(IsOutdoors) == "function" then
+    local okO, v = pcall(IsOutdoors)
+    if okO and not isSec(v) and v then contexts.outdoors = true end
+  end
+  if type(IsIndoors) == "function" then
+    local okIn, v = pcall(IsIndoors)
+    if okIn and not isSec(v) and v then contexts.indoors = true end
+  end
   local parts = {}
   for _, k in ipairs(biomeList) do parts[#parts + 1] = BIOME_BY_KEY[k].short end
   if water then parts[#parts + 1] = "Water" end
@@ -449,21 +656,39 @@ function RG.currentLocation()
     subZoneKey = sKey,
     biomes = biomes,
     biomeList = biomeList,
+    creatures = creatures,
+    creatureList = creatureList,
+    contexts = contexts,
     water = water,
     biomeSummary = #parts > 0 and table.concat(parts, " \194\183 ") or "No biome match",
   }
 end
 
 -- ------------------------------------------------------- tooltip scanner --
-local function isConditionalLine(low)
-  if low == "" then return false end
-  -- Reject quoted flavor text, teleports, hearthstones, and requirements
-  if low:sub(1, 1) == '"' or low:sub(1, 1) == "'" then return false end
-  if low:find("teleport", 1, true) or low:find("returns you to", 1, true) or low:find("transports", 1, true) then
-    return false
+local function isRejectedLine(low)
+  if low == "" then return true end
+  if low:sub(1, 1) == '"' or low:sub(1, 1) == "'" then return true end
+  if low:find("^requires ") or low:find("^quest item") or low:find("^binds ")
+    or low:find("^classes:") or low:find("^races:") or low:find("^unique") or low:find("^set:") then
+    return true
   end
-  if low:find("^requires ") or low:find("^quest item") then return false end
+  for _, pat in ipairs(REJECT_PATTERNS) do
+    if low:find(pat, 1, true) then return true end
+  end
+  return false
+end
+
+local function isConditionalLine(low)
+  if isRejectedLine(low) then return false end
   for _, pat in ipairs(COND_PATTERNS) do
+    if low:find(pat, 1, true) then return true end
+  end
+  return false
+end
+
+local function isCreatureLine(low)
+  if isRejectedLine(low) then return false end
+  for _, pat in ipairs(CREATURE_LINE_PATTERNS) do
     if low:find(pat, 1, true) then return true end
   end
   return false
@@ -471,46 +696,83 @@ end
 
 -- Word-boundary-safe check so "cave" does not match "scavenger" or "snow" inside another word.
 local function hasPhrase(low, phrase)
-  local pat = "%f[%a]" .. phrase:gsub("([^%w%s])", "%%%1")
+  local pat = "%f[%a]" .. phrase:gsub("([^%w%s])", "%%%1") .. "%f[%A]"
   return low:find(pat) ~= nil
 end
 
 function RG.parseTooltipLines(lines)
-  local biomes, zones, water, bonusText = {}, {}, false, nil
+  local biomes, zones, creatures, contexts, water, bonusText = {}, {}, {}, {}, false, nil
   local matched = false
   if type(lines) ~= "table" then
-    return { biomes = biomes, zones = zones, water = false, bonusText = nil, matched = false }
+    return { biomes = biomes, zones = zones, creatures = creatures, contexts = contexts,
+      water = false, bonusText = nil, matched = false }
   end
   for i = 2, #lines do
     local raw = trim(lines[i])
     local low = raw:lower()
-    if isConditionalLine(low) then
+    if not isRejectedLine(low) then
       local lineHit = false
-      for _, wp in ipairs(WATER_PATTERNS) do
-        if low:find(wp, 1, true) then
-          water = true
-          lineHit = true
-          break
-        end
-      end
-      for _, entry in ipairs(BIOME_KEYWORDS) do
-        for _, word in ipairs(entry.words) do
-          if hasPhrase(low, word) then
-            biomes[entry.key] = true
+      local condLine = isConditionalLine(low)
+      local creatLine = isCreatureLine(low)
+      if condLine then
+        for _, wp in ipairs(WATER_PATTERNS) do
+          if low:find(wp, 1, true) then
+            water = true
             lineHit = true
             break
           end
         end
-      end
-      -- Match explicit zone/dungeon/raid names after "in " / "inside "
-      if low:find(" in ", 1, true) or low:find("^in ", 1, true) or low:find("inside ", 1, true) then
-        for zKey in pairs(RG.ZONE_BIOMES) do
-          if #zKey >= 6 and (low:find("in " .. zKey, 1, true) or low:find("in the " .. zKey, 1, true)
-            or low:find("inside " .. zKey, 1, true) or low:find("inside the " .. zKey, 1, true)) then
-            local disp = zKey:gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end)
-            zones[zKey] = disp
-            lineHit = true
+        for _, entry in ipairs(BIOME_KEYWORDS) do
+          for _, word in ipairs(entry.words) do
+            if hasPhrase(low, word) then
+              biomes[entry.key] = true
+              lineHit = true
+              break
+            end
           end
+        end
+        for _, entry in ipairs(CONTEXT_KEYWORDS) do
+          for _, word in ipairs(entry.words) do
+            if hasPhrase(low, word) then
+              contexts[entry.key] = true
+              lineHit = true
+              break
+            end
+          end
+        end
+        -- Match explicit zone/dungeon/raid names after "in " / "inside "
+        if low:find(" in ", 1, true) or low:find("^in ", 1, true) or low:find("inside ", 1, true) then
+          for zKey in pairs(RG.ZONE_BIOMES) do
+            if #zKey >= 6 and (low:find("in " .. zKey, 1, true) or low:find("in the " .. zKey, 1, true)
+              or low:find("inside " .. zKey, 1, true) or low:find("inside the " .. zKey, 1, true)) then
+              local disp = zKey:gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end)
+              zones[zKey] = disp
+              lineHit = true
+            end
+          end
+        end
+      end
+      if creatLine then
+        for _, entry in ipairs(CREATURE_KEYWORDS) do
+          for _, word in ipairs(entry.words) do
+            if hasPhrase(low, word) then
+              creatures[entry.key] = true
+              lineHit = true
+              break
+            end
+          end
+        end
+        if low:find("shadow flame", 1, true) then
+          creatures.dragonkin = true
+          zones["onyxia's lair"] = "Onyxia's Lair"
+          zones["blackwing lair"] = "Blackwing Lair"
+          lineHit = true
+        end
+        if hasPhrase(low, "silithid") or hasPhrase(low, "qiraji") then
+          zones["silithus"] = "Silithus"
+          zones["ruins of ahn'qiraj"] = "Ruins of Ahn'Qiraj"
+          zones["temple of ahn'qiraj"] = "Temple of Ahn'Qiraj"
+          lineHit = true
         end
       end
       if lineHit then
@@ -519,7 +781,8 @@ function RG.parseTooltipLines(lines)
       end
     end
   end
-  return { biomes = biomes, zones = zones, water = water, bonusText = bonusText, matched = matched }
+  return { biomes = biomes, zones = zones, creatures = creatures, contexts = contexts,
+    water = water, bonusText = bonusText, matched = matched }
 end
 
 local function readTooltipLines(bag, bagSlot, invSlot)
@@ -576,6 +839,8 @@ function RG.scanItem(itemID, bag, bagSlot, invSlot, link)
   local parsed = RG.parseTooltipLines(lines)
   meta.biomes = parsed.biomes
   meta.zones = parsed.zones
+  meta.creatures = parsed.creatures
+  meta.contexts = parsed.contexts
   meta.water = parsed.water
   meta.bonusText = parsed.bonusText
   meta.matched = parsed.matched
@@ -644,6 +909,12 @@ function RG.regionLabel(rule)
   for _, b in ipairs(RG.BIOMES) do
     if rule.biomes and rule.biomes[b.key] then parts[#parts + 1] = b.short end
   end
+  for _, c in ipairs(RG.CREATURES) do
+    if rule.creatures and rule.creatures[c.key] then parts[#parts + 1] = c.short end
+  end
+  for _, ctx in ipairs(RG.CONTEXTS) do
+    if rule.contexts and rule.contexts[ctx.key] then parts[#parts + 1] = ctx.short end
+  end
   if type(rule.zones) == "table" then
     local zList = {}
     for _, disp in pairs(rule.zones) do zList[#zList + 1] = tostring(disp) end
@@ -702,6 +973,8 @@ function RG.addRule(spec)
     existing.enabled = true
     if type(spec.biomes) == "table" then existing.biomes = copyMap(spec.biomes) end
     if type(spec.zones) == "table" then existing.zones = copyMap(spec.zones) end
+    if type(spec.creatures) == "table" then existing.creatures = copyMap(spec.creatures) end
+    if type(spec.contexts) == "table" then existing.contexts = copyMap(spec.contexts) end
     if spec.water ~= nil then existing.water = spec.water and true or false end
     if spec.slotMode ~= nil then existing.slotMode = spec.slotMode end
     if spec.sets ~= nil then existing.sets = mapEmpty(spec.sets) and nil or copyMap(spec.sets) end
@@ -719,6 +992,8 @@ function RG.addRule(spec)
     slotMode = spec.slotMode or "auto",
     biomes = copyMap(spec.biomes),
     zones = copyMap(spec.zones),
+    creatures = copyMap(spec.creatures),
+    contexts = copyMap(spec.contexts),
     water = spec.water and true or false,
     sets = (type(spec.sets) == "table" and not mapEmpty(spec.sets)) and copyMap(spec.sets) or nil,
     enabled = spec.enabled ~= false,
@@ -791,12 +1066,14 @@ function RG.setRuleSets(ruleId, setsMap)
   return true
 end
 
-function RG.setRuleRegions(ruleId, biomes, zones, water)
+function RG.setRuleRegions(ruleId, biomes, zones, water, creatures, contexts)
   local r = RG.findRule(ruleId)
   if not r then return false end
   r.biomes = copyMap(biomes)
   r.zones = copyMap(zones)
   r.water = water and true or false
+  if creatures ~= nil then r.creatures = copyMap(creatures) end
+  if contexts ~= nil then r.contexts = copyMap(contexts) end
   RG.evaluate("rule-regions")
   return true
 end
@@ -896,6 +1173,20 @@ local function ruleMatchesLocation(rule, loc)
     end
     if loc.subZoneKey ~= "" and rule.zones[loc.subZoneKey] then
       return true, tostring(rule.zones[loc.subZoneKey]), "zone"
+    end
+  end
+  if type(rule.creatures) == "table" and type(loc.creatures) == "table" then
+    for _, c in ipairs(RG.CREATURES) do
+      if rule.creatures[c.key] and loc.creatures[c.key] then
+        return true, c.short, c.key
+      end
+    end
+  end
+  if type(rule.contexts) == "table" and type(loc.contexts) == "table" then
+    for _, ctx in ipairs(RG.CONTEXTS) do
+      if rule.contexts[ctx.key] and loc.contexts[ctx.key] then
+        return true, ctx.short, ctx.key
+      end
     end
   end
   if type(rule.biomes) == "table" then
@@ -999,6 +1290,7 @@ function RG.evaluate(reason)
   -- Yield cleanly during Mounted, Fishing Mode, or non-combat Profession sets
   local pausedBy = inNonCombatMode()
   if pausedBy then
+    if pausedBy == "mounted" then RG._targetCreature, RG._targetZone = nil, nil end
     RG.pending = true
     RG.hideToast()
     syncUI()
@@ -1448,6 +1740,8 @@ function RG.ensureToast()
         slotMode = "auto",
         biomes = it.biomes,
         zones = it.zones,
+        creatures = it.creatures,
+        contexts = it.contexts,
         water = it.water,
         autoDetected = true,
         bonusText = it.bonusText,
@@ -1761,17 +2055,194 @@ function C.paintRegionBadges()
   end
 end
 
+local function hasRegionTipLine(tt)
+  if not tt then return false end
+  if type(tt._lines) == "table" then
+    local n = #tt._lines
+    for i = max(1, n - 5), n do
+      local s = tt._lines[i]
+      if type(s) == "string" and s:find("Region Gear", 1, true) then return true end
+    end
+    return false
+  end
+  local numFn = tt.NumLines
+  local getName = tt.GetName
+  if type(numFn) == "function" and type(getName) == "function" then
+    local n = num(try(numFn, tt), 0)
+    local base = sstr(try(getName, tt))
+    if base ~= "" and n > 0 then
+      for i = max(1, n - 5), n do
+        local fs = _G and _G[base .. "TextLeft" .. tostring(i)]
+        if fs and type(fs.GetText) == "function" then
+          local txt = sstr(try(fs.GetText, fs))
+          if txt:find("Region Gear", 1, true) then return true end
+        end
+      end
+    end
+  end
+  return false
+end
+
+local function formatRuleRegions(rule, colored)
+  local parts = {}
+  for _, b in ipairs(RG.BIOMES) do
+    if rule.biomes and rule.biomes[b.key] then
+      if colored then
+        parts[#parts + 1] = "|cff" .. RG.regionColor(b.key).hex .. b.short .. "|r"
+      else
+        parts[#parts + 1] = b.short
+      end
+    end
+  end
+  for _, c in ipairs(RG.CREATURES) do
+    if rule.creatures and rule.creatures[c.key] then
+      if colored then
+        parts[#parts + 1] = "|cff" .. RG.regionColor(c.key).hex .. c.short .. "|r"
+      else
+        parts[#parts + 1] = c.short
+      end
+    end
+  end
+  for _, ctx in ipairs(RG.CONTEXTS) do
+    if rule.contexts and rule.contexts[ctx.key] then
+      if colored then
+        parts[#parts + 1] = "|cff" .. RG.regionColor(ctx.key).hex .. ctx.short .. "|r"
+      else
+        parts[#parts + 1] = ctx.short
+      end
+    end
+  end
+  if type(rule.zones) == "table" then
+    local zList = {}
+    for _, disp in pairs(rule.zones) do zList[#zList + 1] = tostring(disp) end
+    sort(zList)
+    local zHex = RG.regionColor("zone").hex
+    for _, z in ipairs(zList) do
+      parts[#parts + 1] = colored and ("|cff" .. zHex .. z .. "|r") or z
+    end
+  end
+  if rule.water then
+    parts[#parts + 1] = colored and ("|cff" .. RG.regionColor("water").hex .. "Water|r") or "Water"
+  end
+  if #parts == 0 then return nil, false end
+  return table.concat(parts, colored and "|cffb8b0a0, |r" or ", "), true
+end
+
+local function formatRuleSets(setsMap)
+  if mapEmpty(setsMap) then return nil end
+  local names = {}
+  for _, nm in pairs(setsMap) do names[#names + 1] = tostring(nm) end
+  sort(names)
+  return table.concat(names, ", ")
+end
+
+local function resolveActiveSwapForTip(tt, itemID, explicitSlot)
+  local active = RG.activeSwaps()
+  if explicitSlot ~= nil then
+    local sw = active[tonumber(explicitSlot) or 0]
+    if sw and (not itemID or sw.putId == itemID) then return sw end
+    return nil
+  end
+  if tt == ItemRefTooltip then return nil end
+  local owner = type(tt.GetOwner) == "function" and try(tt.GetOwner, tt) or nil
+  if type(owner) == "table" and not isSec(owner) then
+    if owner.ffEquippedSlot and type(owner.data) == "table" and owner.data.slot then
+      local sw = active[tonumber(owner.data.slot) or 0]
+      if sw and (not itemID or sw.putId == itemID) then return sw end
+      return nil
+    end
+    local oname = type(owner.GetName) == "function" and sstr(try(owner.GetName, owner)) or ""
+    if oname:match("^Character.*Slot$") and type(owner.GetID) == "function" then
+      local sid = tonumber(try(owner.GetID, owner))
+      local sw = sid and active[sid] or nil
+      if sw and (not itemID or sw.putId == itemID) then return sw end
+      return nil
+    end
+    if (type(owner.GetBagID) == "function" and tonumber(try(owner.GetBagID, owner)) ~= nil)
+      or oname:find("Bag", 1, true) or oname:find("ContainerFrame", 1, true) then
+      return nil
+    end
+  end
+  if tt._bagItem ~= nil then return nil end
+  if tt._invSlot ~= nil then
+    local sw = active[tonumber(tt._invSlot) or 0]
+    if sw and (not itemID or sw.putId == itemID) then return sw end
+    return nil
+  end
+  if itemID then
+    for _, sw in pairs(active) do
+      if sw.putId == itemID and findBagItem(itemID) == nil then
+        return sw
+      end
+    end
+  end
+  return nil
+end
+
+function RG.tooltip(tt, itemID, explicitSlot)
+  if not tt or isSec(tt) then return end
+  if isSec(itemID) then return end
+  itemID = tonumber(itemID)
+  local sw = resolveActiveSwapForTip(tt, itemID, explicitSlot)
+  local rule = itemID and RG.ruleForItem(itemID) or nil
+  if not sw and not rule then return end
+  if hasRegionTipLine(tt) then return end
+
+  local emHex = rgbHex(STYLE.emText[1], STYLE.emText[2], STYLE.emText[3])
+  try(tt.AddLine, tt, " ", 1, 1, 1)
+  if sw then
+    local regLbl = tostring(sw.regionLabel or "Active")
+    local regCol = RG.regionColor(sw.regionKey or regLbl)
+    try(tt.AddLine, tt,
+      "|cff" .. emHex .. "Region Gear:|r Active (|cff" .. regCol.hex .. regLbl .. "|r)",
+      1, 1, 1)
+    if sw.hadName and sw.hadName ~= "" then
+      try(tt.AddLine, tt, "Reverts to: " .. tostring(sw.hadName), 0.78, 0.78, 0.78)
+    end
+  elseif rule then
+    local d = RG.db()
+    local paused = (not d.enabled) or (not rule.enabled)
+    local regs, hasAny = formatRuleRegions(rule, not paused)
+    if paused then
+      try(tt.AddLine, tt, "Region Gear (Paused): " .. (hasAny and regs or "No region set"), 0.62, 0.65, 0.70, true)
+    elseif hasAny then
+      try(tt.AddLine, tt, "|cff" .. emHex .. "Region Gear:|r Auto-equip in " .. regs, 0.88, 0.90, 0.94, true)
+    else
+      try(tt.AddLine, tt, "|cff" .. emHex .. "Region Gear:|r No region set", 0.72, 0.74, 0.78, true)
+    end
+  end
+  if rule then
+    local setTxt = formatRuleSets(rule.sets)
+    if setTxt then
+      try(tt.AddLine, tt, "Sets: " .. setTxt, 0.72, 0.74, 0.78, true)
+    end
+  end
+  try(tt.Show, tt)
+end
+
+function RG.hookTooltips()
+  if RG._tooltipsHooked then return end
+  local P = TooltipDataProcessor
+  local itemType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item
+  if not (P and type(P.AddTooltipPostCall) == "function" and itemType ~= nil) then return end
+  local ok = pcall(P.AddTooltipPostCall, itemType, function(tt, data)
+    if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+    if type(data) ~= "table" or isSec(data) then return end
+    local id = not isSec(data.id) and tonumber(data.id) or nil
+    if not id then return end
+    pcall(RG.tooltip, tt, id)
+  end)
+  if ok then RG._tooltipsHooked = true end
+end
+
 function C.regionSlotTip(tt, slot)
   if not tt or not slot then return end
-  local sw = RG.activeSwaps()[tonumber(slot) or 0]
-  if not sw then return end
-  try(tt.AddLine, tt, " ", 1, 1, 1)
-  try(tt.AddLine, tt, "Region Gear override (" .. tostring(sw.regionLabel or "Active") .. ")",
-    STYLE.emText[1], STYLE.emText[2], STYLE.emText[3])
-  if sw.hadName and sw.hadName ~= "" then
-    try(tt.AddLine, tt, "Reverts to: " .. tostring(sw.hadName), 0.78, 0.78, 0.78)
-  end
+  local s = tonumber(slot)
+  if not s then return end
+  RG.tooltip(tt, wornItem(s), s)
 end
+
+RG.hookTooltips()
 
 -- ------------------------------------------------------- Sets -> Region Drawer UI --
 function C.syncRegionButton()
@@ -1890,8 +2361,10 @@ local function openAddPicker()
       r:SetScript("OnClick", function(self)
         local d = self.data
         if not d then return end
-        local biomes, zones, water = copyMap(d.biomes), copyMap(d.zones), d.water and true or false
-        if mapEmpty(biomes) and mapEmpty(zones) and not water then
+        local biomes, zones = copyMap(d.biomes), copyMap(d.zones)
+        local creatures, contexts = copyMap(d.creatures), copyMap(d.contexts)
+        local water = d.water and true or false
+        if mapEmpty(biomes) and mapEmpty(zones) and mapEmpty(creatures) and mapEmpty(contexts) and not water then
           if loc.zoneKey ~= "" then
             zones[loc.zoneKey] = loc.zone
           end
@@ -1905,6 +2378,8 @@ local function openAddPicker()
           slotMode = "auto",
           biomes = biomes,
           zones = zones,
+          creatures = creatures,
+          contexts = contexts,
           water = water,
           autoDetected = d.matched and true or false,
           bonusText = d.bonusText,
@@ -1992,12 +2467,20 @@ local function openZonePicker(ruleId)
   for _, b in ipairs(RG.BIOMES) do
     entries[#entries + 1] = { kind = "biome", key = b.key, label = b.label }
   end
+  for _, c in ipairs(RG.CREATURES) do
+    entries[#entries + 1] = { kind = "creature", key = c.key, label = "Enemy: " .. c.label }
+  end
+  for _, ctx in ipairs(RG.CONTEXTS) do
+    entries[#entries + 1] = { kind = "context", key = ctx.key, label = ctx.label }
+  end
 
   local function isChecked(e)
     local r = RG.findRule(f.ruleId)
     if not r then return false end
     if e.kind == "zone" then return r.zones and r.zones[e.key] ~= nil end
     if e.kind == "water" then return r.water and true or false end
+    if e.kind == "creature" then return r.creatures and r.creatures[e.key] == true end
+    if e.kind == "context" then return r.contexts and r.contexts[e.key] == true end
     return r.biomes and r.biomes[e.key] == true
   end
 
@@ -2021,15 +2504,21 @@ local function openZonePicker(ruleId)
         if not (r and ed) then return end
         local bMap = copyMap(r.biomes)
         local zMap = copyMap(r.zones)
+        local cMap = copyMap(r.creatures)
+        local ctxMap = copyMap(r.contexts)
         local wat = r.water and true or false
         if ed.kind == "zone" then
           if zMap[ed.key] then zMap[ed.key] = nil else zMap[ed.key] = ed.disp end
         elseif ed.kind == "water" then
           wat = not wat
+        elseif ed.kind == "creature" then
+          if cMap[ed.key] then cMap[ed.key] = nil else cMap[ed.key] = true end
+        elseif ed.kind == "context" then
+          if ctxMap[ed.key] then ctxMap[ed.key] = nil else ctxMap[ed.key] = true end
         else
           if bMap[ed.key] then bMap[ed.key] = nil else bMap[ed.key] = true end
         end
-        RG.setRuleRegions(r.id, bMap, zMap, wat)
+        RG.setRuleRegions(r.id, bMap, zMap, wat, cMap, ctxMap)
         openZonePicker(r.id)
       end)
       f.rows[i] = row
@@ -2237,18 +2726,19 @@ local function ensureDetRow(D, i)
   r.icon:SetPoint("LEFT", r, "LEFT", 6, 0)
   r.name = C.text(r, "body", 11, C.INK.text)
   r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 33, -6)
-  r.name:SetWidth(108)
+  r.name:SetWidth(98)
   try(r.name.SetWordWrap, r.name, false)
   r.sub = C.text(r, "body", 10, STYLE.emText)
   r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 33, -22)
-  r.sub:SetWidth(108)
+  r.sub:SetWidth(98)
   try(r.sub.SetWordWrap, r.sub, false)
-  r.addBtn = makeChip(r, 46, 18, "+ Enable", function()
+  r.addBtn = makeChip(r, 56, 18, "+ Enable", function()
     local d = r.data
     if not d then return end
     RG.addRule({
       itemID = d.itemID, name = d.name, icon = d.icon, quality = d.quality,
       equipLoc = d.equipLoc, slotMode = "auto", biomes = d.biomes, zones = d.zones,
+      creatures = d.creatures, contexts = d.contexts,
       water = d.water, autoDetected = true, bonusText = d.bonusText,
     })
   end)
@@ -2622,6 +3112,7 @@ if RG.watch then
     "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
     "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
     "MIRROR_TIMER_START", "MIRROR_TIMER_STOP",
+    "PLAYER_TARGET_CHANGED", "PLAYER_UPDATE_RESTING",
     "PLAYER_REGEN_DISABLED",
   }) do
     pcall(RG.watch.RegisterEvent, RG.watch, ev)
@@ -2646,12 +3137,16 @@ if RG.watch then
     end
     if ev == "PLAYER_ENTERING_WORLD" then
       RG._bagRev = RG._bagRev + 1
+      RG._targetCreature, RG._targetZone = nil, nil
       if ns.after then
         ns.after(0.8, function() pcall(RG.evaluate, "world-enter") end)
       else
         pcall(RG.evaluate, "world-enter")
       end
       return
+    end
+    if ev == "ZONE_CHANGED_NEW_AREA" or ev == "ZONE_CHANGED" then
+      RG._targetCreature, RG._targetZone = nil, nil
     end
     pcall(RG.evaluate, ev)
   end)

@@ -2156,12 +2156,50 @@ end
 --   put on by hand in the saddle stays. Armour can't change in a fight: thrown off in one (C.pendingDismountRestore),
 --   the gear comes back as it ends. Nothing changes on a flight path, while dead, or in the middle of a cast.
 local MOUNT_SETTLE = 1
+local MOUNT_RESTORE_TRIES = 5
+local MOUNT_RESTORE_WAIT = 0.6
+local MOUNT_WEAR_WINDOW = 1.5
 local mountSeen   -- mounted when last looked (nil: not looked yet)
 local mountWant   -- just mounted, the set still to go on
-local mountTimer, mountSettling
+local mountTimer, mountTimerAt, mountSettling
 local mountPriorPetSet
 local recentMountSwapId, recentMountSwapUntil
+local mountAttemptAt, mountWearAt, mountWearSettled
 local taxiSeen = false
+
+local function nowTime()
+  return type(GetTime) == "function" and tonumber(try(GetTime)) or nil
+end
+
+local function slotLocked(slot)
+  if type(IsInventoryItemLocked) ~= "function" then return false end
+  local ok, v = pcall(IsInventoryItemLocked, slot)
+  return ok and not C.secret(v) and v and true or false
+end
+
+local function bagSlotLocked(bag, bagSlot)
+  if type(C_Container) == "table" and type(C_Container.GetContainerItemInfo) == "function" then
+    local ok, info = pcall(C_Container.GetContainerItemInfo, bag, bagSlot)
+    if ok and type(info) == "table" and not C.secret(info) and not C.secret(info.isLocked) then
+      return info.isLocked and true or false
+    end
+  end
+  if type(GetContainerItemInfo) == "function" then
+    local ok, _, _, locked = pcall(GetContainerItemInfo, bag, bagSlot)
+    if ok and not C.secret(locked) then return locked and true or false end
+  end
+  return false
+end
+
+local function mountSwapBlock()
+  local why = C.swapBlock()
+  if why then return why end
+  if (type(HasFullControl) == "function" and try(HasFullControl) == false)
+    or told(UnitIsCharmed, "player") or told(UnitIsPossessed, "player") then
+    return "control"
+  end
+  return nil
+end
 
 -- Extracts "itemID:enchantID" from an item link so duplicate base itemIDs with different enchants (e.g., Mithril Spurs
 -- vs Minor Speed on the same boots) are distinguished cleanly.
@@ -2191,7 +2229,7 @@ local function bagLink(bag, bagSlot)
   return nil
 end
 
-local function setItemSigs(id)
+local function setItemSigs(id, expected)
   local out = {}
   if type(C_EquipmentSet) ~= "table" or type(C_EquipmentSet.GetItemLocations) ~= "function" then return out end
   local locs = try(C_EquipmentSet.GetItemLocations, id)
@@ -2199,43 +2237,62 @@ local function setItemSigs(id)
   for slot = 1, 19 do
     local loc = locs[slot]
     if loc and not C.secret(loc) and type(loc) == "number" and loc > 0 then
-      local player, bags, bagSlot, bag
+      local player, bank, bags, bagSlot, bag
       if type(EquipmentManager_GetLocationData) == "function" then
         local ok, d = pcall(EquipmentManager_GetLocationData, loc)
         if ok and type(d) == "table" and not C.secret(d) then
-          player, bags, bagSlot, bag = d.isPlayer, d.isBags, d.slot, d.bag
+          player, bank, bags, bagSlot, bag = d.isPlayer, d.isBank, d.isBags, d.slot, d.bag
         end
       elseif type(EquipmentManager_UnpackLocation) == "function" then
-        local ok, p, _, b, _, s, bg = pcall(EquipmentManager_UnpackLocation, loc)
-        if ok then player, bags, bagSlot, bag = p, b, s, bg end
+        local ok, p, bk, b, a4, a5, a6 = pcall(EquipmentManager_UnpackLocation, loc)
+        if ok then
+          player, bank, bags = p, bk, b
+          if a6 ~= nil then bagSlot, bag = a5, a6 else bagSlot, bag = a4, a5 end
+        end
       end
-      if bags and bag ~= nil and bagSlot ~= nil then
-        local sig = linkSig(bagLink(bag, bagSlot))
-        if sig then out[slot] = sig end
-      elseif player and bagSlot ~= nil then
-        local sig = wornSig(bagSlot)
-        if sig then out[slot] = sig end
+      local sig
+      if bags and not bank and bag ~= nil and bagSlot ~= nil then
+        sig = linkSig(bagLink(bag, bagSlot))
+      elseif player and not bank and bagSlot ~= nil then
+        sig = wornSig(bagSlot)
+      end
+      if sig then
+        local exp = type(expected) == "table" and expected[slot] or nil
+        if not exp or exp <= 1 or tonumber(sig:match("^(%d+):")) == exp then
+          out[slot] = sig
+        end
       end
     end
   end
   return out
 end
 
-local function equipBySig(slot, wantSig)
+local function equipBySig(slot, wantSig, used)
   if type(wantSig) ~= "string" or wantSig == "" or inFight() then return false end
   local numSlotsFn = (type(C_Container) == "table" and C_Container.GetContainerNumSlots) or GetContainerNumSlots
   local pickupBagFn = (type(C_Container) == "table" and C_Container.PickupContainerItem) or PickupContainerItem
-  if type(numSlotsFn) ~= "function" or type(pickupBagFn) ~= "function" or type(PickupInventoryItem) ~= "function" then
+  local hasEquipCursor = type(EquipCursorItem) == "function"
+  local hasPickupInv = type(PickupInventoryItem) == "function"
+  if type(numSlotsFn) ~= "function" or type(pickupBagFn) ~= "function" or (not hasEquipCursor and not hasPickupInv) then
     return false
   end
-  for bag = 0, 4 do
+  local maxBag = num(NUM_BAG_SLOTS, 4)
+  for bag = 0, maxBag do
     local okN, n = pcall(numSlotsFn, bag)
     n = (okN and not C.secret(n) and tonumber(n)) or 0
     for bagSlot = 1, n do
-      if linkSig(bagLink(bag, bagSlot)) == wantSig then
+      local key = bag * 100 + bagSlot
+      if not (used and used[key]) and not bagSlotLocked(bag, bagSlot) and linkSig(bagLink(bag, bagSlot)) == wantSig then
+        if used then used[key] = true end
+        try(ClearCursor)
         local okP = pcall(pickupBagFn, bag, bagSlot)
         if okP then
-          pcall(PickupInventoryItem, slot)
+          if hasPickupInv then
+            pcall(PickupInventoryItem, slot)
+          else
+            pcall(EquipCursorItem, slot)
+          end
+          try(ClearCursor)
           return true
         end
       end
@@ -2288,11 +2345,12 @@ end
 local function dropSwap(keepId)
   if keepId ~= nil then
     recentMountSwapId = tonumber(keepId)
-    local t = type(GetTime) == "function" and tonumber(try(GetTime)) or nil
+    local t = nowTime()
     recentMountSwapUntil = t and (t + 1.5) or nil
   end
   FantasyForceCharDB.mountedSwap = nil
   C.pendingDismountRestore = false
+  mountAttemptAt, mountWearAt, mountWearSettled = nil, nil, false
 end
 
 local function swapDone(r)
@@ -2344,15 +2402,26 @@ function C.takeMountSwap()
 end
 
 local function mountAgain(sec)
-  if mountTimer then return end
+  local t = nowTime()
+  local due = t and (t + sec) or nil
+  if mountTimer then
+    if not (due and mountTimerAt and due < mountTimerAt - 0.05) then return end
+  end
   mountTimer = true
-  ns.after(sec, function() mountTimer = false pcall(C.syncMount) end)
+  mountTimerAt = due
+  ns.after(sec, function()
+    if due and mountTimerAt and mountTimerAt ~= due then return end
+    mountTimer = false
+    mountTimerAt = nil
+    pcall(C.syncMount, nil, true)
+  end)
 end
 
 local function wearMounted()
   local set = C.mountedSet()
   if not set or (ns.fishingMode and ns.fishingMode.active) then return end
-  local items, itemSig, old = setItems(set.id), setItemSigs(set.id), mountSwap()
+  local items = setItems(set.id)
+  local itemSig, old = setItemSigs(set.id, items), mountSwap()
   local gear, gearSig, any = {}, {}, false
   for slot = 1, 19 do
     local cur, curSig = wornItem(slot), wornSig(slot)
@@ -2387,6 +2456,9 @@ local function wearMounted()
   if old then prior, last = old.prior, old.last end
   FantasyForceCharDB.mountedSwap = { id = set.id, items = items, gear = gear, itemSig = itemSig, gearSig = gearSig,
     last = last, prior = prior and { id = prior.id, name = prior.name, icon = prior.icon } or nil }
+  mountWearAt = nowTime()
+  mountWearSettled = false
+  mountAttemptAt = nil
   try(C_EquipmentSet.UseEquipmentSet, set.id)
   pcall(C.applySetCompanion, set.id, { skipItem = true })
   C.drawSetsSoon()
@@ -2401,9 +2473,10 @@ local function toRestore(r)
     local curSig = (r.gearSig or r.itemSig) and wornSig(slot) or nil
     local hadSig = r.gearSig and r.gearSig[slot] or nil
     local putSig = r.itemSig and r.itemSig[slot] or nil
-    local differs = cur ~= nil and had ~= nil and (cur ~= had or (hadSig and curSig and curSig ~= hadSig))
+    local sameId = put ~= nil and had ~= nil and put == had
+    local differs = cur ~= nil and had ~= nil and (cur ~= had or (sameId and hadSig and curSig and curSig ~= hadSig))
     if differs then
-      local stillPut = (cur == put) and (not putSig or not curSig or curSig == putSig)
+      local stillPut = (put ~= nil and cur == put) and (not sameId or not putSig or not curSig or curSig == putSig)
       if stillPut then left[slot], n = had, n + 1 else touched = true end
     end
   end
@@ -2412,37 +2485,64 @@ end
 
 -- The gear back: the whole set worn before, when nothing was changed by hand since, then slot by slot what it doesn't
 -- give. Looked at again a moment later (the server's answer), and tried a few times.
-local function restoreGear(r)
+local function restoreGear(r, fromTimer)
   local left, n, touched = toRestore(r)
-  if n == 0 then swapDone(r) return end
+  local t = nowTime()
+  if n == 0 then
+    if not mountWearSettled and mountWearAt and t and (t - mountWearAt) < MOUNT_WEAR_WINDOW then
+      mountAgain(0.35)
+      return
+    end
+    swapDone(r)
+    return
+  end
+  mountWearSettled = true
+  local cursorBusy = type(GetCursorInfo) == "function" and try(GetCursorInfo) ~= nil
+  if cursorBusy then
+    mountAgain(0.35)
+    return
+  end
+  for slot in pairs(left) do
+    if slotLocked(slot) then
+      mountAgain(0.35)
+      return
+    end
+  end
+  if mountAttemptAt and t and (t - mountAttemptAt) < MOUNT_RESTORE_WAIT then
+    mountAgain(SWAP.again)
+    return
+  end
   r.tries = (r.tries or 0) + 1
-  if r.tries > SWAP.tries then
+  if r.tries > MOUNT_RESTORE_TRIES then
     swapDone(r)
     ns.print("Some of what you wore before riding couldn't go back on: look in your bags.")
     return
   end
   r.restoring = true
+  mountAttemptAt = t
   local prior = not touched and sameSet(r.prior) or nil
   if prior then
     local has = setItems(prior.id)
-    local hasSig = r.gearSig and setItemSigs(prior.id) or nil
-    try(C_EquipmentSet.UseEquipmentSet, prior.id)
+    local hasSig = r.gearSig and setItemSigs(prior.id, has) or nil
+    local okUse = try(C_EquipmentSet.UseEquipmentSet, prior.id)
     if not r.petRestored then
       r.petRestored = true
       pcall(C.applySetCompanion, prior.id, { skipItem = true })
     end
-    for slot, had in pairs(left) do
-      local hadSig = r.gearSig and r.gearSig[slot]
-      if has[slot] == had and (not hadSig or not (hasSig and hasSig[slot]) or hasSig[slot] == hadSig) then
-        left[slot] = nil
+    if okUse ~= false and r.tries <= 1 then
+      for slot, had in pairs(left) do
+        local hadSig = r.gearSig and r.gearSig[slot]
+        if has[slot] == had and (not hadSig or not (hasSig and hasSig[slot]) or hasSig[slot] == hadSig) then
+          left[slot] = nil
+        end
       end
     end
   end
-  local on = {}
+  local on, usedBags = {}, {}
   for slot, had in pairs(left) do
     if had > 0 then
       local wantSig = r.gearSig and r.gearSig[slot]
-      if not (wantSig and wornItem(slot) == had and equipBySig(slot, wantSig)) then
+      if not (wantSig and equipBySig(slot, wantSig, usedBags)) then
         on[slot] = had
       end
     end
@@ -2461,7 +2561,7 @@ local function restoreGear(r)
 end
 
 -- Mounted or not, looked at again: the set on after mounting up, the gear back after getting off, each once it can be.
-function C.syncMount()
+function C.syncMount(ev, fromTimer)
   if mountSettling then return end
   local on = told(IsMounted)
   if on == nil then return end
@@ -2470,7 +2570,10 @@ function C.syncMount()
     return
   end
   if taxiSeen then
-    if on then return end
+    if on then
+      if mountSwap() then mountAgain(SWAP.busy) end
+      return
+    end
     taxiSeen = false
     mountSeen = false
     mountWant = false
@@ -2484,9 +2587,19 @@ function C.syncMount()
   if on then C.pendingDismountRestore = false end
   if not (on and mountWant) and not (r and not on) and not (not on and mountPriorPetSet ~= nil) then return end
   if not on and r then C.pendingDismountRestore = true end
-  local why = C.swapBlock()
-  if why == "busy" then mountAgain(SWAP.busy) end
-  if why then return end -- a fight, dead: PLAYER_REGEN_ENABLED, PLAYER_ALIVE and PLAYER_UNGHOST look again
+  local why = mountSwapBlock()
+  if why then
+    if not on and r then
+      r.tries = 0
+      mountAttemptAt = nil
+    end
+    if why == "busy" or why == "control" then
+      mountAgain(SWAP.busy)
+    elseif why == "dead" and (ev == "PLAYER_ALIVE" or ev == "PLAYER_UNGHOST") then
+      mountAgain(SWAP.again)
+    end
+    return
+  end
   if on then
     mountWant = false
     if r then r.restoring, r.tries = nil, nil end
@@ -2494,7 +2607,7 @@ function C.syncMount()
   elseif r then
     C.pendingDismountRestore = false
     mountPriorPetSet = nil
-    restoreGear(r)
+    restoreGear(r, fromTimer)
   elseif mountPriorPetSet ~= nil then
     local prevId = mountPriorPetSet
     mountPriorPetSet = nil
@@ -2517,18 +2630,65 @@ ff.takeMountSwap = function() return C.takeMountSwap() end
 C.mountWatch = x.newFrame("Frame", nil, UIParent)
 if C.mountWatch then
   for _, ev in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_REGEN_ENABLED",
-    "PLAYER_CONTROL_GAINED", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
+    "PLAYER_REGEN_DISABLED", "PLAYER_CONTROL_GAINED", "PLAYER_ALIVE", "PLAYER_UNGHOST",
+    "PLAYER_EQUIPMENT_CHANGED", "ITEM_UNLOCKED", "ZONE_CHANGED_NEW_AREA" }) do
     pcall(C.mountWatch.RegisterEvent, C.mountWatch, ev)
   end
-  -- your own auras only, where the client filters by unit
-  try(C.mountWatch.RegisterUnitEvent, C.mountWatch, "UNIT_AURA", "player")
-  if try(C.mountWatch.IsEventRegistered, C.mountWatch, "UNIT_AURA") ~= true then
-    pcall(C.mountWatch.RegisterEvent, C.mountWatch, "UNIT_AURA")
+  for _, uev in ipairs({ "UNIT_AURA", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED",
+    "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
+    try(C.mountWatch.RegisterUnitEvent, C.mountWatch, uev, "player")
+    if try(C.mountWatch.IsEventRegistered, C.mountWatch, uev) ~= true then
+      pcall(C.mountWatch.RegisterEvent, C.mountWatch, uev)
+    end
   end
   C.mountWatch:SetScript("OnEvent", function(_, ev, unit)
-    if ev == "PLAYER_LOGIN" or ev == "PLAYER_ENTERING_WORLD" then mountSettle() return end
-    if ev == "UNIT_AURA" and (C.secret(unit) or unit ~= "player") then return end
-    pcall(C.syncMount)
+    if ev == "PLAYER_LOGIN" then mountSettle() return end
+    if ev == "PLAYER_ENTERING_WORLD" then
+      if mountSeen == nil then mountSettle() return end
+      pcall(C.syncMount, ev)
+      if mountSwap() then mountAgain(MOUNT_SETTLE) end
+      return
+    end
+    if ev == "UNIT_AURA" or ev == "UNIT_SPELLCAST_STOP" or ev == "UNIT_SPELLCAST_SUCCEEDED"
+      or ev == "UNIT_SPELLCAST_INTERRUPTED" or ev == "UNIT_SPELLCAST_CHANNEL_STOP" then
+      if C.secret(unit) or unit ~= "player" then return end
+      if ev ~= "UNIT_AURA" and not mountSwap() and not mountWant and mountPriorPetSet == nil then return end
+    end
+    if ev == "PLAYER_REGEN_DISABLED" then
+      local r = mountSwap()
+      if r and told(IsMounted) == false then
+        C.pendingDismountRestore = true
+        r.tries = 0
+        mountAttemptAt = nil
+      end
+      return
+    end
+    if ev == "PLAYER_EQUIPMENT_CHANGED" then
+      local r = mountSwap()
+      if not r then return end
+      if r.restoring and select(2, toRestore(r)) == 0 then
+        if mountWearSettled or not mountWearAt then swapDone(r) return end
+      end
+      if told(IsMounted) == false and select(2, toRestore(r)) > 0 then
+        mountWearSettled = true
+        pcall(C.syncMount, ev)
+      end
+      return
+    end
+    if ev == "ITEM_UNLOCKED" then
+      if not mountSwap() then return end
+      if told(IsMounted) == false then
+        mountAttemptAt = nil
+        pcall(C.syncMount, ev)
+      end
+      return
+    end
+    if ev == "ZONE_CHANGED_NEW_AREA" and not mountSwap() then return end
+    local hadSwap = mountSwap() ~= nil
+    pcall(C.syncMount, ev)
+    if ev == "PLAYER_MOUNT_DISPLAY_CHANGED" and hadSwap and mountSwap() and told(IsMounted) == true then
+      mountAgain(0.25)
+    end
     -- off a flight path: the game may still say you're on it
     if ev == "PLAYER_CONTROL_GAINED" then mountAgain(SWAP.again) end
   end)
@@ -2549,6 +2709,17 @@ function C.mountCommand(rest)
       C.setMountedSet(s.id, s.name)
       return "Mounted set: " .. s.name .. ". It goes on when you mount up, and your own gear comes back when you get off."
     end
+  end
+  if low == "debug" or low == "status" then
+    local now, r = C.mountedSet(), mountSwap()
+    local leftN = r and select(2, toRestore(r)) or 0
+    return "Mounted debug: set=" .. (now and now.name or "none")
+      .. " mounted=" .. tostring(told(IsMounted))
+      .. " swapped=" .. tostring(r ~= nil)
+      .. " pending=" .. tostring(C.pendingDismountRestore == true)
+      .. " block=" .. tostring(mountSwapBlock())
+      .. " tries=" .. tostring(r and r.tries or 0)
+      .. " left=" .. tostring(leftN)
   end
   local yours = #names > 0 and (" Your sets: " .. table.concat(names, ", ") .. ".") or " You have no equipment sets yet."
   if low ~= "" then return "No equipment set called " .. name .. "." .. yours end
@@ -4157,6 +4328,13 @@ if C.sheetWatch then
       local sid = (not C.secret(b)) and tonumber(b) or nil
       C.swapOn = nil
       local r = mountSwap()
+      if r and sid ~= nil and sid == r.id then
+        mountWearSettled = true
+        if told(IsMounted) == false then
+          pcall(C.syncMount, ev)
+        end
+      end
+      r = mountSwap()
       if r and r.restoring and C.isMountSwap(sid) and select(2, toRestore(r)) == 0 then
         if sid then C.lastSet = sid end
         swapDone(r)

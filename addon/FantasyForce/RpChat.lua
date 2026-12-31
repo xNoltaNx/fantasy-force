@@ -416,9 +416,19 @@ end
 -- Keeps a voice for this character (the wizard's Keep): your lines are its from now on.
 function rp.setVoice(voice)
   local c = rp.charDB()
-  c.rpVoice = { voice = V.voice(voice) and voice or V.DEFAULT }
+  local chosen = V.voice(voice) and voice or V.DEFAULT
+  c.rpVoice = { voice = chosen }
   if type(c.rpCustomSpells) == "table" and R.syncCustomSpells then
     pcall(R.syncCustomSpells, initDB(), rp.who(), c.rpCustomSpells)
+  end
+  if rp._memPruned then
+    if rp._prunedVoice == nil and type(ns.pruneRpMemory) == "function" then
+      pcall(ns.pruneRpMemory)
+    elseif rp._prunedVoice ~= nil and rp._prunedVoice ~= chosen then
+      local vInfo = V.voice(chosen)
+      local vLabel = (vInfo and vInfo.name) or chosen
+      print_("Voice switched to " .. vLabel .. "! Use /reload to load full zone and lore lines for it.")
+    end
   end
   rp.changed()
 end
@@ -3284,6 +3294,7 @@ rp.COMMANDS = {
   { "/rp fw [<name>|tanks|tanks+self|self|healers|all|pinned|clear]",
     "Who Smart Buff's Fear Ward goes on; alone, pins the friend you target, else says who" },
   { "/rp tt [the same]", "Who Smart Buff's Thorns goes on" },
+  { "/rp ss [the same]", "Who Smart Buff's Soulstone Resurrection goes on (Warlock)" },
   { "/rp ad [prof]", "Post an auto-curated Trade ad (/rp ad preview [prof] to inspect, /rp ad edit to customize)" },
   { "/rp fish", "Enter or exit Fishing Mode (tacklebox, best pole, fishing outfit, 2x right-click cast & catch)" },
   { "/rp chase", "Manage your Chase Loot wishlist for clickable [Item Link] RP callouts (/rp chase <item>, list, remove, clear)" },
@@ -3340,7 +3351,8 @@ end
 
 -- /rp fw and /rp tt: who Fear Ward and Thorns go on (RpBuffs' targets); /rp fearward and /rp thorns are their lines (and
 -- /rp th can be: R.find takes a key's first letters). A situation of the player's own by either word keeps it.
-local TARGET_VERBS = { fw = { "buff:Fear Ward", "Fear Ward" }, tt = { "buff:Thorns", "Thorns" } }
+local TARGET_VERBS = { fw = { "buff:Fear Ward", "Fear Ward" }, tt = { "buff:Thorns", "Thorns" },
+  ss = { "buff:Soulstone Resurrection", "Soulstone Resurrection" } }
 local TARGET_WORDS = { tanks = "tanks", tank = "tanks", tanksself = "tanks_self", tankself = "tanks_self", self = "self",
   healers = "healers", healer = "healers", all = "everyone", everyone = "everyone", pinned = "pinned" }
 
@@ -3473,6 +3485,300 @@ if type(SlashCmdList) == "table" then
       if said then print_(said) end
     end)
     if not ok then print_("something went wrong (" .. tostring(err) .. ").") end
+  end
+end
+
+-- ------------------------------------------------------- login memory pruning --
+-- Prunes unreachable RP data tables (other classes, other races, and inactive voices once a voice is chosen)
+-- on PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi), keeping Voice Wizard 13-voice sample previews intact.
+do
+  local VOICE_SET = {}
+  for _, v in ipairs(V.VOICES or {}) do
+    if type(v) == "table" and type(v.key) == "string" then VOICE_SET[v.key] = true end
+  end
+  local WIZARD_SAMPLE_KEYS = { hello = true, thanks = true, fight = true, victory = true, bye = true }
+  local RACE_ALIASES = {
+    scourge = "scourge", undead = "scourge", forsaken = "scourge",
+    troll = "troll", orc = "orc", tauren = "tauren",
+    dwarf = "dwarf", nightelf = "nightelf", kaldorei = "nightelf",
+    gnome = "gnome", human = "human",
+    skyborne = "skyborne", skyborn = "skyborne", shendorei = "skyborne",
+  }
+
+  local function canonRaceKey(raw)
+    if type(raw) ~= "string" or (ns.secret and ns.secret(raw)) then return "" end
+    local k = raw:lower():gsub("[^a-z]", "")
+    return RACE_ALIASES[k] or k
+  end
+
+  local function isVoiceMap(t)
+    if type(t) ~= "table" then return false end
+    local hits = 0
+    for k in pairs(t) do
+      if VOICE_SET[k] then
+        hits = hits + 1
+        if hits >= 2 then return true end
+      end
+    end
+    return false
+  end
+
+  local function pruneVoiceMap(t, keepVoice)
+    if type(t) ~= "table" or not keepVoice then return end
+    for k in pairs(t) do
+      if VOICE_SET[k] and k ~= keepVoice then t[k] = nil end
+    end
+  end
+
+  local function pruneVoiceMaps(tbl, keepVoice, maxDepth, seen)
+    if type(tbl) ~= "table" or not keepVoice or maxDepth < 0 then return end
+    seen = seen or {}
+    if seen[tbl] then return end
+    seen[tbl] = true
+    if isVoiceMap(tbl) then
+      pruneVoiceMap(tbl, keepVoice)
+      return
+    end
+    if maxDepth == 0 then return end
+    for _, v in pairs(tbl) do
+      if type(v) == "table" then
+        pruneVoiceMaps(v, keepVoice, maxDepth - 1, seen)
+      end
+    end
+  end
+
+  local function stepGcSoon()
+    if type(collectgarbage) ~= "function" or type(ns.after) ~= "function" then return end
+    for i = 1, 4 do
+      ns.after(i * 0.4, function()
+        if type(InCombatLockdown) == "function" then
+          local ok, c = pcall(InCombatLockdown)
+          if ok and c then return end
+        end
+        pcall(collectgarbage, "step", 256)
+      end)
+    end
+  end
+
+  function ns.pruneRpMemory(opts)
+    opts = type(opts) == "table" and opts or {}
+    local cls = opts.class
+    if type(cls) ~= "string" or cls == "" then
+      local _, cTok = try(UnitClass, "player")
+      if type(cTok) == "string" and not (ns.secret and ns.secret(cTok)) and cTok ~= "" then
+        cls = cTok:upper()
+      end
+    end
+    local race = opts.race
+    if type(race) ~= "string" or race == "" then
+      local rName, rFile = try(UnitRace, "player")
+      race = canonRaceKey(rFile)
+      if race == "" then race = canonRaceKey(rName) end
+    else
+      race = canonRaceKey(race)
+    end
+    local voice = opts.voice
+    if voice == nil and not opts.keepAllVoices then
+      local cdb = type(FantasyForceCharDB) == "table" and FantasyForceCharDB or nil
+      local saved = type(cdb) == "table" and type(cdb.rpVoice) == "table" and cdb.rpVoice.voice or nil
+      if type(saved) == "string" and VOICE_SET[saved] then voice = saved end
+    elseif not VOICE_SET[voice] then
+      voice = nil
+    end
+
+    -- Phase 1: Prune unreachable classes and races (100% immutable per character).
+    if cls and cls ~= "" then
+      local RC = ns.RpClasses
+      if type(RC) == "table" then
+        if type(RC.LINES) == "table" then
+          for k in pairs(RC.LINES) do
+            if k ~= cls and k ~= "ALL" then RC.LINES[k] = nil end
+          end
+        end
+        if type(RC.CLASSES) == "table" then
+          for k in pairs(RC.CLASSES) do
+            if k ~= cls then RC.CLASSES[k] = nil end
+          end
+        end
+        if type(RC.SPELLS) == "table" then
+          for k in pairs(RC.SPELLS) do
+            if k ~= cls then RC.SPELLS[k] = nil end
+          end
+        end
+      end
+      ns.RpClassCallouts = nil
+
+      local SL = ns.RpSpecLines
+      if type(SL) == "table" and type(SL.SPEC_LINES) == "table" then
+        for k in pairs(SL.SPEC_LINES) do
+          if k ~= cls then SL.SPEC_LINES[k] = nil end
+        end
+      end
+
+      local CWL = ns.RpClassWorldLore
+      if type(CWL) == "table" then
+        if type(CWL.PLACES) == "table" then
+          local prefix = cls:lower() .. "_"
+          for k, p in pairs(CWL.PLACES) do
+            local pCls = type(p) == "table" and type(p.class) == "string" and p.class:upper() or nil
+            if (pCls and pCls ~= cls) or (not pCls and type(k) == "string" and k:sub(1, #prefix) ~= prefix) then
+              CWL.PLACES[k] = nil
+            end
+          end
+        end
+        if type(CWL.CLASS_ORDER) == "table" then
+          for k in pairs(CWL.CLASS_ORDER) do
+            if k ~= cls then CWL.CLASS_ORDER[k] = nil end
+          end
+        end
+      end
+
+      local FL = ns.RpFormLines
+      if type(FL) == "table" and cls ~= "DRUID" and cls ~= "SHAMAN" then
+        FL.VOICE, FL.BODY, FL.MANNER, FL.HABIT = nil, nil, nil, nil
+        FL.FORMS = {}
+      end
+    end
+
+    if race and race ~= "" then
+      local RL = ns.RpRaceLines
+      if type(RL) == "table" then
+        if type(RL.RACE_LINES) == "table" then
+          for scope, sits in pairs(RL.RACE_LINES) do
+            if scope ~= "SHARED" and (cls and cls ~= "" and scope ~= cls) then
+              RL.RACE_LINES[scope] = nil
+            elseif type(sits) == "table" then
+              for _, byRace in pairs(sits) do
+                if type(byRace) == "table" then
+                  for rk in pairs(byRace) do
+                    if canonRaceKey(rk) ~= race then byRace[rk] = nil end
+                  end
+                end
+              end
+            end
+          end
+        end
+        if type(RL.BANTER) == "table" then
+          for speaker in pairs(RL.BANTER) do
+            if canonRaceKey(speaker) ~= race then RL.BANTER[speaker] = nil end
+          end
+        end
+      end
+
+      local RWL = ns.RpRaceWorldLore
+      if type(RWL) == "table" and type(RWL.LINES) == "table" then
+        local pref = race .. "_"
+        for k in pairs(RWL.LINES) do
+          if type(k) == "string" then
+            local lead = canonRaceKey(k:match("^([^_]+)"))
+            if lead ~= "" and lead ~= race and k:sub(1, #pref) ~= pref then
+              RWL.LINES[k] = nil
+            end
+          end
+        end
+      end
+
+      local RAC = ns.RpRacials
+      if type(RAC) == "table" and type(RAC.BY_RACE) == "table" then
+        local keepKeys = {}
+        for rk, list in pairs(RAC.BY_RACE) do
+          if canonRaceKey(rk) ~= race then
+            RAC.BY_RACE[rk] = nil
+          elseif type(list) == "table" then
+            for _, entry in ipairs(list) do
+              if type(entry) == "table" and entry.key then keepKeys[entry.key] = true end
+            end
+          end
+        end
+        if type(RAC.LINES) == "table" and next(keepKeys) ~= nil then
+          for k in pairs(RAC.LINES) do
+            if not keepKeys[k] then RAC.LINES[k] = nil end
+          end
+        end
+      end
+    end
+
+    -- Phase 2: Once the character has chosen a voice, prune the 12 inactive voices across bulk RP tables
+    -- (keeping core ns.RpVoices.LINES intact so Voice Wizard previews and instant base-line switching stay seamless).
+    if voice then
+      local seen = {}
+      local function pruneTree(tbl, depth)
+        if type(tbl) == "table" then pruneVoiceMaps(tbl, voice, depth or 3, seen) end
+      end
+
+      if type(ns.RpClasses) == "table" then pruneTree(ns.RpClasses.LINES, 3) end
+      if type(ns.RpRaceLines) == "table" then
+        pruneTree(ns.RpRaceLines.RACE_LINES, 4)
+        pruneTree(ns.RpRaceLines.BANTER_VOICES, 3)
+        pruneTree(ns.RpRaceLines.FORM_BANTER_VOICES, 3)
+      end
+      if type(ns.RpSpecLines) == "table" then pruneTree(ns.RpSpecLines.SPEC_LINES, 4) end
+      if type(ns.RpClassWorldLore) == "table" then pruneTree(ns.RpClassWorldLore.PLACES, 3) end
+      if type(ns.RpRaceWorldLore) == "table" then pruneTree(ns.RpRaceWorldLore.LINES, 2) end
+      if type(ns.RpRacials) == "table" then pruneTree(ns.RpRacials.LINES, 2) end
+      if type(ns.RpFormLines) == "table" then
+        pruneVoiceMap(ns.RpFormLines.VOICE, voice)
+        pruneVoiceMap(ns.RpFormLines.MANNER, voice)
+        pruneTree(ns.RpFormLines.HABIT, 2)
+      end
+      if type(ns.RpSubZoneLines) == "table" then
+        pruneTree(ns.RpSubZoneLines.LINES, 3)
+        pruneTree(ns.RpSubZoneLines.GENERIC_SUBZONE, 2)
+      end
+      if type(ns.RpZoneLines) == "table" then pruneTree(ns.RpZoneLines.LINES, 3) end
+      if type(ns.RpEnemyLore) == "table" then
+        pruneTree(ns.RpEnemyLore.BOSSES, 2)
+        pruneTree(ns.RpEnemyLore.RANKS, 2)
+        pruneTree(ns.RpEnemyLore.TYPES, 2)
+        pruneTree(ns.RpEnemyLore.UNTARGETED, 2)
+      end
+      if type(ns.RpContextLines) == "table" then
+        pruneTree(ns.RpContextLines.LEVEL_LINES, 2)
+        pruneTree(ns.RpContextLines.VENDOR_LINES, 2)
+        pruneTree(ns.RpContextLines.TITLE_LINES, 2)
+      end
+      if type(ns.RpSettingLines) == "table" then
+        pruneTree(ns.RpSettingLines.POOLS, 2)
+        pruneTree(ns.RpSettingLines.WINTER_NEUTRAL, 1)
+        pruneTree(ns.RpSettingLines.SEASON_NEUTRAL, 2)
+        pruneTree(ns.RpSettingLines.FIRE_DEPTHS, 1)
+        pruneTree(ns.RpSettingLines.TARGETED_FALLBACK, 2)
+      end
+      if type(ns.RpVistaLines) == "table" then
+        pruneTree(ns.RpVistaLines.LINES, 2)
+        pruneTree(ns.RpVistaLines.VIBE_INDOOR, 2)
+        pruneTree(ns.RpVistaLines.VIBE_TARGETED, 2)
+      end
+      if type(ns.RpWeather) == "table" then pruneTree(ns.RpWeather.POOLS, 2) end
+      if type(ns.RpBossLootDB) == "table" then
+        pruneVoiceMap(ns.RpBossLootDB.DROP_LINES, voice)
+        pruneTree(ns.RpBossLootDB.EXTRA_LORE, 2)
+      end
+      if type(ns.RpForeverBossDB) == "table" then pruneTree(ns.RpForeverBossDB.LORE, 2) end
+      if type(ns.RpChaseLoot) == "table" then pruneTree(ns.RpChaseLoot.LINES, 2) end
+      if type(ns.RpGroupListen) == "table" then pruneTree(ns.RpGroupListen.LINES, 3) end
+      if type(ns.RpGuildRun) == "table" then pruneTree(ns.RpGuildRun.POOLS, 3) end
+      if type(ns.RpRollReact) == "table" then pruneTree(ns.RpRollReact.LINES, 3) end
+      if type(ns.RpDrunk) == "table" then pruneTree(ns.RpDrunk.LINES, 3) end
+
+      rp._prunedVoice = voice
+    end
+
+    rp._memPruned = true
+    stepGcSoon()
+    return true
+  end
+  rp.pruneMemory = ns.pruneRpMemory
+
+  local memFrame = x.newFrame("Frame", nil, UIParent)
+  if memFrame then
+    pcall(memFrame.RegisterEvent, memFrame, "PLAYER_ENTERING_WORLD")
+    memFrame:SetScript("OnEvent", function(_, _, isInit, isReload)
+      if rp._memPruned then return end
+      if isInit == true or isReload == true then
+        pcall(ns.pruneRpMemory)
+      end
+    end)
   end
 end
 

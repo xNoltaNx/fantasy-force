@@ -350,10 +350,18 @@ end
 -- 4. When no API gave a definite non-secret false (e.g. WoW Forever 12.0 returning nil/secret for untargeted group
 --    members), return true optimistically: UnitIsConnected + UnitIsVisible filter far/offline units, UNIT_SPELLCAST_SENT
 --    suppresses any false RP line, and PostClick B.recordOutcome skips genuinely out-of-range units on the next press.
-function B.inRange(unit, spell)
+function B.inRange(unit, spell, itemId)
   if unit == "player" then return true end
   local r
-  if type(C_Spell) == "table" and C_Spell.IsSpellInRange then
+  if itemId then
+    if type(C_Item) == "table" and C_Item.IsItemInRange then
+      r = rangeAns(try(C_Item.IsItemInRange, itemId, unit))
+    end
+    if r == nil and type(IsItemInRange) == "function" then
+      r = rangeAns(try(IsItemInRange, itemId, unit))
+    end
+  end
+  if r == nil and type(C_Spell) == "table" and C_Spell.IsSpellInRange then
     r = rangeAns(try(C_Spell.IsSpellInRange, spell, unit))
     if r == nil then
       local id = B.spellId(spell)
@@ -417,7 +425,7 @@ function B.read(unit, spec, spell)
   local dead = sbool(try(UnitIsDeadOrGhost, unit), false)
   local online = unit == "player" or yes(UnitIsConnected, unit)
   local visible = unit == "player" or (online and yes(UnitIsVisible, unit))
-  local ok = visible and B.inRange(unit, spell)
+  local ok = visible and B.inRange(unit, spell, spec.itemId)
   local need, reach, hidden, blocked
   if spec.dead then
     need = dead
@@ -596,6 +604,52 @@ function B.realCooldownLeft(spell)
   local start, dur = spellCooldown(spell)
   if not start or dur <= B.GCD then return 0 end
   return start + dur - now()
+end
+
+-- Warlock Soulstone constants and helpers (ordered highest rank first, matching C.CONJURE_UP.WARLOCK).
+B.SOULSTONE_ID = "buff:Soulstone Resurrection"
+B.SOULSTONE_AURA = "Soulstone Resurrection"
+B.SOULSTONE_ITEMS = {
+  { id = 16896, name = "Major Soulstone", spell = "Create Soulstone (Major)" },
+  { id = 16895, name = "Greater Soulstone", spell = "Create Soulstone (Greater)" },
+  { id = 16893, name = "Soulstone", spell = "Create Soulstone" },
+  { id = 16892, name = "Lesser Soulstone", spell = "Create Soulstone (Lesser)" },
+  { id = 5232,  name = "Minor Soulstone", spell = "Create Soulstone (Minor)" },
+}
+B.SOULSTONE_SPELL_IDS = { [20707] = true, [20762] = true, [20763] = true, [20764] = true, [20765] = true }
+B.ss = {}
+
+-- Highest-rank Soulstone currently carried in bags (never bank: cannot /use from bank), or nil.
+function B.carriedSoulstone()
+  local count = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
+  if type(count) ~= "function" then return nil end
+  for _, st in ipairs(B.SOULSTONE_ITEMS) do
+    if snum(try(count, st.id, false), 0) > 0 then return st end
+  end
+  return nil
+end
+
+-- Seconds remaining on the shared 30-minute Soulstone item cooldown; 0 when ready or unknown.
+function B.soulstoneCooldownLeft()
+  local carried = B.carriedSoulstone()
+  if carried then
+    local start, dur = itemCooldown(carried.id)
+    if start and dur > B.GCD then return start + dur - now() end
+  end
+  for _, st in ipairs(B.SOULSTONE_ITEMS) do
+    if not carried or st.id ~= carried.id then
+      local start, dur = itemCooldown(st.id)
+      if start and dur > B.GCD then return start + dur - now() end
+    end
+  end
+  return 0
+end
+
+-- Seconds remaining on a Smart Buff entry's own cooldown (spell or Soulstone item); 0 when ready.
+function B.entryCooldownLeft(entry)
+  if type(entry) ~= "table" then return 0 end
+  if entry.soulstone then return B.soulstoneCooldownLeft() end
+  return B.realCooldownLeft(entry.spell)
 end
 
 -- What the player is casting and channeling now, by name (nil: nothing, or the game doesn't say), and when the cast
@@ -819,7 +873,7 @@ function B.groupRoles()
 end
 
 -- The units an assigned buff (B.getBuffTarget's) may go on, in order: nobody else, whoever needs it.
-local function targetUnits(target)
+local function targetUnits(target, entry)
   local out = {}
   if target.mode == "self" then return { "player" } end
   if target.mode == "pinned" then
@@ -837,6 +891,9 @@ local function targetUnits(target)
   local _, tanks, healers = B.groupRoles()
   for _, rec in ipairs(target.mode == "healers" and healers or tanks) do out[#out + 1] = rec.unit end
   if target.mode == "tanks_self" then out[#out + 1] = "player" end
+  if #out == 0 and type(entry) == "table" and entry.soulstone and target.mode == "healers" then
+    out[1] = "player"
+  end
   return out
 end
 
@@ -847,7 +904,7 @@ function B.entryCandidates(spec, spell, entry, groupOnly)
     local target = B.getBuffTarget(entry.id, entry)
     if target.mode ~= "everyone" then
       local _, subs = B.units(true)
-      local out, away, low = collect(spec, spell, targetUnits(target), subs)
+      local out, away, low = collect(spec, spell, targetUnits(target, entry), subs)
       return out, away, low, {}
     end
   end
@@ -1200,6 +1257,7 @@ B.BUFF_DESCS = {
   ["Demon Skin"] = "Increases armor and health regeneration.",
   ["Healthstone"] = "Creates your highest known Healthstone when a Soul Shard is carried.",
   ["Soulstone"] = "Creates your highest known Soulstone when a Soul Shard is carried.",
+  ["Soulstone Resurrection"] = "Applies your Soulstone to an ally (or yourself when solo) and alerts you when it expires and is ready to recast.",
   ["Firestone"] = "Creates your highest known Firestone when a Soul Shard is carried.",
   ["Spellstone"] = "Creates your highest known Spellstone when a Soul Shard is carried.",
   ["Detect Invisibility"] = "Allows friendly targets to see invisible enemies.",
@@ -1356,7 +1414,25 @@ function B.defaultEntries(class)
   local families = type(C.CONJURE_UP) == "table" and C.CONJURE_UP[cls] or nil
   if type(families) == "table" then
     for _, fam in ipairs(families) do
-      add(makeConjureEntry(fam, true))
+      local ce = makeConjureEntry(fam, true)
+      add(ce)
+      if ce and fam.id == "conjure:soulstone" then
+        add({
+          id = B.SOULSTONE_ID,
+          kind = "buff",
+          spell = B.SOULSTONE_AURA,
+          label = B.SOULSTONE_AURA,
+          defaultOn = true,
+          soulstone = true,
+          refresh = 120,
+          auras = { B.SOULSTONE_AURA },
+          selfOnly = false,
+          targetable = true,
+          defaultTargetMode = "healers",
+          skipOnCooldown = true,
+          desc = B.BUFF_DESCS[B.SOULSTONE_AURA],
+        })
+      end
     end
   end
   local optConj = type(C.CONJURE_OPTIONAL) == "table" and C.CONJURE_OPTIONAL[cls] or nil
@@ -1475,6 +1551,9 @@ function B.setBuffEnabled(id, on)
   local p = B.prefs(true)
   local want = on and true or false
   p.enabled[key] = want
+  if key == B.SOULSTONE_ID and not want then
+    B.ss.active, B.ss.awaitingCd, B.ss.pendingAlert, B.ss.castByMe = false, false, nil, nil
+  end
   -- Mutually exclusive self-buffs (e.g. Mage Armors, Paladin Auras, Hunter Aspects, Shaman Shields, Warlock Armors):
   -- enabling one cleanly switches off any other enabled choice in the same group so Smart Buff never ping-pongs.
   if want and target and target.exclusiveGroup then
@@ -1669,8 +1748,296 @@ local function evalConjureEntry(entry)
   return nil
 end
 
+-- ------------------------------------------------------- Warlock Soulstone --
+-- Tracks Soulstone Resurrection across player + party/raid, integrates 1-click casting into Smart Buffs,
+-- and alerts the Warlock (subtle zone-style notice + crisp chat line) when their Soulstone expires or
+-- comes off cooldown with nobody Soulstoned.
+
+local function knownSoulstoneRank()
+  local fams = type(C.CONJURE_UP) == "table" and C.CONJURE_UP.WARLOCK or nil
+  if type(fams) == "table" then
+    for _, fam in ipairs(fams) do
+      if fam.id == "conjure:soulstone" then
+        local r = highestConjureRank(fam)
+        if r then return r end
+      end
+    end
+  end
+  for _, st in ipairs(B.SOULSTONE_ITEMS) do
+    if A.known(st.spell) then return st end
+  end
+  return nil
+end
+
+local function isWarlockWithSoulstone()
+  return playerClass() == "WARLOCK" and knownSoulstoneRank() ~= nil
+end
+
+local function soulstoneEntryEnabled()
+  local p = B.prefs(false)
+  local ov = p and p.enabled and p.enabled[B.SOULSTONE_ID]
+  if type(ov) == "boolean" then return ov end
+  return true
+end
+
+local function scanActiveSoulstone(preferredHolder)
+  local units = B.units(true)
+  local seen, found, anySecret = {}, nil, false
+  local t = now()
+  for _, unit in ipairs(units) do
+    if unit == "player" or (sbool(try(UnitExists, unit), false) and sbool(try(UnitIsPlayer, unit), false) and B.friend(unit)) then
+      local rawName = try(UnitName, unit)
+      local key, dispName
+      if secret(rawName) then
+        key, dispName = unit, unit
+      else
+        dispName = str(rawName)
+        key = dispName ~= "" and dispName or unit
+      end
+      if not seen[key] then
+        seen[key] = true
+        local auras, sawSecret = B.auras(unit)
+        if sawSecret then anySecret = true end
+        local ends = auras[B.SOULSTONE_AURA]
+        if ends then
+          local left = ends == huge and huge or (ends - t)
+          local rec = { unit = unit, name = dispName ~= "" and dispName or unit, left = left, expiresAt = ends < huge and ends or nil }
+          if preferredHolder and rec.name == preferredHolder then
+            found = rec
+            break
+          end
+          if not found or rec.left > found.left then found = rec end
+        end
+      end
+    end
+  end
+  return found, anySecret
+end
+
+local ssTimerGen, ssTimerAt = 0, nil
+local function scheduleSoulstoneCheck(delay)
+  if type(delay) ~= "number" or delay <= 0 then return end
+  local t = now()
+  local at = t + delay
+  if ssTimerAt and ssTimerAt > t and ssTimerAt <= at + 0.05 then return end
+  ssTimerGen = ssTimerGen + 1
+  local gen = ssTimerGen
+  ssTimerAt = at
+  local function fire()
+    if gen ~= ssTimerGen then return end
+    ssTimerAt = nil
+    pcall(B.checkSoulstone, "TIMER")
+    refreshBadge()
+  end
+  if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+    pcall(C_Timer.After, delay, fire)
+  elseif type(ns.after) == "function" then
+    pcall(ns.after, delay, fire)
+  end
+end
+
+local function emitSoulstoneAlert(alert)
+  local hasStone = B.carriedSoulstone() ~= nil
+  local headline, subline, chatLine
+  if alert.kind == "expired" then
+    headline = "Soulstone Expired"
+    if not alert.wasSelf and type(alert.holder) == "string" and alert.holder ~= "" then
+      subline = "Faded from " .. alert.holder .. (hasStone and " - ready to recast" or " - create and recast Soulstone")
+      chatLine = "Soulstone expired on " .. alert.holder .. (hasStone and " - ready to recast." or " - create a Soulstone to recast.")
+    else
+      subline = hasStone and "Faded from you - ready to recast" or "Faded from you - create and recast Soulstone"
+      chatLine = hasStone and "Soulstone expired - ready to recast." or "Soulstone expired - create a Soulstone to recast."
+    end
+  else
+    headline = "Soulstone Ready"
+    subline = hasStone and "Cooldown finished - ready to recast Soulstone" or "Cooldown finished - create and recast Soulstone"
+    chatLine = hasStone and "Soulstone cooldown ready - recast Soulstone." or "Soulstone cooldown ready - create and recast Soulstone."
+  end
+  if type(ns.print) == "function" then ns.print(chatLine) end
+  local bb = ns.rpBuffBadge
+  if type(bb) == "table" and type(bb.showSoulstoneNotice) == "function" then
+    pcall(bb.showSoulstoneNotice, headline, subline)
+  end
+  refreshBadge()
+  refreshMenuUI()
+end
+
+-- Observes Soulstone Resurrection aura + item cooldown transitions; triggers subtle alert on expiry / CD ready.
+function B.checkSoulstone(event)
+  if not isWarlockWithSoulstone() then return nil end
+  local ss = B.ss
+  if not soulstoneEntryEnabled() then
+    ss.active, ss.awaitingCd, ss.pendingAlert, ss.castByMe = false, false, nil, nil
+    return nil
+  end
+  local t = now()
+  local cd = B.soulstoneCooldownLeft()
+  local dead = sbool(try(UnitIsDeadOrGhost, "player"), false)
+  local found, anySecret = scanActiveSoulstone(ss.holder)
+  if found then
+    ss.active = true
+    ss.holder = found.name
+    ss.holderUnit = found.unit
+    ss.expiresAt = found.expiresAt
+    ss.awaitingCd = false
+    ss.pendingAlert = nil
+    ss.notifiedAt = nil
+    if cd > 60 and ss.castByMe == nil then ss.castByMe = true end
+    local wait = nil
+    if found.expiresAt and found.expiresAt > t then wait = found.expiresAt - t + 0.25 end
+    if cd > 0 and (not wait or cd + 0.25 < wait) then wait = cd + 0.25 end
+    if wait then scheduleSoulstoneCheck(wait) end
+    return ss
+  end
+
+  -- Secret auras in combat: never falsely expire unless our wall-clock expiry AND cooldown both elapsed.
+  if anySecret and not (ss.expiresAt and t >= ss.expiresAt and cd == 0) then
+    if ss.expiresAt and ss.expiresAt > t then scheduleSoulstoneCheck(ss.expiresAt - t + 0.25) end
+    return ss
+  end
+
+  -- Leaving a group while an ally held our Soulstone: clear holder quietly; still watch CD if running.
+  local inGroup = sbool(try(IsInGroup), false) or sbool(try(IsInRaid), false)
+  if ss.active and ss.holderUnit ~= "player" and (event == "GROUP_LEFT" or not inGroup) then
+    ss.active, ss.holder, ss.holderUnit, ss.expiresAt, ss.castByMe = false, nil, nil, nil, nil
+    if cd > 0 then
+      ss.awaitingCd, ss.lostKind, ss.lostHolder, ss.lostSelf = true, "ready", nil, false
+      scheduleSoulstoneCheck(cd + 0.25)
+    end
+    return ss
+  end
+
+  if ss.active then
+    local prevHolder, prevSelf = ss.holder, ss.holderUnit == "player"
+    ss.active, ss.holder, ss.holderUnit, ss.expiresAt, ss.castByMe = false, nil, nil, nil, nil
+    if cd > 0 then
+      ss.awaitingCd = true
+      ss.lostKind = cd <= 60 and "expired" or "ready"
+      ss.lostHolder = prevHolder
+      ss.lostSelf = prevSelf
+      scheduleSoulstoneCheck(cd + 0.25)
+    else
+      ss.pendingAlert = { kind = "expired", holder = prevHolder, wasSelf = prevSelf }
+    end
+  elseif ss.awaitingCd then
+    if cd == 0 then
+      ss.awaitingCd = false
+      ss.pendingAlert = { kind = ss.lostKind or "ready", holder = ss.lostHolder, wasSelf = ss.lostSelf }
+      ss.lostKind, ss.lostHolder, ss.lostSelf = nil, nil, nil
+    else
+      scheduleSoulstoneCheck(cd + 0.25)
+    end
+  elseif cd > 0 then
+    ss.awaitingCd = true
+    ss.lostKind = "ready"
+    scheduleSoulstoneCheck(cd + 0.25)
+  end
+
+  if ss.pendingAlert and not dead and not ss.notifiedAt then
+    local alert = ss.pendingAlert
+    ss.pendingAlert = nil
+    ss.notifiedAt = t
+    emitSoulstoneAlert(alert)
+  end
+  return ss
+end
+
+-- Live summary for tooltips / menu: { state = "active"|"cooldown"|"ready"|"no_stone", holder, left, cd, stone }.
+function B.soulstoneStatus()
+  local cd = B.soulstoneCooldownLeft()
+  local stone = B.carriedSoulstone()
+  local found = scanActiveSoulstone(B.ss.holder)
+  if found then
+    return { state = "active", holder = found.name, unit = found.unit, left = found.left, cd = cd, stone = stone }
+  end
+  if cd > 0 then
+    return { state = "cooldown", cd = cd, stone = stone }
+  end
+  if stone then
+    return { state = "ready", stone = stone }
+  end
+  return { state = "no_stone" }
+end
+
+local function evalSoulstoneEntry(entry, groupOnly)
+  if not isWarlockWithSoulstone() then return nil end
+  if sbool(try(UnitIsDeadOrGhost, "player"), false) then return nil end
+  local cd = B.soulstoneCooldownLeft()
+  if cd > 0 then
+    return { spell = B.SOULSTONE_AURA, why = "Soulstone is on cooldown.", tip = "Soulstone is on cooldown.", onCooldown = true, away = false }
+  end
+  local refresh = B.refreshWindow(entry)
+  -- If our own cast Soulstone is still active on its holder with >= refresh remaining, do not double-SS another ally.
+  if B.ss.castByMe and B.ss.holder then
+    local own = scanActiveSoulstone(B.ss.holder)
+    if own and own.name == B.ss.holder and (own.left == huge or own.left >= refresh) then
+      return { spell = B.SOULSTONE_AURA, why = own.name .. " has Soulstone Resurrection.", tip = own.name .. " has Soulstone.", away = false }
+    end
+  end
+  local stone = B.carriedSoulstone()
+  if not stone then
+    return { spell = B.SOULSTONE_AURA, why = "No Soulstone in bags.", tip = "Create a Soulstone first.", away = false }
+  end
+  local spec = { auras = { B.SOULSTONE_AURA }, itemId = stone.id }
+  local list, away = B.entryCandidates(spec, B.SOULSTONE_AURA, entry, groupOnly)
+  local target = B.getBuffTarget(entry.id, entry)
+  if target.mode == "pinned" or target.mode == "self" then
+    for _, r in ipairs(list) do
+      if r.left and r.left >= refresh then
+        return { spell = B.SOULSTONE_AURA, why = r.name .. " already has Soulstone Resurrection.", tip = r.name .. " has Soulstone.", away = false }
+      end
+    end
+  end
+  local chosen
+  for _, r in ipairs(list) do
+    if r.need and not B.isStrongerBlocked(B.SOULSTONE_AURA, r, spec) then
+      if B.skipped(B.SOULSTONE_AURA, r) then away = true else chosen = r break end
+    end
+  end
+  if not chosen then
+    local least
+    for _, r in ipairs(list) do
+      if r.left and r.left < refresh and not B.isStrongerBlocked(B.SOULSTONE_AURA, r, spec) and (not least or r.left < least.left) then
+        least = r
+      end
+    end
+    chosen = least
+  end
+  if not chosen then
+    local in_ = away and "in reach " or ""
+    return { spell = B.SOULSTONE_AURA, why = "Everyone " .. in_ .. "has Soulstone Resurrection.", tip = "Soulstone is active.", away = away }
+  end
+  local unit = chosen.unit
+  local cond = unit == "player" and "" or ",help,nodead"
+  local whoName = (unit ~= "player" and chosen.realName ~= false) and chosen.name or nil
+  local more = ""
+  if chosen.left then
+    local R = ns.RpLines
+    more = " (" .. (R and R.restClock and R.restClock(chosen.left) or (math.floor(chosen.left / 60) .. " min")) .. " left)"
+  end
+  return {
+    base = B.SOULSTONE_AURA,
+    spell = B.SOULSTONE_AURA,
+    castSpell = stone.name,
+    itemID = stone.id,
+    itemName = stone.name,
+    soulstone = true,
+    unit = unit,
+    level = chosen.level,
+    who = chosen.name,
+    name = whoName,
+    class = chosen.class,
+    need = 1,
+    left = chosen.left,
+    ready = not B.isBusyNow() and cd == 0 and not B.onGcd(),
+    line = "/use [@" .. unit .. cond .. "] item:" .. tostring(stone.id),
+    tip = "Uses " .. stone.name .. " on " .. (whoName or (unit == "player" and "you" or unit)) .. more .. ".",
+  }
+end
+
 function B.evalEntry(entry, groupOnly)
   if type(entry) ~= "table" then return nil end
+  if entry.soulstone then return evalSoulstoneEntry(entry, groupOnly) end
   if entry.kind == "self" then
     return evalSelfEntry(entry)
   elseif entry.kind == "conjure" then
@@ -1704,6 +2071,13 @@ end
 
 -- The key of the situation or fly-out spell that casts spell (by the name it casts), for its line; nil for none.
 function B.lineKey(spell)
+  if spell == B.SOULSTONE_AURA then
+    for _, s in ipairs(ns.rp.list()) do
+      for _, e in ipairs(s.flyout or { s }) do
+        if e.key == "soulstone" then return e.key end
+      end
+    end
+  end
   for _, s in ipairs(ns.rp.list()) do
     for _, e in ipairs(s.flyout or { s }) do
       local en = A.entry(e)
@@ -1721,6 +2095,13 @@ function B.upDone(pick, cast, sent, preOom)
   if pick.why then return ns.print(pick.why) end
   if cast then B.recordOutcome(pick, sent, preOom) end
   if cast and not B.castConfirmed(pick, sent) then return end
+  if cast and pick.soulstone then
+    B.ss.castByMe = true
+    B.ss.holder = pick.who
+    B.ss.holderUnit = pick.unit
+    B.ss.notifiedAt = nil
+    pcall(B.checkSoulstone, "SOULSTONE_CAST")
+  end
   local key = B.lineKey(pick.base)
   if not key then return end
   local rp = ns.rp
@@ -2081,8 +2462,41 @@ local ev = ns.ffx.newFrame("Frame")
 if ev then
   for _, e in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "UI_ERROR_MESSAGE" }) do pcall(ev.RegisterEvent, ev, e) end
   for _, e in ipairs(CAST_EVENTS) do pcall(ev.RegisterEvent, ev, e) end
+  if playerClass() == "WARLOCK" then
+    for _, se in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "UNIT_AURA", "BAG_UPDATE_DELAYED",
+      "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN", "GROUP_ROSTER_UPDATE", "GROUP_LEFT",
+      "PLAYER_REGEN_ENABLED", "PLAYER_ALIVE", "PLAYER_UNGHOST", "UNIT_SPELLCAST_SUCCEEDED" }) do
+      pcall(ev.RegisterEvent, ev, se)
+    end
+  end
   ev:SetScript("OnEvent", function(_, event, ...)
-    if event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" then return B.clearRankCache() end
+    if event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" then B.clearRankCache() if playerClass() == "WARLOCK" then pcall(B.checkSoulstone, event) end return end
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+      local u, _, sid = ...
+      if not secret(u) and u == "player" then
+        local sp = spellName(sid)
+        if sp == B.SOULSTONE_AURA or (not secret(sid) and B.SOULSTONE_SPELL_IDS[sid]) then
+          B.ss.castByMe = true
+          B.ss.notifiedAt = nil
+          pcall(B.checkSoulstone, event)
+        end
+      end
+      return
+    end
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" or event == "BAG_UPDATE_DELAYED"
+      or event == "BAG_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" or event == "GROUP_ROSTER_UPDATE"
+      or event == "GROUP_LEFT" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+      pcall(B.checkSoulstone, event)
+      return
+    end
+    if event == "UNIT_AURA" then
+      local u = ...
+      if not secret(u) and type(u) == "string"
+        and (u == "player" or u:match("^party%d+$") ~= nil or u:match("^raid%d+$") ~= nil) then
+        pcall(B.checkSoulstone, event)
+      end
+      return
+    end
     B.onCastEvent(false, event, ...)
   end)
 end
