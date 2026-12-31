@@ -100,6 +100,8 @@ local function mk(extra)
   c.env.GetSubZoneText = function() return c.subZone end
   c.env.IsSwimming = function() return c.swimming end
   c.env.IsMounted = function() return false end
+  c.env.UnitOnTaxi = function(u) return u == "player" and (c.onTaxi and true or false) end
+  c.env.IsFlying = function() return c.flying and true or false end
   c.env.UnitIsDeadOrGhost = function(u)
     if u == "target" then return c.target and c.target.dead or false end
     return false
@@ -266,4 +268,57 @@ do
 
   check(#FakeGame.tainted(c) == 0, "ZERO taint")
   check(#c.blocked == 0, "ZERO blocked calls")
+end
+
+-- ============================================================ 4. Flight / taxi suppression & zone-text clearance --
+do
+  local c = mk({ zone = "Orgrimmar" })
+  local RG = c.ns.regionGear
+  -- Configure Volcanic rule (91005) and leave Undead item (19812) unconfigured in bags (would toast in Duskwood!)
+  RG.addRule({ itemID = 91005, biomes = { volcanic = true }, slotMode = "auto" })
+  run(0.5)
+  c.equipCalls = 0
+
+  -- Board a flight path (UnitOnTaxi = true) and fly over Duskwood -> Burning Steppes -> Tanaris
+  c.onTaxi = true
+  c.fire("PLAYER_CONTROL_LOST")
+  c.zone = "Duskwood"
+  c.fire("ZONE_CHANGED_NEW_AREA")
+  run(0.2)
+  check(not (RG.toast and shown(RG.toast)), "flying over Duskwood suppresses Undead 'Gear in Bags' toast")
+  check(c.equipCalls == 0, "flying over Duskwood triggers zero gear swaps")
+
+  c.zone = "Burning Steppes"
+  c.fire("ZONE_CHANGED_NEW_AREA")
+  run(0.2)
+  check(c.equipCalls == 0 and c.wears(T2) == 2004, "flying over Burning Steppes does NOT equip Volcanic trinket")
+  check(not (RG.banner and shown(RG.banner)), "flying over Burning Steppes shows zero swap banners")
+  check(not (RG.toast and shown(RG.toast)), "still zero discovery toasts in flight")
+
+  -- Land in Burning Steppes with realistic 0.15s UnitOnTaxi lag after PLAYER_CONTROL_GAINED
+  c.fire("PLAYER_CONTROL_GAINED")
+  after(0.15, function() c.onTaxi = false end)
+  run(0.6)
+  check(c.wears(T2) == 91005, "landing in Burning Steppes equips Volcanic trinket once off the taxi")
+  check(RG.banner and shown(RG.banner), "landing swap shows Volcanic Gear banner")
+  -- Banner sits below Blizzard's ZoneTextFrame so zone names like 'Duskwood' never overlap headline
+  local ptPoint, _, ptRelPoint, ptX, ptY = RG.banner:GetPoint(1)
+  check(ptPoint == "TOP" and ptRelPoint == "TOP" and ptX == 0 and ptY <= -248 and ptY >= -285,
+    "banner sits cleanly below Blizzard ZoneTextFrame, got y=" .. tostring(ptY))
+
+  -- Flying mount (IsFlying = true) also suppresses swaps while airborne
+  run(5.0)
+  c.equipCalls = 0
+  c.flying = true
+  c.zone = "Orgrimmar"
+  c.fire("ZONE_CHANGED_NEW_AREA")
+  run(0.2)
+  check(c.equipCalls == 0 and c.wears(T2) == 91005, "flying mount suppresses mid-air zone revert")
+  c.flying = false
+  c.fire("ZONE_CHANGED")
+  run(0.2)
+  check(c.wears(T2) == 2004, "touching down reverts Volcanic trinket cleanly")
+
+  check(#FakeGame.tainted(c) == 0, "ZERO taint in flight checks")
+  check(#c.blocked == 0, "ZERO blocked calls in flight checks")
 end

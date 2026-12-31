@@ -585,6 +585,18 @@ local function inCombatNow()
   return false
 end
 
+local function inFlightNow()
+  if type(UnitOnTaxi) == "function" then
+    local taxi = try(UnitOnTaxi, "player")
+    if not isSec(taxi) and taxi then return true end
+  end
+  if type(IsFlying) == "function" then
+    local fly = try(IsFlying)
+    if not isSec(fly) and fly then return true end
+  end
+  return false
+end
+
 local function currentHostileTargetCreature()
   if type(UnitExists) ~= "function" or type(UnitCanAttack) ~= "function" or type(UnitCreatureType) ~= "function" then
     return nil, false
@@ -1222,6 +1234,7 @@ local function isCombatEquipmentSet(set)
 end
 
 local function inNonCombatMode()
+  if inFlightNow() then return "flight" end
   if type(C.mountSwapped) == "function" and C.mountSwapped() then return "mounted" end
   if ns.fishingMode and type(ns.fishingMode.isActive) == "function" and ns.fishingMode.isActive() then return "fishing" end
   local active = type(C.activeSet) == "function" and C.activeSet() or nil
@@ -1359,10 +1372,10 @@ function RG.evaluate(reason)
   local d = RG.db()
   local loc = RG.currentLocation()
 
-  -- Yield cleanly during Mounted, Fishing Mode, or non-combat Profession sets
+  -- Yield cleanly during Flight/Taxi, Mounted, Fishing Mode, or non-combat Profession sets
   local pausedBy = inNonCombatMode()
   if pausedBy then
-    if pausedBy == "mounted" then RG._targetCreature, RG._targetZone = nil, nil end
+    if pausedBy == "mounted" or pausedBy == "flight" then RG._targetCreature, RG._targetZone = nil, nil end
     RG.pending = true
     RG.hideToast()
     syncUI()
@@ -1767,11 +1780,14 @@ local function makeDotSep(parent)
   return fs
 end
 
+local BANNER_TOP_Y = -262
+local TOAST_STACK_Y = -330
+
 local function makeZonePlate(name, headSize)
   local f = x.newFrame("Frame", name, UIParent)
   if not f then return nil end
   f:SetSize(440, 60)
-  f:SetPoint("TOP", UIParent, "TOP", 0, -196)
+  f:SetPoint("TOP", UIParent, "TOP", 0, BANNER_TOP_Y)
   try(f.SetFrameStrata, f, "LOW")
   try(f.SetClampedToScreen, f, true)
   try(f.EnableMouse, f, false)
@@ -1916,7 +1932,7 @@ function RG.showToast(item, matchedLabel, matchedKey)
   f.detailRow:SetWidth(totalW)
 
   -- Stack cleanly beneath active swap banner if both appear on the same zone transition
-  local yOff = (RG.banner and RG.banner:IsShown()) and -264 or -196
+  local yOff = (RG.banner and RG.banner:IsShown()) and TOAST_STACK_Y or BANNER_TOP_Y
   f:ClearAllPoints()
   f:SetPoint("TOP", UIParent, "TOP", 0, yOff)
 
@@ -3674,6 +3690,7 @@ if RG.watch then
     "PLAYERBANKSLOTS_CHANGED", "BANKFRAME_OPENED",
     "MIRROR_TIMER_START", "MIRROR_TIMER_STOP",
     "PLAYER_TARGET_CHANGED", "PLAYER_UPDATE_RESTING",
+    "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED",
     "PLAYER_REGEN_DISABLED",
   }) do
     pcall(RG.watch.RegisterEvent, RG.watch, ev)
@@ -3687,6 +3704,21 @@ if RG.watch then
     end
     if ev == "PLAYER_REGEN_DISABLED" then
       RG.hideToast()
+      return
+    end
+    if ev == "PLAYER_CONTROL_LOST" then
+      if inFlightNow() then
+        RG._targetCreature, RG._targetZone = nil, nil
+        RG.pending = true
+        RG.hideToast()
+      end
+      return
+    end
+    if ev == "PLAYER_CONTROL_GAINED" then
+      pcall(RG.evaluate, "flight-land")
+      if ns.after then
+        ns.after(0.4, function() pcall(RG.evaluate, "flight-land") end)
+      end
       return
     end
     if ev == "PLAYERBANKSLOTS_CHANGED" or ev == "BANKFRAME_OPENED" then

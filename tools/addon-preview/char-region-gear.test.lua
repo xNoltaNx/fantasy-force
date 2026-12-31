@@ -722,9 +722,9 @@ do
   check(headTxt:lower():find("|cff" .. volcHex:lower(), 1, true) ~= nil,
     "headline colors Volcanic with its region hex " .. volcHex .. ": " .. headTxt)
   check(subTxt:find("Embercore Talisman", 1, true) ~= nil, "detail names equipped item: " .. subTxt)
-  -- Anchored in upper-center zone-text area (TOP, UIParent, TOP, 0, -196)
+  -- Anchored cleanly below default WoW ZoneTextFrame + SubZoneTextFrame (TOP, UIParent, TOP, 0, -262)
   local ptPoint, _, ptRelPoint, ptX, ptY = RG.banner:GetPoint(1)
-  check(ptPoint == "TOP" and ptRelPoint == "TOP" and ptX == 0 and ptY <= -160 and ptY >= -230,
+  check(ptPoint == "TOP" and ptRelPoint == "TOP" and ptX == 0 and ptY <= -248 and ptY >= -285,
     "banner anchored cleanly under default WoW zone text area")
 
   -- Re-evaluating in the same zone with zero actual swaps must NOT re-trigger banner
