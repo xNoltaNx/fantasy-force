@@ -294,6 +294,7 @@ local SLOTS = {
       item("Dreamless Sleep Potion", 12190, "potion", { off = true }),
       spell("Evocation", { off = true }),
       spell("Innervate", { off = true, self = true }),
+      spell("Cannibalize", { off = true, racial = true }),
     },
   },
   {

@@ -1345,4 +1345,79 @@ do
     RAP.closePanel()
     check(#FakeGame.tainted(R) == 0 and #R.blocked == 0, "no taint and nothing blocked for Rogue Stealth food")
   end
+
+  -- 7j. Undead Mana Cannibalize option (mirrors Heal tab: opt-in racial bucket on FF Mana, hidden if unknown)
+  do
+    -- Non-Undead without Cannibalize never sees it on the Mana tab (even with Show all)
+    O.ns.autoPots.db().showAll = true
+    local sawOnMage = false
+    for _, e in ipairs(O.ns.autoPots.visibleEntries("mana")) do
+      if e.key == "spell:Cannibalize" then sawOnMage = true end
+    end
+    O.ns.autoPots.db().showAll = nil
+    check(not sawOnMage, "non-Undead without Cannibalize does not see it on Mana tab")
+
+    -- Undead Warlock/Priest/Mage knowing Cannibalize sees it unticked by default on Mana tab, tagged Racial
+    local uDB = { rpVoice = { voice = "grim" }, rpIcon = true, rpRest = 0 }
+    local U = mk("Mortis", "WARLOCK", {
+      charDB = uDB,
+      race = { "Undead", "Scourge" },
+      known = { Cannibalize = true },
+      bags = bag({ 13444, 5 }),
+    })
+    local UAP = U.ns.autoPots
+    UAP.putOnBar("mana")
+    local canRow
+    for _, e in ipairs(UAP.visibleEntries("mana")) do
+      if e.key == "spell:Cannibalize" then canRow = e end
+    end
+    check(canRow ~= nil, "Undead sees Cannibalize on Mana tab")
+    same(canRow.enabled, false, "Cannibalize on Mana defaults OFF")
+    same(canRow.def.racial, true, "Cannibalize on Mana is tagged racial")
+    same(joined(press(body(U, "FF Mana"), {})), "item:13444", "with Cannibalize OFF, plain press uses Major Mana Potion")
+    same(joined(press(body(U, "FF Mana"), { shift = true })), "", "with Cannibalize OFF, no backup bucket")
+
+    -- Enable Cannibalize -> gets its own bucket on Shift/R-Click, never chained with Mana Potion
+    check(UAP.setEnabled("mana", "spell:Cannibalize", true), "enables Cannibalize on Mana tab")
+    local mb = body(U, "FF Mana")
+    same(joined(press(mb, {})), "item:13444", "plain press still uses Major Mana Potion")
+    same(joined(press(mb, { shift = true })), "Cannibalize", "Shift backup casts Cannibalize")
+    neverTwice(mb, "FF Mana with Cannibalize")
+
+    -- With Demonic Rune + Mana Potion + Cannibalize: Cannibalize takes 3rd bucket (Alt), never chained
+    setBags(U, { 12662, 3 }, { 13444, 5 })
+    local mb3 = body(U, "FF Mana")
+    same(joined(press(mb3, {})), "item:12662", "3-bucket: plain press uses Demonic Rune")
+    same(joined(press(mb3, { shift = true })), "item:13444", "3-bucket: Shift uses Major Mana Potion")
+    same(joined(press(mb3, { alt = true })), "Cannibalize", "3-bucket: Alt casts Cannibalize")
+    neverTwice(mb3, "FF Mana 3-bucket with Cannibalize")
+
+    -- Move Cannibalize to top -> plain press casts Cannibalize; on 120s CD Swap on CD flips to Rune, then back!
+    setBags(U, { 13444, 5 })
+    while UAP.moveEntry("mana", "spell:Cannibalize", -1) do end
+    same(joined(press(body(U, "FF Mana"), {})), "Cannibalize", "moved to top: plain press casts Cannibalize")
+    U.cooldowns["Cannibalize"] = { start = now, duration = 120 }
+    U.fire("SPELL_UPDATE_COOLDOWN")
+    run(0.5)
+    same(joined(press(body(U, "FF Mana"), {})), "item:13444", "on Cannibalize CD: Swap on CD flips to Major Mana Potion")
+    run(121)
+    same(joined(press(body(U, "FF Mana"), {})), "Cannibalize", "when Cannibalize CD ends: flips back automatically")
+
+    -- Empty bags: plain press casts Cannibalize
+    setBags(U)
+    same(joined(press(body(U, "FF Mana"), {})), "Cannibalize", "empty bags: plain press still casts Cannibalize")
+
+    -- Persists across /reload and resets with Reset tab
+    local U2 = mk("Mortis", "WARLOCK", {
+      charDB = uDB,
+      race = { "Undead", "Scourge" },
+      known = { Cannibalize = true },
+      bags = bag({ 13444, 5 }),
+    })
+    U2.ns.autoPots.putOnBar("mana")
+    same(joined(press(body(U2, "FF Mana"), {})), "Cannibalize", "Cannibalize on Mana persists across /reload")
+    U2.ns.autoPots.resetSlot("mana")
+    same(joined(press(body(U2, "FF Mana"), {})), "item:13444", "Reset tab restores Cannibalize OFF on Mana")
+    check(#FakeGame.tainted(U) == 0 and #U.blocked == 0, "no taint and nothing blocked for Mana Cannibalize")
+  end
 end
