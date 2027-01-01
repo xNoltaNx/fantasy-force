@@ -4809,6 +4809,119 @@ RL.RACE_LINES.WARLOCK.succubus = {
     },
   },
 }
+RL.RACE_LINES.WARLOCK.incubus = {
+  Troll = {
+    honorable = {
+      { "emote", "watches the horned incubus bow low in crimson smoke without flinching. \"Save the courtly charm for our foes. A Darkspear respects duty, not flattery.\"" },
+      { "emote", "raises a steady hand as the incubus grins and flicks a glowing lash. \"I answer to the Horde and the loa. You answer to me.\"" },
+      { "say", "Sweet words from an incubus fool only the careless. The bones taught me better." },
+    },
+    boisterous = {
+      { "emote", "laughs loud as the smug incubus polishes a curved horn in the smoke. \"Ha! Fine horns, demon, but nothing beats Darkspear tusks!\"" },
+      { "emote", "claps the grinning incubus on the shoulder and points at the enemy. \"Go dazzle the Alliance, {pal} - steal their thunder and their swords!\"" },
+      { "say", "Even the Echo Isles drums cannot drown out how loud this incubus brags!" },
+    },
+    mystic = {
+      { "emote", "traces a quiet ward as an incubus steps from violet smoke with a honeyed smile. \"Pretty lies hide bitter hooks. The loa know this mask well.\"" },
+      { "emote", "rattles a string of knucklebones while the incubus bows with mock grace. \"Desire blinds the careless, {pal}. That is the incubus's true hex.\"" },
+      { "say", "Bwonsamdi laughs when an incubus deals in sweet bargains. Both know who collects in the end." },
+    },
+    cunning = {
+      { "emote", "smirks back at the courtly incubus as scarlet embers fade. \"A silver tongue and a sharp lash - Bwonsamdi could not ask for a smoother closer.\"" },
+      { "say", "An incubus talks foes into dropping their guard, and a Darkspear takes the rest." },
+      { "emote", "taps a tusk and warns the grinning incubus. \"Work the marks on the other side, flatterer. I know every trick in the stall.\"" },
+    },
+    grim = {
+      { "emote", "meets the incubus's confident smirk with cold Darkspear stillness. \"Smug. Vicious. Effective. Shadra values poison wrapped in silk.\"" },
+      { "say", "The incubus charms the enemy into standing still. Do not mistake that smile for mercy." },
+      { "emote", "stares down the horned demon until its flourish drops. \"Save the bows. Bring the lash.\"" },
+    },
+    jovial = {
+      { "emote", "returns the incubus's sweeping bow with a playful troll flourish. \"Ha! This incubus swore my tusks outshine the sun - right before trying to pinch my pouch!\"" },
+      { "say", "Charming, shameless, and proud of those horns! Even Hir'eek squawked when this incubus strutted by!" },
+      { "emote", "dodges a cheeky lash-crack and grins wide. \"Easy there, handsome menace - keep that swagger aimed at the enemy!\"" },
+    },
+    spiritual = {
+      { "emote", "wags a stern finger as the incubus strikes a pose near the charms. \"No silver-tongued mischief before the loa.\"" },
+      { "say", "I asked the loa for patience with this incubus, {pal}. They told me to keep the binding tight." },
+      { "emote", "ties a tiny juju feather to the incubus's wrist and sighs warmly. \"There. Walk with a shred of grace today.\"" },
+    },
+  },
+  Orc = {
+    honorable = {
+      { "emote", "meets the incubus's theatrical bow with unyielding orcish discipline. \"Keep your honeyed lies for our enemies. Honor does not bend to flattery.\"" },
+      { "emote", "folds thick arms as the horned incubus smirks from scarlet mist. \"Your silver tongue works on soft foes, not a warrior of the clans.\"" },
+      { "say", "Vain and cunning, yet bound to the Horde. Put that sharp charm to work in battle." },
+    },
+    boisterous = {
+      { "emote", "bellows a laugh as the incubus struts out of crimson flames flexing its wings. \"Ha! Look at that swagger - almost proud enough for an Orgrimmar tavern!\"" },
+      { "emote", "brandishes a fist beside the grinning incubus. \"Go charm the Alliance right out of their boots and their grog!\"" },
+      { "say", "Brimstone, swagger, and trouble in one horned package! Best show in Durotar since the last brawl!" },
+    },
+    mystic = {
+      { "emote", "watches the incubus emerge from violet haze, tusks steady. \"Flattery is a warm ember that burns the unguarded hand. Use it only when battle demands.\"" },
+      { "emote", "regards the smiling incubus like an ancient riddle. \"The ancestors speak plain truth; the Nether spins silk. Together we hold the balance.\"" },
+      { "say", "A sweet voice in the smoke hides the coming lash. The ancestors saw through that veil ages ago." },
+    },
+    cunning = {
+      { "emote", "tilts the head as the incubus offers a gleaming grin and coiled whip. \"Smooth talk, swift strike - built for a Cleft of Shadow deal.\"" },
+      { "emote", "sidesteps a playful lash snap with easy orcish poise. \"Watch your coin purse around this incubus. It counts cards better than a goblin.\"" },
+      { "say", "The incubus flatters them blind while the Horde cleans out the camp. Clean bargain." },
+    },
+    grim = {
+      { "emote", "answers the incubus's courtly smirk with a flat Orgrimmar stare. \"Pretty words and sharp horns. Ragefire Chasm taught me to trust neither.\"" },
+      { "emote", "grips the binding sigil tight as the incubus steps forward. \"Skip the sweet talk. Break their focus.\"" },
+      { "say", "Keep an incubus on a short chain. The Shadow Council learned what vanity costs." },
+    },
+    jovial = {
+      { "emote", "flashes a broad tusky grin as the incubus sweeps into a grand bow. \"Ha! Look at those shiny horns! Go wipe the scowls off the Alliance for me!\"" },
+      { "emote", "laughs as the incubus winks at a boulder and cracks its whip. \"Save the showmanship for the fight, you smug rascal!\"" },
+      { "say", "All smiles, shiny horns, and snappy lashes! The liveliest nuisance in Durotar!" },
+    },
+    spiritual = {
+      { "emote", "holds up a warning hand as the incubus grins. \"Mind your manners before the ancestors.\"" },
+      { "say", "The ancestors groaned the moment this incubus stepped through, {pal}. I promised to keep it busy." },
+      { "emote", "summons the horned incubus and whispers a quiet prayer for orcish composure." },
+    },
+  },
+  Scourge = {
+    honorable = {
+      { "emote", "observes the incubus's deep bow with cold Lordaeron detachment. \"Save the sweet talk, demon. Death cured me of vanity long ago.\"" },
+      { "say", "You are bound to the Forsaken now. Point your silver tongue and lash at our foes." },
+      { "emote", "stands untouched as the incubus snaps a fiery whip. \"The Plaguelands stung harder than that. Obey.\"" },
+    },
+    boisterous = {
+      { "emote", "cackles till the jaw clicks as the incubus strikes a dazzling pose. \"Oh, marvelous! A horned heartbreaker bound to a skeleton!\"" },
+      { "say", "This incubus called my cheekbones haunting! Best compliment since Lordaeron fell!" },
+      { "emote", "links a bony arm beside the smirking incubus for a beat. \"Look at us, {pal} - grave-chill and crimson swagger! Undercity will talk for weeks!\"" },
+    },
+    mystic = {
+      { "emote", "fixes hollow eyes on the smiling incubus without blinking. \"Your whispers sway warm hearts. The dead answer only to colder truths.\"" },
+      { "say", "Grace and malice braided into one horned shadow. The Forsaken understand such craft well." },
+      { "emote", "circles the poised incubus slowly, studying its crimson aura like a dusty Lordaeron painting." },
+    },
+    cunning = {
+      { "emote", "calls the incubus forth in curling violet smoke. \"Smooth flatterer, sharper lash, and still cheaper than an Undercity retainer.\"" },
+      { "say", "It flatters, it charms, it stings - honestly more transparent than half the Royal Apothecary Society." },
+      { "emote", "gives a crisp skeletal nod as the incubus bows with practiced arrogance." },
+    },
+    grim = {
+      { "emote", "watches the horned incubus stroll out of dark flame with a lazy grin. \"Smug. Cruel. Useful. Fits right into the Undercity.\"" },
+      { "say", "It smiles as our foes crumble. The Dark Lady values servants who enjoy their work." },
+      { "emote", "turns coolly past the incubus's honeyed greeting, with no pulse left to stir." },
+    },
+    jovial = {
+      { "emote", "introduces the bowing incubus with an exaggerated Forsaken flourish. \"Behold my incubus! Swears I still look lively - now that is high-grade Nether magic!\"" },
+      { "say", "It brings the charm, I bring the grave humor! Best partnership since the plague!" },
+      { "emote", "chuckles behind a bony hand as the incubus admires its own horns in a puddle." },
+    },
+    spiritual = {
+      { "emote", "shakes a pale head firmly at the smirking incubus. \"None of that swagger before the Shadow.\"" },
+      { "say", "The incubus tried flattering the Shadow, {pal}. Even the dark was unimpressed." },
+      { "emote", "binds the horned incubus and murmurs a dry blessing for our enemies' composure." },
+    },
+  },
+}
 RL.RACE_LINES.WARLOCK.felhunter = {
   Troll = {
     honorable = {
@@ -18131,6 +18244,103 @@ end)()
       { "emote", "quietly calls a Succubus out of gentle shadow. \"Please help keep extra foes busy so our allies stay out of harm's way.\"" },
       { "say", "Calling my Succubus to help protect our group gently, {pal}." },
       { "emote", "smiles softly beneath the hood. \"Appreciated as always.\"" },
+    },
+  })
+
+  addRace("WARLOCK", "incubus", "Troll", {
+    explorer = {
+      { "emote", "calls a horned Incubus out of crimson Echo Isles mist. \"Scout the path ahead with swift charm - Darkspear trailcraft stays two steps up!\"" },
+      { "say", "Summoning my Incubus, {pal}! Keeps jumpy dungeon guards charmed right off the trail!" },
+      { "emote", "grins eagerly as scarlet sparks settle. \"Clever crowd-control for rough routes!\"" },
+    },
+    refined = {
+      { "emote", "summons a poised Incubus from velvet smoke. \"Display immaculate grace and hold unruly adversaries under calm enchantment.\"" },
+      { "say", "Calling my Incubus, {pal}. A velvet word often settles trouble cleaner than brute force." },
+      { "emote", "inclines the crested head coolly. \"Sharp decorum, swift lash.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps both fingers as a swaggering Incubus steps through purple sparks. \"Ta-da! My Darkspear charm-broker - disarms brawlers with one grin!\"" },
+      { "say", "Incubus on stage, {pal}! Watch grumpy enemies forget their grudges in half a heartbeat!" },
+      { "emote", "chuckles brightly. \"Pure Nether showmanship at peak efficiency!\"" },
+    },
+    zealous = {
+      { "emote", "summons a fierce Incubus from blazing violet flame. \"ENSNARE THEIR MINDS! Break enemy resolve before Darkspear might!\"" },
+      { "say", "Rise from scarlet fire, bound enchanter - shatter their ranks and strike true, {pal}!" },
+      { "emote", "glares fiercely through glowing crimson embers. \"Dominion and iron will!\"" },
+    },
+    grizzled = {
+      { "emote", "pulls an Incubus from the shard without ceremony. \"Incubus up. Lock down the mark and keep the lash ready.\"" },
+      { "say", "Summoning the Incubus. Reliable crowd-control, sharp follow-through." },
+      { "emote", "nods crisply. \"Stay cloaked till the pull starts.\"" },
+    },
+    humble = {
+      { "emote", "gently summons an Incubus from soft violet mist. \"Please help keep stray foes distracted so our friends stay safe today.\"" },
+      { "say", "Calling my Incubus to offer steady crowd-control for our group, {pal}." },
+      { "emote", "smiles warmly. \"Easy on the boasting - let us take good care of our allies.\"" },
+    },
+  })
+  addRace("WARLOCK", "incubus", "Orc", {
+    explorer = {
+      { "emote", "summons a swift Incubus from scarlet Durotar sparks. \"Agile scout from the Nether - keeps canyon ambushes tied up cleanly!\"" },
+      { "say", "Calling my Incubus, {pal}! Great for stalling overeager foes along rough trails!" },
+      { "emote", "grins brightly as curved horns gleam. \"Sharp tactics beat messy brawls!\"" },
+    },
+    refined = {
+      { "emote", "summons a composed Incubus with measured Orgrimmar poise. \"A polished hand for delicate crowd-control.\"" },
+      { "say", "My Incubus joins formation, {pal}. Measured finesse keeps every skirmish orderly." },
+      { "emote", "inclines the brow calmly. \"Hold the flank under neat enchantment.\"" },
+    },
+    eccentric = {
+      { "emote", "twirls a shard and pops a grinning Incubus from sparkling smoke. \"Orgrimmar's smoothest troublemaker! Turns charging mobs into daydreamers!\"" },
+      { "say", "Incubus deployed, {pal}! Brings more dramatic swagger than the whole Valley of Honor!" },
+      { "emote", "chuckles warmly. \"Smile, charm, whip - classic orcish flair!\"" },
+    },
+    zealous = {
+      { "emote", "commands a blazing Incubus out of roaring shadow. \"SHATTER THEIR FOCUS! Bind their minds and strike for Orgrimmar's glory!\"" },
+      { "say", "Step forth, crimson binder - break their discipline and claim the battleground, {pal}!" },
+      { "emote", "clenches glowing violet fists. \"No foe keeps steady footing before our pact!\"" },
+    },
+    grizzled = {
+      { "emote", "hauls an Incubus from the shard briskly. \"Incubus out. Park the caster and lash the rest.\"" },
+      { "say", "Summoning the Incubus. Fewer incoming hits on the line." },
+      { "emote", "grunts toward the marked mob. \"Keep focus.\"" },
+    },
+    humble = {
+      { "emote", "quietly calls an Incubus from gentle shadow. \"Could you help keep extra attackers occupied while our friends finish up?\"" },
+      { "say", "Calling my Incubus to take some weight off the group, {pal}." },
+      { "emote", "nods gratefully. \"Appreciate the nimble help today.\"" },
+    },
+  })
+  addRace("WARLOCK", "incubus", "Scourge", {
+    explorer = {
+      { "emote", "summons a lithe Incubus beside the Tirisfal lantern. \"Quick eyes and quicker charm - handy for slipping past crowded vaults!\"" },
+      { "say", "Calling my Incubus, {pal}! Keeps stubborn ruin guards peacefully sidetracked!" },
+      { "emote", "nods eagerly beneath the dark hood. \"Clever support for tangled Lordaeron corridors!\"" },
+    },
+    refined = {
+      { "emote", "summons a poised Incubus from dark crimson mist. \"Undercity diplomacy with curved horns - polished, cutting, and precise.\"" },
+      { "say", "My Incubus attends us, {pal}. Civilized tactics prefer charm over clumsy brawling." },
+      { "emote", "smooths a dark cuff serenely. \"Disarm them with style.\"" },
+    },
+    eccentric = {
+      { "emote", "snaps bony fingers as a smirking Incubus steps through scarlet sparkles. \"Ta-da! My Tirisfal charm-artist - even Scarlet zealots lose their script!\"" },
+      { "say", "Incubus online, {pal}! Brings theatrical bows and razor-sharp lash timing!" },
+      { "emote", "clicks the jaw brightly. \"Go fluster the grumpy patrol!\"" },
+    },
+    zealous = {
+      { "emote", "tears a blazing Incubus from dark crimson flame. \"DOMINATE THEIR WILL! Strike swiftly and relentlessly for the Forsaken!\"" },
+      { "say", "Unleash your crimson lash and break their resolve, bound demon, {pal}!" },
+      { "emote", "glares fiercely through swirling violet smoke. \"Victory for the Dark Lady!\"" },
+    },
+    grizzled = {
+      { "emote", "pulls an Incubus from the shard without pause. \"Incubus up. Hold the add, strike clean.\"" },
+      { "say", "Summoning the Incubus. Crisp control, zero wasted effort." },
+      { "emote", "nods dryly. \"Stay hidden till the call.\"" },
+    },
+    humble = {
+      { "emote", "gently calls an Incubus out of quiet shadow. \"Please help keep stray foes busy so our allies stay safe and steady.\"" },
+      { "say", "Calling my Incubus to help watch over our group gently, {pal}." },
+      { "emote", "smiles softly beneath the hood. \"Grateful for the help as always.\"" },
     },
   })
 

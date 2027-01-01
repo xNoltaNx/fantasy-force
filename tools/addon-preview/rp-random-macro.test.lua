@@ -518,3 +518,85 @@ do
   check(#(env.UISpecialFrames or {}) == 0, "Suite 5: zero UISpecialFrames writes")
   check(#Z.blocked == 0 and #FakeGame.tainted(Z) == 0, "Suite 5: zero blocked/taint")
 end
+
+-- ==========================================================================
+-- SUITE 6: Race-specific Incubus RP lines (Troll, Orc, Scourge x 13 voices)
+-- ==========================================================================
+do
+  local ALL_VOICES = {
+    "honorable", "boisterous", "mystic", "cunning", "grim", "jovial", "spiritual",
+    "explorer", "refined", "eccentric", "zealous", "grizzled", "humble",
+  }
+  local BAD_PRONOUNS = { "[Hh]is", "[Hh]er", "[Hh]im", "[Hh]e", "[Ss]he", "[Hh]imself", "[Hh]erself" }
+
+  local W = mk("Zuljin Lock", "WARLOCK", { ["Summon Incubus"] = true, ["Summon Succubus"] = true }, {
+    race = { "Troll", "Troll" },
+    charDB = { rpVoice = { voice = "jovial" }, rpRest = 0 },
+  })
+  local RL = W.ns.RpRaceLines
+  local R = W.ns.RpLines
+  local incRace = RL and RL.RACE_LINES and RL.RACE_LINES.WARLOCK and RL.RACE_LINES.WARLOCK.incubus
+  check(type(incRace) == "table", "RL.RACE_LINES.WARLOCK.incubus exists")
+
+  local seen = {}
+  local total = 0
+  for _, rk in ipairs({ "Troll", "Orc", "Scourge" }) do
+    local byV = incRace[rk]
+    check(type(byV) == "table", "RL.RACE_LINES.WARLOCK.incubus." .. rk .. " exists")
+    for _, v in ipairs(ALL_VOICES) do
+      local list = byV[v]
+      check(type(list) == "table" and #list == 3,
+        "RL.RACE_LINES.WARLOCK.incubus." .. rk .. "." .. v .. " has 3 lines (got " .. tostring(type(list) == "table" and #list or list) .. ")")
+      for i, e in ipairs(list) do
+        total = total + 1
+        local ctx = "incubus." .. rk .. "." .. v .. "[" .. i .. "]"
+        check(e[1] == "say" or e[1] == "emote", ctx .. " valid kind")
+        check(e[3] == nil, ctx .. " silent-anim cast sit must have nil anim")
+        local txt = e[2]
+        check(type(txt) == "string" and #txt > 0 and #txt <= R.LIMIT, ctx .. " non-empty <= 253B")
+        check(not seen[txt], ctx .. " unique text")
+        seen[txt] = true
+        for b = 1, #txt do
+          local code = string.byte(txt, b)
+          check(code >= 32 and code <= 126, ctx .. " 7-bit ASCII only")
+        end
+        local padded = " " .. txt .. " "
+        for _, pat in ipairs(BAD_PRONOUNS) do
+          check(not padded:find("[^%a']" .. pat .. "[^%a']"), ctx .. " gender-neutral: " .. txt)
+        end
+        if e[1] == "emote" then
+          check(txt:match("^%l"), ctx .. " emote starts lowercase: " .. txt)
+          local q = select(2, txt:gsub('"', ""))
+          check(q == 0 or (q == 2 and txt:sub(-1) == '"'), ctx .. " valid emote quotes: " .. txt)
+        end
+      end
+    end
+  end
+  check(total == 117, "expected 117 race-specific incubus lines across 3 races x 13 voices, got " .. total)
+
+  -- Confirm Troll, Orc, and Undead Warlocks actually receive their race-specific incubus lines in rp.find("incubus").lines
+  for _, spec in ipairs({
+    { race = { "Troll", "Troll" }, key = "Troll", rlow = "troll", voice = "jovial" },
+    { race = { "Orc", "Orc" }, key = "Orc", rlow = "orc", voice = "honorable" },
+    { race = { "Undead", "Scourge" }, key = "Scourge", rlow = "undead", voice = "grim" },
+  }) do
+    local L = mk("Lock " .. spec.key, "WARLOCK", { ["Summon Incubus"] = true, ["Summon Succubus"] = true }, {
+      race = spec.race,
+      charDB = { rpVoice = { voice = spec.voice }, rpRest = 0 },
+    })
+    local V = L.ns.RpVoices
+    local incSit = L.ns.rp.find("incubus")
+    check(incSit and #incSit.lines >= 7, spec.key .. " Warlock incubus includes class + race lines (got " .. tostring(incSit and #incSit.lines) .. ")")
+    local raceTexts = {}
+    for _, e in ipairs(incRace[spec.key][spec.voice]) do
+      raceTexts[V.make(e[2], spec.rlow, "light", spec.race[1])] = true
+      raceTexts[V.fill(e[2], spec.rlow, spec.race[1])] = true
+      raceTexts[e[2]] = true
+    end
+    local foundRace = 0
+    for _, ln in ipairs(incSit.lines) do
+      if raceTexts[ln.text] then foundRace = foundRace + 1 end
+    end
+    check(foundRace >= 1, spec.key .. " Warlock incubus pool includes race-flavored lines (found " .. foundRace .. ")")
+  end
+end

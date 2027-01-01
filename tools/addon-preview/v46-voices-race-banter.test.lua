@@ -76,7 +76,7 @@ for _, a in ipairs(R.ANIMS) do VALID_ANIM[a:upper()] = true end
 local SILENT_SITS = {}
 for _, k in ipairs({
   "water", "intellect",
-  "healthstone", "soulstone", "demons", "imp", "voidwalker", "succubus", "felhunter", "sacrifice",
+  "healthstone", "soulstone", "demons", "imp", "voidwalker", "succubus", "incubus", "felhunter", "sacrifice",
   "fortitude", "shield", "prayers", "spirit", "shadowprot", "fearward",
   "mark", "innervate", "forms", "travel", "aquatic",
   "totems", "ghostwolf", "waterwalk", "earthtotem", "firetotem", "watertotem", "airtotem",
@@ -426,8 +426,8 @@ check(#errors == 0, "V8 audit found " .. #errors .. " issue(s):\n  " .. table.co
 -- 370 and 6660 before the Skyborne and shared extensions; they add 9 races x 5 talk keys, and the Skyborne's
 -- 7 mage keys and lore, as buckets, and 6 voices x (90 talk + 21 mage + 18 Alliance talk) lines. The Alliance races add
 -- 24 class keys and 4 races x 8 talk keys, as buckets, and 6 voices x (72 class + 64 talk + 8 lore) lines
-check(raceBucketCount == 479, "expected 479 race buckets in RL.RACE_LINES, got " .. raceBucketCount)
-check(raceLineCount == 8298, "expected 8298 new RL.RACE_LINES lines, got " .. raceLineCount)
+check(raceBucketCount == 482, "expected 482 race buckets in RL.RACE_LINES, got " .. raceBucketCount)
+check(raceLineCount == 8352, "expected 8352 new RL.RACE_LINES lines, got " .. raceLineCount)
 check(banterLineCount == 1296, "expected 1296 new RL.BANTER_VOICES lines, got " .. banterLineCount)
 check(formLineCount == 1152, "expected 1152 new RL.FORM_BANTER_VOICES lines, got " .. formLineCount)
 
