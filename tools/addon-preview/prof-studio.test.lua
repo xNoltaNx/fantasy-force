@@ -1630,6 +1630,90 @@ do
   c.closeTradeSkill()
   run(0.05)
 
+  -- 18e2. Live cooldown ticking while profession window stays open (Mooncloth + Salt Shaker + cooldown events)
+  local moonExpires = now + 34
+  local moonLiveOn = true
+  local origGetTSCd = c.env.GetTradeSkillCooldown
+  local origModernCd = c.env.C_TradeSkillUI and c.env.C_TradeSkillUI.GetRecipeCooldown
+  local function liveMoonRem()
+    return math.max(0, moonExpires - now)
+  end
+  c.env.GetTradeSkillCooldown = function(i)
+    if moonLiveOn and i == 1 then
+      local rem = liveMoonRem()
+      return rem > 0 and rem or nil
+    end
+    return origGetTSCd(i)
+  end
+  if c.env.C_TradeSkillUI and origModernCd then
+    c.env.C_TradeSkillUI.GetRecipeCooldown = function(recipeID)
+      if moonLiveOn and recipeID == 18560 then
+        return liveMoonRem(), false, 0, 0
+      end
+      return origModernCd(recipeID)
+    end
+  end
+  c.openTradeSkill({
+    prof = "Tailoring", skill = 300, max = 300,
+    list = {
+      { id = 18560, name = "Mooncloth", item = 14342, skillType = "trivial", liveMoon = true,
+        reagents = { { id = 14047, count = 2 } } },
+    },
+  })
+  run(0.1)
+  local twLive = PS.getWindow("tailoring")
+  check(twLive.cooldownBtn and twLive.cooldownBtn:IsShown() and twLive.cooldownBtn.label:GetText() == "Mooncloth 34s",
+    "Tailoring live cooldown starts at 'Mooncloth 34s', got '" .. tostring(twLive.cooldownBtn and twLive.cooldownBtn.label:GetText()) .. "'")
+  -- Advances live every second while open with ZERO clicks!
+  run(1.05)
+  check(twLive.cooldownBtn.label:GetText() == "Mooncloth 33s",
+    "Mooncloth ticks live to 'Mooncloth 33s' without clicking, got '" .. tostring(twLive.cooldownBtn.label:GetText()) .. "'")
+  run(10.0)
+  check(twLive.cooldownBtn.label:GetText() == "Mooncloth 23s",
+    "Mooncloth ticks live to 'Mooncloth 23s' without clicking, got '" .. tostring(twLive.cooldownBtn.label:GetText()) .. "'")
+  run(23.5)
+  check(twLive.cooldownBtn.label:GetText() == "Mooncloth: READY",
+    "Mooncloth transitions live to 'Mooncloth: READY' at 0s, got '" .. tostring(twLive.cooldownBtn.label:GetText()) .. "'")
+  check(not twLive._cdTickActive, "Mooncloth cooldown timer stops once READY")
+  -- SPELL_UPDATE_COOLDOWN refreshes pill immediately when a new cooldown starts while open
+  moonExpires = now + 20
+  c.fire("SPELL_UPDATE_COOLDOWN")
+  check(twLive.cooldownBtn.label:GetText() == "Mooncloth 20s",
+    "SPELL_UPDATE_COOLDOWN updates Mooncloth pill immediately to 'Mooncloth 20s', got '" .. tostring(twLive.cooldownBtn.label:GetText()) .. "'")
+  check(twLive._cdTickActive, "Mooncloth live timer re-armed when cooldown starts")
+  c.closeTradeSkill()
+  run(0.05)
+  check(not twLive._cdTickActive, "Mooncloth live timer cancels cleanly on window hide")
+  moonLiveOn = false
+  c.env.GetTradeSkillCooldown = origGetTSCd
+  if c.env.C_TradeSkillUI and origModernCd then c.env.C_TradeSkillUI.GetRecipeCooldown = origModernCd end
+
+  -- Leatherworking Salt Shaker live countdown via BAG_UPDATE_COOLDOWN + timer (zero clicks)
+  c.itemCooldowns[15846] = { start = c.env.GetTime(), duration = 3 }
+  c.openTradeSkill({
+    prof = "Leatherworking", skill = 300, max = 300,
+    list = {
+      { id = 19047, name = "Cured Rugged Hide", item = 15407, skillType = "trivial",
+        reagents = { { id = 14047, count = 1 } } },
+    },
+  })
+  run(0.1)
+  local lwLive = PS.getWindow("leatherworking")
+  check(lwLive.cooldownBtn and lwLive.cooldownBtn:IsShown() and lwLive.cooldownBtn.label:GetText() == "Salt Shaker 3s",
+    "Salt Shaker starts at 'Salt Shaker 3s', got '" .. tostring(lwLive.cooldownBtn and lwLive.cooldownBtn.label:GetText()) .. "'")
+  run(1.05)
+  check(lwLive.cooldownBtn.label:GetText() == "Salt Shaker 2s",
+    "Salt Shaker ticks live to 'Salt Shaker 2s', got '" .. tostring(lwLive.cooldownBtn.label:GetText()) .. "'")
+  run(2.5)
+  check(lwLive.cooldownBtn.label:GetText() == "Salt Shaker: READY",
+    "Salt Shaker transitions live to 'Salt Shaker: READY', got '" .. tostring(lwLive.cooldownBtn.label:GetText()) .. "'")
+  c.itemCooldowns[15846] = { start = c.env.GetTime(), duration = 8 }
+  c.fire("BAG_UPDATE_COOLDOWN")
+  check(lwLive.cooldownBtn.label:GetText() == "Salt Shaker 8s",
+    "BAG_UPDATE_COOLDOWN updates Salt Shaker pill immediately to 'Salt Shaker 8s', got '" .. tostring(lwLive.cooldownBtn.label:GetText()) .. "'")
+  c.closeTradeSkill()
+  run(0.05)
+
   -- 18f. Smelting retains linear ore stock strip (matChips) + crest clearance
   c.openTradeSkill({
     prof = "Smelting", skill = 300, max = 300,

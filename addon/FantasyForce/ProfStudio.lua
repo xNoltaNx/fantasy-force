@@ -5310,6 +5310,9 @@ function PS.makeWindow(key)
     w.batch = nil
     w._lastBatchText = nil
     TGT.closeMenu(w)
+    w._cdTickGen = (w._cdTickGen or 0) + 1
+    w._cdTickActive = false
+    w._cdTickDue = nil
     PS.resetAnims(theme.key)
     if PS.session.open and PS.session.key == theme.key and not w.closing then
       w.folded = true
@@ -5524,6 +5527,101 @@ local function loadCachedRecipes(w)
   return true
 end
 
+local function stopCooldownTick(w)
+  if not w then return end
+  w._cdTickGen = (w._cdTickGen or 0) + 1
+  w._cdTickActive = false
+  w._cdTickDue = nil
+end
+
+local function applyCooldownPill(w, cdInfo)
+  if not (w and w.cooldownBtn) then return false end
+  local st = w.theme.style
+  local cdShown = false
+  if cdInfo then
+    local cdText = cdInfo.ready and (cdInfo.label .. ": READY") or (cdInfo.label .. " " .. formatCooldown(cdInfo.remaining))
+    local cdSt = cdInfo.ready and (st.cdReady or BASE_STYLE.cdReady) or (st.cdWait or BASE_STYLE.cdWait)
+    if ns.btnSkin.setTextIf(w.cooldownBtn.label, cdText) or not w.cooldownBtn._ffW then
+      local sw = safeNum(try(w.cooldownBtn.label.GetStringWidth, w.cooldownBtn.label), #cdText * 6.5)
+      local cw = max(92, min(142, ceil(sw + 18)))
+      ns.btnSkin.setWidthIf(w.cooldownBtn, cw)
+    end
+    if w.cooldownBtn._ffBtnSkin and ns.btnSkin then
+      ns.btnSkin.setButtonStyle(w.cooldownBtn, cdSt, true)
+    else
+      paintColor(w.cooldownBtn.bg, cdSt.fill)
+      for _, e in ipairs(w.cooldownBtn.edges or {}) do paintColor(e, cdSt.edge) end
+      w.cooldownBtn.label:SetTextColor(cdSt.text[1], cdSt.text[2], cdSt.text[3])
+    end
+    w.cooldownBtn._cdInfo = cdInfo
+    w.cooldownBtn:Show()
+    cdShown = true
+  else
+    w.cooldownBtn._cdInfo = nil
+    w.cooldownBtn:Hide()
+  end
+  if w.guildAsksBtn and w.guildAsksBtn:IsShown() then
+    if cdShown then
+      ns.btnSkin.setPointIf(w.guildAsksBtn, "RIGHT", w.cooldownBtn, "LEFT", -6, 0)
+    else
+      ns.btnSkin.setPointIf(w.guildAsksBtn, "TOPRIGHT", w.frame, "TOPRIGHT", -(PS.WIN_W - PS.SAFE_R), PS.TOP_STRIP_Y or -70)
+    end
+  end
+  return cdShown
+end
+
+local function scheduleCooldownTick(w, cdInfo)
+  if not (w and w.frame and w.frame:IsShown() and w.cooldownBtn) then
+    stopCooldownTick(w)
+    return
+  end
+  local rem = (type(cdInfo) == "table" and not cdInfo.ready) and safeNum(cdInfo.remaining, 0) or 0
+  if rem <= 0 then
+    stopCooldownTick(w)
+    return
+  end
+  local delay
+  if rem < 1.0 then
+    delay = max(0.25, rem + 0.05)
+  elseif rem <= 65 then
+    delay = 1.0
+  elseif rem <= 3660 then
+    delay = min(15.0, max(1.0, rem - 60))
+  else
+    delay = min(30.0, max(1.0, rem - 3600))
+  end
+  local due = nowTime() + delay
+  if w._cdTickActive and w._cdTickDue and w._cdTickDue <= due + 0.05 then
+    return
+  end
+  w._cdTickGen = (w._cdTickGen or 0) + 1
+  local gen = w._cdTickGen
+  local tk = w.theme.key
+  w._cdTickActive = true
+  w._cdTickDue = due
+  after(delay, function()
+    if w._cdTickGen ~= gen then return end
+    w._cdTickActive = false
+    w._cdTickDue = nil
+    if not (w.frame and w.frame:IsShown()) then return end
+    PS.tickCooldown(tk)
+  end)
+end
+
+function PS.tickCooldown(key)
+  local w = key and PS.windows[normKey(key)] or PS.window
+  if not (w and w.frame and w.frame:IsShown() and w.cooldownBtn) then
+    stopCooldownTick(w)
+    return
+  end
+  local cdNow = nowTime()
+  local cdInfo = PS.readCooldown(w.theme.key, w._cdRecipes or w.allRecipes, nil)
+  w._cdCache = cdInfo
+  w._cdCacheAt = cdNow
+  applyCooldownPill(w, cdInfo)
+  scheduleCooldownTick(w, cdInfo)
+end
+
 function PS.drawWindow(key, scrollOnly)
   local w = key and PS.windows[normKey(key)] or PS.window
   if not (w and w.frame and w.frame:IsShown()) then return end
@@ -5555,31 +5653,8 @@ function PS.drawWindow(key, scrollOnly)
       w._cdCache = cdInfo
       w._cdCacheAt = cdNow
     end
-    local cdShown = false
-    if w.cooldownBtn then
-      if cdInfo then
-        local cdText = cdInfo.ready and (cdInfo.label .. ": READY") or (cdInfo.label .. " " .. formatCooldown(cdInfo.remaining))
-        local cdSt = cdInfo.ready and (st.cdReady or BASE_STYLE.cdReady) or (st.cdWait or BASE_STYLE.cdWait)
-        if ns.btnSkin.setTextIf(w.cooldownBtn.label, cdText) or not w.cooldownBtn._ffW then
-          local sw = safeNum(try(w.cooldownBtn.label.GetStringWidth, w.cooldownBtn.label), #cdText * 6.5)
-          local cw = max(92, min(142, ceil(sw + 18)))
-          ns.btnSkin.setWidthIf(w.cooldownBtn, cw)
-        end
-        if w.cooldownBtn._ffBtnSkin and ns.btnSkin then
-          ns.btnSkin.setButtonStyle(w.cooldownBtn, cdSt, true)
-        else
-          paintColor(w.cooldownBtn.bg, cdSt.fill)
-          for _, e in ipairs(w.cooldownBtn.edges or {}) do paintColor(e, cdSt.edge) end
-          w.cooldownBtn.label:SetTextColor(cdSt.text[1], cdSt.text[2], cdSt.text[3])
-        end
-        w.cooldownBtn._cdInfo = cdInfo
-        w.cooldownBtn:Show()
-        cdShown = true
-      else
-        w.cooldownBtn._cdInfo = nil
-        w.cooldownBtn:Hide()
-      end
-    end
+    local cdShown = applyCooldownPill(w, cdInfo)
+    scheduleCooldownTick(w, cdInfo)
     local asks = PS.guildAsks(w.theme.key)
     w._guildAsks = asks
     if w.guildAsksBtn then
@@ -6964,7 +7039,7 @@ if evFrame then
     "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE",
     -- a skill-up: Forever says so with these, and not always TRADE_SKILL_UPDATE
     "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED",
-    "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "CURRENT_SPELL_CAST_CHANGED",
+    "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN", "PLAYER_EQUIPMENT_CHANGED", "CURRENT_SPELL_CAST_CHANGED",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
@@ -7032,6 +7107,13 @@ if evFrame then
       elseif event == "BAG_UPDATE_DELAYED" then
         local ak = PS.activeKey()
         if ak then PS.refreshSoon(ak, "bags") end
+      elseif event == "SPELL_UPDATE_COOLDOWN" or event == "BAG_UPDATE_COOLDOWN" then
+        local ak = PS.activeKey()
+        local w = ak and PS.windows[ak] or nil
+        if w and w.frame and w.frame:IsShown() and w.cooldownBtn then
+          w._cdCacheAt = nil
+          PS.tickCooldown(ak)
+        end
       elseif event == "PLAYER_EQUIPMENT_CHANGED" then
         if ns.btnSkin and ns.btnSkin.bumpEquipRev then ns.btnSkin.bumpEquipRev() end
         local ak = PS.activeKey()
