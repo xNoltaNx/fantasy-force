@@ -696,6 +696,11 @@ function UI.refresh()
   if UI.guideFrame then UI.guideFrame:SetShown(UI.guideOpen and true or false) end
   if UI.guideBtn then kit.setBtnEnabled(UI.guideBtn, true, UI.guideOpen and STYLE.chipActive or STYLE.chipIdle) end
   kit.setBtnEnabled(UI.muteBtn, true, LDA.isMuted() and STYLE.chipIdle or STYLE.chipActive)
+  if UI.musicBtn then
+    local DRA = ns.RpDeathrollAudio
+    local musMuted = DRA and type(DRA.isMusicMuted) == "function" and DRA.isMusicMuted() or false
+    kit.setBtnEnabled(UI.musicBtn, true, musMuted and STYLE.chipIdle or STYLE.chipActive)
+  end
   kit.setBtnEnabled(UI.socialBtn, true, LD.isSocial() and STYLE.chipActive or STYLE.chipIdle)
   syncTabButton(tbl)
   if (fuseLeft() or 0) > 0 then wake() end
@@ -1535,6 +1540,20 @@ function UI.make()
   end, "Table setup", "Buy-in, wild 1s, the shot clock, and regulars to spar with.")
   UI.socialBtn = button(head, 92, -8, 52, 19, "Social", STYLE.chipActive, function() LD.setSocial(not LD.isSocial()) end,
     "Watch badge", "Shows a badge when somebody near you has a table going.")
+  UI.musicBtn = button(head, 148, -8, 48, 19, "Music", STYLE.chipActive, function()
+    local DRA = ns.RpDeathrollAudio
+    if DRA and type(DRA.setMusicMuted) == "function" then
+      DRA.setMusicMuted(not DRA.isMusicMuted())
+    end
+    play("ui_click")
+    UI.refresh()
+  end, "Tavern Music", "Cozy hearth fire & quiet tavern lute, on or off.", "none")
+  if not UI._musicHooked and ns.RpDeathrollAudio and type(ns.RpDeathrollAudio.onMusicChange) == "function" then
+    UI._musicHooked = true
+    ns.RpDeathrollAudio.onMusicChange(function()
+      if UI.frame and UI.frame:IsShown() then UI.refresh() end
+    end)
+  end
   UI.tabBtn = button(head, UI.W - 208, -8, 70, 19, "Tab", STYLE.chipIdle, function()
     local TL = ns.tradeLedger
     local tbl = LD.current()
@@ -1585,6 +1604,9 @@ function UI.make()
     UI.show = tbl and (tbl.state == "showdown" or tbl.state == "over") and finishedShow(tbl) or nil
     if UI.show then finalStamp(tbl) else hideStamp() end
     play("open")
+    if ns.RpDeathrollAudio and type(ns.RpDeathrollAudio.startTavernMusic) == "function" then
+      pcall(ns.RpDeathrollAudio.startTavernMusic, "liarsdice")
+    end
     tween("open", 0.2, function(p)
       win:SetAlpha(min(1, p * 1.6))
       win:SetScale(UI.baseScale * lerp(0.92, 1, easeOut(p)))
@@ -1598,6 +1620,9 @@ function UI.make()
     -- a table you were only looking at doesn't follow you out with a badge
     if LD.remoteTable and LD.current() == LD.remoteTable then UI._dismissed = LD.remoteTable.id end
     play("close")
+    if ns.RpDeathrollAudio and type(ns.RpDeathrollAudio.stopTavernMusic) == "function" then
+      pcall(ns.RpDeathrollAudio.stopTavernMusic, "liarsdice")
+    end
   end)
   ui.closeOnEscape(win, true)
   return win

@@ -301,6 +301,11 @@ do
     "Bug #3: dangleWrap is nudged cleanly clear of closeBtn")
   check(not rectsOverlap(rectOf(Z, UI.closeBtn), rectOf(Z, UI.muteBtn)),
     "Bug #3: muteBtn does not overlap closeBtn")
+  check(UI.musicBtn ~= nil and UI.musicBtn.labelText:GetText() == "Music", "header Music toggle button created")
+  check(not rectsOverlap(rectOf(Z, UI.musicBtn), rectOf(Z, UI.muteBtn)), "musicBtn clear of muteBtn")
+  check(not rectsOverlap(rectOf(Z, UI.musicBtn), rectOf(Z, UI.titleText)), "musicBtn clear of titleText")
+  check(not rectsOverlap(rectOf(Z, UI.musicBtn), rectOf(Z, UI.tabBtn)), "musicBtn clear of tabBtn")
+  check(not rectsOverlap(rectOf(Z, UI.musicBtn), rectOf(Z, UI.closeBtn)), "musicBtn clear of closeBtn")
   FakeGame.click(Z, UI.closeBtn)
   check(not UI.frame:IsShown(), "Bug #3: clicking closeBtn closes RpDeathrollUI cleanly")
   UI.open()

@@ -123,7 +123,7 @@ do
     check(tostring(t[1]:GetTexture()):find(M .. t[2], 1, true) == 1, t[2] .. " is on the window")
   end
   -- the utility bar, clear of each other (Setup, Social, Rules, SFX, X)
-  local bar = { UI.rulesBtn, UI.socialBtn, UI.guideBtn, UI.muteBtn, UI.closeBtn }
+  local bar = { UI.rulesBtn, UI.socialBtn, UI.musicBtn, UI.tabBtn, UI.guideBtn, UI.muteBtn, UI.closeBtn }
   eq(UI.rulesBtn.labelText:GetText(), "Setup", "drawer button reads Setup")
   eq(UI.guideBtn.labelText:GetText(), "Rules", "guide button reads Rules")
   for i = 1, #bar do
@@ -550,7 +550,7 @@ do
   mark = #Z.soundFiles
   wire = {}
   click(UI.nudgeBtn)
-  check(heard(mark):find("RpDrNudge"), "the bell rings")
+  check(heard(mark):find("RpLdBell"), "the bell rings")
   check(wire[1] and wire[1]:find("^NUDGE|"), "at their end too")
   eq(LD.game.turn, 2, "and it's still their turn")
   -- the window shut: nothing burns

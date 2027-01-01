@@ -30,6 +30,15 @@ local function gameSfxEnabled()
   return true
 end
 
+local function gameMusicEnabled()
+  if type(GetCVar) ~= "function" then return true end
+  local okAll, vAll = pcall(GetCVar, "Sound_EnableAllSound")
+  if okAll and vAll ~= nil and tostring(vAll) == "0" then return false end
+  local okMus, vMus = pcall(GetCVar, "Sound_EnableMusic")
+  if okMus and vMus ~= nil and tostring(vMus) == "0" then return false end
+  return true
+end
+
 -- Gives C (its CUES: { cue = { file, ... } }) play, isMuted, setMuted and resetCooldown. mutedKey: where its mute is
 -- kept in FantasyForceCharDB.
 local function controller(C, mutedKey)
@@ -147,3 +156,73 @@ DRA.CUES = {
   lose_coins = { "RpDrLoseCoins.ogg" },
 }
 controller(DRA, "rpDeathrollMuted")
+
+-- Shared tavern hearth & quiet lute background music across Deathroll and Liar's Dice.
+-- Tracks active open table owners so closing one game while the other stays open keeps the
+-- loop playing seamlessly, and closing the last open table restores WoW's zone music cleanly.
+DRA.MUSIC_FILE = "RpTavernMusic.ogg"
+local musicOwners = {}
+local musicListeners = {}
+local musicMutedFallback = false
+local musicPlaying = false
+
+local function notifyMusicListeners()
+  for i = 1, #musicListeners do
+    pcall(musicListeners[i])
+  end
+end
+
+function DRA.onMusicChange(fn)
+  if type(fn) ~= "function" then return false end
+  musicListeners[#musicListeners + 1] = fn
+  return true
+end
+
+function DRA.isMusicMuted()
+  if type(FantasyForceCharDB) == "table" then
+    return FantasyForceCharDB.rpTavernMusicMuted == true
+  end
+  return musicMutedFallback
+end
+
+function DRA.isMusicPlaying()
+  return musicPlaying
+end
+
+function DRA.syncTavernMusic()
+  local hasOwner = next(musicOwners) ~= nil
+  local shouldPlay = hasOwner and not DRA.isMusicMuted() and gameMusicEnabled()
+  if shouldPlay then
+    if not musicPlaying and type(PlayMusic) == "function" then
+      local ok = pcall(PlayMusic, DRA.MEDIA .. DRA.MUSIC_FILE)
+      if ok then musicPlaying = true end
+    end
+  else
+    if musicPlaying then
+      if type(StopMusic) == "function" then pcall(StopMusic) end
+      musicPlaying = false
+    end
+  end
+  return musicPlaying
+end
+
+function DRA.setMusicMuted(on)
+  local state = on and true or false
+  musicMutedFallback = state
+  if type(FantasyForceCharDB) == "table" then
+    FantasyForceCharDB.rpTavernMusicMuted = state
+  end
+  DRA.syncTavernMusic()
+  notifyMusicListeners()
+  return state
+end
+
+function DRA.startTavernMusic(owner)
+  musicOwners[owner or "default"] = true
+  return DRA.syncTavernMusic()
+end
+
+function DRA.stopTavernMusic(owner)
+  musicOwners[owner or "default"] = nil
+  return DRA.syncTavernMusic()
+end

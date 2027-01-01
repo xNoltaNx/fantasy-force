@@ -237,3 +237,59 @@ do
   check(#c.taint == 0, "zero taint across all edge cases")
   check(not c.blocked or #c.blocked == 0, "zero blocked actions")
 end
+
+-- ------------------------------ 6. Shared tavern music (PlayMusic / StopMusic, dual tables) --
+do
+  local sharedCharDB = {}
+  local c = mk("Tavern Bard", { charDB = sharedCharDB })
+  local DRA = c.ns.RpDeathrollAudio
+
+  -- RpTavernMusic.ogg exists and is a real Ogg Vorbis file
+  local musData = HOST_readMedia(DRA.MUSIC_FILE)
+  check(type(musData) == "string" and musData:sub(1, 4) == "OggS", "RpTavernMusic.ogg is a real OggS file")
+
+  -- Starts unmuted, plays on first open table, does NOT restart when second table opens
+  check(DRA.isMusicMuted() == false and DRA.isMusicPlaying() == false, "music starts idle & unmuted")
+  DRA.startTavernMusic("deathroll")
+  check(DRA.isMusicPlaying() == true, "opening Deathroll starts tavern music")
+  check(c.music == "Interface\\AddOns\\FantasyForce\\Media\\RpTavernMusic.ogg", "PlayMusic path matches RpTavernMusic.ogg")
+  check(#c.musicLog == 1 and c.musicLog[1].action == "play", "1 PlayMusic call on first open")
+
+  DRA.startTavernMusic("liarsdice")
+  check(#c.musicLog == 1 and DRA.isMusicPlaying() == true, "opening Liar's Dice beside Deathroll keeps loop seamless (no restart)")
+
+  -- Closing one table while the other stays open keeps music playing
+  DRA.stopTavernMusic("deathroll")
+  check(DRA.isMusicPlaying() == true and #c.musicLog == 1, "closing first table while second is open keeps music playing")
+
+  -- Closing the last open table calls StopMusic cleanly
+  DRA.stopTavernMusic("liarsdice")
+  check(DRA.isMusicPlaying() == false and c.music == nil and c.musicLog[#c.musicLog].action == "stop",
+    "closing last open table stops custom music so WoW restores zone music")
+
+  -- Live mute / unmute toggle while table is open + persistence across reload + listeners
+  local notified = 0
+  DRA.onMusicChange(function() notified = notified + 1 end)
+  DRA.startTavernMusic("deathroll")
+  check(DRA.isMusicPlaying() == true, "re-opening table resumes tavern music")
+  DRA.setMusicMuted(true)
+  check(DRA.isMusicMuted() == true and DRA.isMusicPlaying() == false and c.music == nil, "muting stops music live")
+  check(sharedCharDB.rpTavernMusicMuted == true and notified == 1, "music mute persisted & listener notified")
+
+  -- Reload with persisted mute stays silent when table opens
+  local c2 = mk("Tavern Bard", { charDB = sharedCharDB })
+  local DRA2 = c2.ns.RpDeathrollAudio
+  DRA2.startTavernMusic("liarsdice")
+  check(DRA2.isMusicMuted() == true and DRA2.isMusicPlaying() == false and #c2.musicLog == 0,
+    "persisted music mute stays silent after /reload")
+  DRA2.setMusicMuted(false)
+  check(DRA2.isMusicPlaying() == true and c2.music == "Interface\\AddOns\\FantasyForce\\Media\\RpTavernMusic.ogg",
+    "unmuting while table is open starts music immediately")
+
+  -- WoW Sound_EnableMusic=0 CVar suppresses PlayMusic cleanly
+  local q = mk("Quiet Music")
+  q.cvars["Sound_EnableMusic"] = "0"
+  q.ns.RpDeathrollAudio.startTavernMusic("deathroll")
+  check(q.ns.RpDeathrollAudio.isMusicPlaying() == false and #q.musicLog == 0, "Sound_EnableMusic=0 suppresses PlayMusic")
+  check(#c.taint == 0 and #c2.taint == 0, "zero taint in tavern music suite")
+end

@@ -1334,6 +1334,18 @@ function FakeGame.newClient(o)
     client.soundFiles[#client.soundFiles + 1] = { path = path, channel = channel }
     return true, #client.soundFiles
   end
+  client.music = nil
+  client.musicLog = {}
+  env.PlayMusic = function(path)
+    client.music = path
+    client.musicLog[#client.musicLog + 1] = { action = "play", path = path }
+    return true
+  end
+  env.StopMusic = function()
+    client.music = nil
+    client.musicLog[#client.musicLog + 1] = { action = "stop" }
+    return true
+  end
   -- the game's round portrait from a picture (tex._round: the still pictures cut it round)
   env.SetPortraitToTexture = function(tex, path)
     tex:SetTexture(path)

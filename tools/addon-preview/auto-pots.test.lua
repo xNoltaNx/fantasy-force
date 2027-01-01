@@ -1547,4 +1547,139 @@ do
 
     check(#FakeGame.tainted(D) == 0 and #D.blocked == 0, "no taint and nothing blocked in dropped-food suite")
   end
+
+  -- 9. Multi-gem Mana Ruby -> Major Mana Potion swap under WoW 12.0 real-world cooldown & ordering quirks
+  do
+    local G = mk("Khadgar", "MAGE", { bags = bag(8008, 8007, 5513, { 13444, 18 }, 12662, { 20520, 12 }) })
+    local GAP = G.ns.autoPots
+    GAP.putOnBar("mana")
+    same(press(body(G, "FF Mana"), {})[1], "item:8008", "starts on Mana Ruby with multi-gem mage bags")
+
+    -- Helper: realistic WoW 12.0 cooldown API where carried gems return SECRET, while consumed (count==0) items return 0,0,1
+    local SECRET = setmetatable({}, { __index = function() error("read a secret") end })
+    local function installRealisticSecretCd(secretIds)
+      G.env.issecretvalue = function(v) return rawequal(v, SECRET) end
+      G.env.canaccessvalue = function(v) return not rawequal(v, SECRET) end
+      G.env.issecrettable = function(v) return rawequal(v, SECRET) end
+      local function cdFor(id)
+        if secretIds[id] then return SECRET, SECRET, SECRET end
+        local c = G.itemCooldowns[id]
+        if c then return c.start, c.duration, 1 end
+        return 0, 0, 1
+      end
+      G.env.C_Item.GetItemCooldown = cdFor
+      G.env.C_Container.GetItemCooldown = cdFor
+      G.env.GetItemCooldown = cdFor
+      G.env.C_Container.GetContainerItemCooldown = function(b, s)
+        local row = G.o.bags[b] and G.o.bags[b][s]
+        if row and secretIds[row.id] then return SECRET, SECRET, SECRET end
+        if row and G.itemCooldowns[row.id] then return G.itemCooldowns[row.id].start, G.itemCooldowns[row.id].duration, 1 end
+        return 0, 0, 1
+      end
+    end
+
+    -- 9a. UNIT_SPELLCAST_SUCCEEDED (secret spellID) fires BEFORE BAG_UPDATE after bag count already dropped 1->0:
+    -- must NOT wipe AP.lastCount[8008] in onPlayerCast->refresh() before detecting consumption!
+    installRealisticSecretCd({ [8007] = true, [5513] = true, [12662] = true, [20520] = true })
+    G.o.bags = bag(8007, 5513, { 13444, 18 }, 12662, { 20520, 12 })
+    G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-sec-1", SECRET)
+    G.fire("BAG_UPDATE", 0)
+    run(1)
+    same(press(body(G, "FF Mana"), {})[1], "item:13444", "9a: secret cast before BAG_UPDATE flips to Major Mana Potion instead of Mana Citrine")
+
+    -- 9b. Consumed gem (count==0) returns non-secret (0,0,1) while remaining carried Citrine returns SECRET,
+    -- and UNIT_SPELLCAST_SUCCEEDED sends Classic Mana Ruby spellID 10058 OR an unrecognized Forever spellID!
+    GAP.castCdUntil = {}
+    G.o.bags = bag(8008, 8007, 5513, { 13444, 18 }, 12662, { 20520, 12 })
+    G.fire("BAG_UPDATE", 0)
+    run(1)
+    same(press(body(G, "FF Mana"), {})[1], "item:8008", "9b: reset back to Mana Ruby")
+    G.o.bags = bag(8007, 5513, { 13444, 18 }, 12662, { 20520, 12 })
+    G.fire("BAG_UPDATE", 0)
+    G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-unk-bucket", 987655)
+    run(1)
+    same(press(body(G, "FF Mana"), {})[1], "item:13444", "9b: consumed gem probes remaining carried bucket items for secret CD and flips to Major Mana Potion")
+
+    -- 9c. Direct match on Mana Ruby spellID 10058 and spell-name fallback 'Replenish Mana' (even with non-secret 0 CD)
+    GAP.castCdUntil = {}
+    installRealisticSecretCd({})
+    G.o.bags = bag(8008, 8007, 5513, { 13444, 18 }, 12662, { 20520, 12 })
+    G.fire("BAG_UPDATE", 0)
+    run(1)
+    G.o.bags = bag(8007, 5513, { 13444, 18 }, 12662, { 20520, 12 })
+    G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-10058", 10058)
+    run(1)
+    same(press(body(G, "FF Mana"), {})[1], "item:13444", "9c: Mana Ruby spellID 10058 immediately tracks mana:conjured CD -> Major Mana Potion")
+
+    -- 9d. Spell-name 'Replenish Mana' works for custom Forever spellIDs, while 'Conjure Mana Ruby' does NOT start a CD
+    GAP.castCdUntil = {}
+    G.env.C_Spell = G.env.C_Spell or {}
+    local origGetSpellInfo = G.env.C_Spell.GetSpellInfo
+    G.env.C_Spell.GetSpellInfo = function(id)
+      if id == 299901 then return { name = "Replenish Mana", spellID = 299901 } end
+      if id == 10054 then return { name = "Conjure Mana Ruby", spellID = 10054 } end
+      return origGetSpellInfo and origGetSpellInfo(id) or nil
+    end
+    G.o.bags = bag(8008, 8007, 5513, { 13444, 18 })
+    G.fire("BAG_UPDATE", 0)
+    run(1)
+    G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-conjure", 10054)
+    run(1)
+    same(press(body(G, "FF Mana"), {})[1], "item:8008", "9d: Conjure Mana Ruby does NOT trigger gem cooldown")
+    G.o.bags = bag(8007, 5513, { 13444, 18 })
+    G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-forever-gem", 299901)
+    run(1)
+    same(press(body(G, "FF Mana"), {})[1], "item:13444", "9d: Forever custom Replenish Mana spellID flips to Major Mana Potion")
+    G.env.C_Spell.GetSpellInfo = origGetSpellInfo
+
+    -- 9e. Mixed bucket cooldowns: Citrine returns real 115s CD while Jade returns SECRET -> Jade inherits 115s CD
+    GAP.castCdUntil = {}
+    G.itemCooldowns = {}
+    installRealisticSecretCd({ [5513] = true })
+    G.o.bags = bag(8007, 5513, { 13444, 18 })
+    cool(G, 115, 8007)
+    G.fire("BAG_UPDATE_COOLDOWN")
+    run(1)
+    same(press(body(G, "FF Mana"), {})[1], "item:13444", "9e: real CD on Citrine propagates to secret-CD Jade -> Major Mana Potion")
+
+    -- 9f. User priority order (Major Mana Potion moved ABOVE Demonic/Dark Runes):
+    -- if Gems are on 115s CD while Runes report 0s ready, Major Mana Potion STILL beats Demonic/Dark Rune!
+    GAP.castCdUntil = {}
+    G.itemCooldowns = {}
+    installRealisticSecretCd({})
+    G.o.bags = bag(8007, 5513, { 13444, 18 }, 12662, { 20520, 12 })
+    G.fire("BAG_UPDATE", 0)
+    while true do
+      local list, posPot, posDem = GAP.visibleEntries("mana"), nil, nil
+      for i, e in ipairs(list) do
+        if e.key == "item:13444" then posPot = i end
+        if e.key == "item:12662" then posDem = i end
+      end
+      if not posPot or not posDem or posPot < posDem then break end
+      GAP.moveEntry("mana", "item:13444", -1)
+    end
+    cool(G, 115, 8007, 5513)
+    G.fire("BAG_UPDATE_COOLDOWN")
+    run(1)
+    same(press(body(G, "FF Mana"), {})[1], "item:13444", "9f: Major Mana Potion above Runes wins when Gems are on CD even if Runes report ready")
+
+    -- 9g. In-combat Mana Ruby consumption -> swaps to Major Mana Potion as soon as combat ends
+    GAP.castCdUntil = {}
+    G.itemCooldowns = {}
+    GAP.resetSlot("mana")
+    installRealisticSecretCd({ [8007] = true, [5513] = true, [12662] = true, [20520] = true })
+    G.o.bags = bag(8008, 8007, 5513, { 13444, 18 }, 12662, { 20520, 12 })
+    G.fire("BAG_UPDATE", 0)
+    run(1)
+    G.o.combat = true
+    G.o.bags = bag(8007, 5513, { 13444, 18 }, 12662, { 20520, 12 })
+    G.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-combat-gem", 987655)
+    G.fire("BAG_UPDATE", 0)
+    G.o.combat = false
+    G.fire("PLAYER_REGEN_ENABLED")
+    run(1)
+    same(press(body(G, "FF Mana"), {})[1], "item:13444", "9g: using Mana Ruby in combat flips to Major Mana Potion once combat ends")
+
+    check(#FakeGame.tainted(G) == 0 and #G.blocked == 0, "no taint and nothing blocked in multi-gem suite")
+  end
 end

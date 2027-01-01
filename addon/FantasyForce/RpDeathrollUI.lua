@@ -2274,6 +2274,36 @@ local function syncMuteButton()
   end
 end
 
+local function isTavernMusicMuted()
+  if type(ns) == "table" and ns.RpDeathrollAudio and type(ns.RpDeathrollAudio.isMusicMuted) == "function" then
+    local ok, v = pcall(ns.RpDeathrollAudio.isMusicMuted)
+    if ok then return v and true or false end
+  end
+  return false
+end
+
+local function syncMusicButton()
+  if not UI.musicBtn then return end
+  local muted = isTavernMusicMuted()
+  UI.musicBtn.labelText:SetText("Music")
+  applyBtnStyle(UI.musicBtn, muted and STYLE.chipIdle or STYLE.chipActive, true)
+  local ui = deps()
+  if ui and ui.tip then
+    ui.tip(UI.musicBtn, muted and "Tavern Music: Off" or "Tavern Music: On",
+      muted and "Click to turn on cozy hearth fire & quiet tavern lute."
+        or "Click to turn off tavern hearth & lute background music.")
+  end
+end
+
+function UI.toggleMusic()
+  local DRA = type(ns) == "table" and ns.RpDeathrollAudio or nil
+  if DRA and type(DRA.setMusicMuted) == "function" then
+    pcall(DRA.setMusicMuted, not isTavernMusicMuted())
+  end
+  playDrSound("ui_click", {})
+  syncMusicButton()
+end
+
 local function syncSocialButton()
   if not UI.socialBtn then return end
   local on = UI.isSocialEnabled()
@@ -2845,6 +2875,7 @@ function UI.refresh(animateSlide, keepTiles)
   syncWagerHint()
   highlightPresets()
   syncMuteButton()
+  syncMusicButton()
   syncSocialButton()
   syncTabButton()
   syncGuideButton()
@@ -3303,6 +3334,18 @@ function UI.make()
     "Deathroll Sound: On", "Click to mute Deathroll dice & coin sound effects.", "pill", false, "none")
   if muteBtn and muteBtn.SetFrameLevel then safeCall(muteBtn.SetFrameLevel, muteBtn, baseLvl + 7) end
   UI.muteBtn = muteBtn
+
+  -- Header Tavern Music Toggle Button (stacked cleanly under SFX, clear of titleText & arena stage)
+  local musicBtn = makeBtn(headerWrap, UI.W - 80, -28, 46, 18, "Music", STYLE.chipActive, UI.toggleMusic,
+    "Tavern Music: On", "Click to turn off tavern hearth & lute background music.", "pill", false, "none")
+  if musicBtn and musicBtn.SetFrameLevel then safeCall(musicBtn.SetFrameLevel, musicBtn, baseLvl + 7) end
+  UI.musicBtn = musicBtn
+  if not UI._musicHooked and ns.RpDeathrollAudio and type(ns.RpDeathrollAudio.onMusicChange) == "function" then
+    UI._musicHooked = true
+    ns.RpDeathrollAudio.onMusicChange(function()
+      if UI.frame and UI.frame:IsShown() then syncMusicButton() end
+    end)
+  end
 
   -- 1. TAVERN TABLETOP STAGE (364 x 326 at y = -50..-376, backed by RpDrTableStage.tga!)
   local arena = x and x.newFrame("Frame", nil, pg) or CreateFrame("Frame", nil, pg)
@@ -3961,6 +4004,9 @@ function UI.make()
     UI.closeStakesDrawer()
     UI.closeGuide()
     playDrSound("open", {})
+    if ns.RpDeathrollAudio and type(ns.RpDeathrollAudio.startTavernMusic) == "function" then
+      pcall(ns.RpDeathrollAudio.startTavernMusic, "deathroll")
+    end
     UI._anim.open = { t = 0, dur = UI.OPEN_DUR }
     safeCall(win.SetAlpha, win, 0)
     safeCall(win.SetScale, win, (UI._baseScale or 1) * 0.88)
@@ -3980,6 +4026,9 @@ function UI.make()
       UI._dismissedRemoteId = DR.remoteTable.id
     end
     playDrSound("close", {})
+    if ns.RpDeathrollAudio and type(ns.RpDeathrollAudio.stopTavernMusic) == "function" then
+      pcall(ns.RpDeathrollAudio.stopTavernMusic, "deathroll")
+    end
   end)
 
   local _, _, _, DR = deps()

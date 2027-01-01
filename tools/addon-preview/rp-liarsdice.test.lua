@@ -119,8 +119,8 @@ do
   check(type(LDA) == "table", "ns.RpLiarsDiceAudio exported")
   local files = { "RpLdCupShake1", "RpLdCupShake2", "RpLdCupShake3", "RpLdCupSlam", "RpLdCupPeek", "RpLdBidLow", "RpLdBidMid",
     "RpLdBidHigh", "RpLdCallLiar", "RpLdCallExact", "RpLdCupLift", "RpLdCount1", "RpLdCount2", "RpLdCount3", "RpLdCount4",
-    "RpLdCount5", "RpLdCount6", "RpLdDieShatter", "RpLdDieGain", "RpLdTensionBeat", "RpLdSuddenDeath" }
-  eq(#files, 21, "bespoke cue files")
+    "RpLdCount5", "RpLdCount6", "RpLdDieShatter", "RpLdDieGain", "RpLdTensionBeat", "RpLdSuddenDeath", "RpLdBell" }
+  eq(#files, 22, "bespoke cue files")
   local wired = {}
   for cue, list in pairs(LDA.CUES) do
     for _, f in ipairs(list) do
@@ -130,6 +130,7 @@ do
     end
   end
   for _, f in ipairs(files) do check(wired[f .. ".ogg"], f .. ".ogg is wired to a cue") end
+  eq(wired["RpLdBell.ogg"], "nudge", "Liar's Dice Bell uses bespoke RpLdBell.ogg")
   for _, cue in ipairs({ "open", "close", "offer", "accept", "nudge", "win", "win_coins", "lose", "lose_coins", "ui_click",
     "ui_coin", "ui_hover" }) do check(LDA.CUES[cue], "shared tavern cue " .. cue) end
 

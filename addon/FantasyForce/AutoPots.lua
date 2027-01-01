@@ -164,13 +164,13 @@ local function probeItemCooldown(id)
 end
 
 function AP.itemCooldownLeft(id, slotKey, bucket)
-  local best = probeItemCooldown(id)
-  if best > 0 then return best end
+  local best, sawSec = probeItemCooldown(id)
+  if best > 0 then return best, false end
   if slotKey and bucket then
     local rem = castCdLeft(slotKey, bucket)
-    if rem > 0 then return rem end
+    if rem > 0 then return rem, false end
   end
-  return 0
+  return 0, sawSec
 end
 
 function AP.spellCooldownLeft(spell)
@@ -1028,7 +1028,10 @@ local function entryOf(slotKey, def, inBG, map)
         e.count = e.count + n
         local need = levelNeeded(id)
         if need then e.why = "Level " .. need
-        else e.steps[#e.steps + 1] = { id = id, cd = AP.itemCooldownLeft(id, slotKey, def.bucket), bg = def.bg, free = def.free } end
+        else
+          local cd, sec = AP.itemCooldownLeft(id, slotKey, def.bucket)
+          e.steps[#e.steps + 1] = { id = id, cd = cd, secret = sec or nil, bg = def.bg, free = def.free }
+        end
       end
     end
     if def.bg then
@@ -1104,19 +1107,50 @@ local function bucketsOf(slotKey, entries)
   local out, byKey = {}, {}
   local weakest = AP.pickOrder(slotKey) == "weakest"
   local allowChain = slotKey ~= "utility" or AP.chainBucket(slotKey)
-  for _, e in ipairs(entries) do
+  for idx, e in ipairs(entries) do
     if e.enabled and e.available then
       local b = byKey[e.bucket]
       if not b then
-        b = { key = e.bucket, chain = CHAINS[e.bucket] and allowChain or false, ready = {}, waiting = {} }
+        b = { key = e.bucket, chain = CHAINS[e.bucket] and allowChain or false, ready = {}, waiting = {}, maxCd = 0 }
         byKey[e.bucket] = b
         out[#out + 1] = b
       end
-      for _, s in ipairs(e.steps) do insert(s.cd > 0 and b.waiting or b.ready, s) end
-      b.cd = min(b.cd or e.cd, e.cd)
+      for _, s in ipairs(e.steps) do
+        s.entryIdx = idx
+        if s.cd > 0 then
+          if s.cd > b.maxCd then b.maxCd = s.cd end
+          insert(b.waiting, s)
+        else
+          insert(b.ready, s)
+        end
+      end
     end
   end
   for _, b in ipairs(out) do
+    -- In a shared-cooldown bucket, a real cooldown on any sibling propagates to secret-returned siblings.
+    if CHAINS[b.key] and b.maxCd > 0 and #b.ready > 0 then
+      local kept = {}
+      for _, s in ipairs(b.ready) do
+        if s.secret then
+          s.cd = b.maxCd
+          insert(b.waiting, s)
+        else
+          kept[#kept + 1] = s
+        end
+      end
+      b.ready = kept
+    end
+    for _, s in ipairs(b.ready) do
+      if not b.firstReadyAt or (s.entryIdx and s.entryIdx < b.firstReadyAt) then
+        b.firstReadyAt = s.entryIdx
+      end
+    end
+    if #b.ready > 0 then
+      b.cd = 0
+    else
+      for _, s in ipairs(b.waiting) do b.cd = min(b.cd or s.cd, s.cd) end
+      b.cd = b.cd or 0
+    end
     if weakest and CHAINS[b.key] then
       b.ready = orderStepsWeakest(b.ready)
       b.waiting = orderStepsWeakest(b.waiting)
@@ -1127,11 +1161,16 @@ local function bucketsOf(slotKey, entries)
   return out
 end
 
--- Takes the first ready bucket out of the list; with none ready, the soonest (soonest) or the first.
+-- Takes the highest-priority ready bucket (by its first ready item's list position); with none ready, the soonest.
 local function take(buckets, soonest)
-  local at
+  local at, bestReadyAt
   for i, b in ipairs(buckets) do
-    if b.cd <= 0 then at = i break end
+    if b.cd <= 0 then
+      local pos = b.firstReadyAt or i
+      if not at or pos < bestReadyAt then
+        at, bestReadyAt = i, pos
+      end
+    end
   end
   if not at and soonest then
     for i, b in ipairs(buckets) do
@@ -2533,9 +2572,11 @@ function AP.debug(slotKey)
     if not hidden(b) and type(b) == "string" then curBody = b:gsub("%s+$", ""):gsub("\n", " | ") end
   end
   print_("AutoPots debug (" .. slot.macro .. "): mod=" .. AP.modifier(slotKey)
+    .. " swapOnCd=" .. (AP.swapOnCd(slotKey) and "on" or "off")
     .. " bound=" .. (AP.boundKey(slotKey) or "none")
     .. " combat=" .. (inCombat() and "yes" or "no")
-    .. " dirty=" .. (AP.dirty and "yes" or "no"))
+    .. " dirty=" .. (AP.dirty and "yes" or "no")
+    .. " lastCast=" .. tostring(AP.lastCastId or "none"))
   print_("  Macro: " .. (curBody or "not created"))
   if slot.bagKind then
     local kind = slot.bagKind
@@ -2615,33 +2656,70 @@ end
 
 -- ------------------------------------------------------------------- events --
 
--- Classic consumable use spell IDs for cast-tracked fallback when GetItemCooldown returns secret values.
+-- Classic / TBC / Forever consumable use spell IDs for cast-tracked fallback when GetItemCooldown returns secret values.
 local KNOWN_ITEM_SPELLS = {
-  [5405]  = { key = "mana:conjured", dur = 120 }, -- Mana Agate
-  [5406]  = { key = "mana:conjured", dur = 120 }, -- Mana Jade
-  [10052] = { key = "mana:conjured", dur = 120 }, -- Mana Citrine
-  [10057] = { key = "mana:conjured", dur = 120 }, -- Mana Ruby
+  [5405]  = { key = "mana:conjured", dur = 120 }, -- Replenish Mana (Mana Agate)
+  [5406]  = { key = "mana:conjured", dur = 120 }, -- Replenish Mana (Mana Jade alt)
+  [10052] = { key = "mana:conjured", dur = 120 }, -- Replenish Mana (Mana Jade / Citrine)
+  [10057] = { key = "mana:conjured", dur = 120 }, -- Replenish Mana (Mana Citrine / Ruby)
+  [10058] = { key = "mana:conjured", dur = 120 }, -- Replenish Mana (Mana Ruby)
+  [10059] = { key = "mana:conjured", dur = 120 }, -- Replenish Mana (higher rank)
+  [27103] = { key = "mana:conjured", dur = 120 }, -- Replenish Mana (Mana Emerald)
   [16666] = { key = "mana:conjured", dur = 120 }, -- Demonic Rune
   [27869] = { key = "mana:conjured", dur = 120 }, -- Dark Rune
+  [6262]  = { key = "heal:conjured", dur = 120 }, -- Minor Healthstone
+  [6263]  = { key = "heal:conjured", dur = 120 }, -- Lesser Healthstone
+  [5720]  = { key = "heal:conjured", dur = 120 }, -- Healthstone
+  [5723]  = { key = "heal:conjured", dur = 120 }, -- Greater Healthstone
+  [11732] = { key = "heal:conjured", dur = 120 }, -- Major Healthstone
+  [23468] = { key = "heal:conjured", dur = 120 }, -- Minor Healthstone (talented)
+  [23469] = { key = "heal:conjured", dur = 120 },
+  [23470] = { key = "heal:conjured", dur = 120 },
+  [23471] = { key = "heal:conjured", dur = 120 },
+  [23472] = { key = "heal:conjured", dur = 120 },
+  [23473] = { key = "heal:conjured", dur = 120 },
+  [23474] = { key = "heal:conjured", dur = 120 },
+  [23475] = { key = "heal:conjured", dur = 120 },
+  [23476] = { key = "heal:conjured", dur = 120 },
+  [23477] = { key = "heal:conjured", dur = 120 },
   [16667] = { key = "heal:conjured", dur = 120 }, -- Whipper Root Tuber
   [16668] = { key = "mana:conjured", dur = 120, also = "heal:conjured" }, -- Night Dragon's Breath
 }
+
+local function spellNameById(sid)
+  if type(C_Spell) == "table" and type(C_Spell.GetSpellInfo) == "function" then
+    local info = try(C_Spell.GetSpellInfo, sid)
+    if type(info) == "table" and not hidden(info) and not hidden(info.name) then
+      local nm = str(info.name)
+      if nm ~= "" then return nm end
+    end
+  end
+  if type(GetSpellInfo) == "function" then
+    local nm = try(GetSpellInfo, sid)
+    if not hidden(nm) then
+      nm = str(nm)
+      if nm ~= "" then return nm end
+    end
+  end
+  return nil
+end
 
 local function matchItemSpell(sid)
   local hit = KNOWN_ITEM_SPELLS[sid]
   if hit then return hit end
   local getSpell = (type(C_Item) == "table" and C_Item.GetItemSpell) or GetItemSpell
-  if type(getSpell) ~= "function" then return nil end
-  for _, slot in ipairs(SLOTS) do
-    if not slot.bagKind then
-      for _, d in ipairs(ordered(slot.key)) do
-        if not d.spell and CHAINS[d.bucket] then
-          local k = bucketCdKey(slot.key, d.bucket)
-          if k then
-            for _, id in ipairs(d.ids) do
-              local _, isid = try(getSpell, id)
-              if safeNum(isid, 0) == sid then
-                return { key = k, dur = d.bucket == "bandage" and 60 or 120 }
+  if type(getSpell) == "function" then
+    for _, slot in ipairs(SLOTS) do
+      if not slot.bagKind then
+        for _, d in ipairs(ordered(slot.key)) do
+          if not d.spell and CHAINS[d.bucket] then
+            local k = bucketCdKey(slot.key, d.bucket)
+            if k then
+              for _, id in ipairs(d.ids) do
+                local _, isid = try(getSpell, id)
+                if safeNum(isid, 0) == sid then
+                  return { key = k, dur = d.bucket == "bandage" and 60 or 120 }
+                end
               end
             end
           end
@@ -2649,12 +2727,59 @@ local function matchItemSpell(sid)
       end
     end
   end
+  local nm = spellNameById(sid)
+  if nm then
+    local low = nm:lower()
+    if low == "replenish mana" or low == "demonic rune" or low == "dark rune" then
+      return { key = "mana:conjured", dur = 120 }
+    end
+    if low:find("healthstone", 1, true)
+      and not low:find("create", 1, true)
+      and not low:find("conjure", 1, true)
+      and not low:find("ritual", 1, true) then
+      return { key = "heal:conjured", dur = 120 }
+    end
+  end
   return nil
+end
+
+-- Probes a consumed item AND all remaining carried items in its shared cooldown bucket.
+-- Consuming a unique 1-stack gem (like Mana Ruby) removes it from bags so probing only the
+-- consumed item returns non-secret (0,0,1) while remaining gems in bags return secret!
+local function probeBucketCooldown(slotKey, bucket, extraId)
+  local best, sawSec = 0, false
+  if extraId then
+    local l, s = probeItemCooldown(extraId)
+    if l > best then best = l end
+    if s then sawSec = true end
+  end
+  local getCount = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
+  if slotKey and bucket then
+    local slot = SLOT_BY_KEY[slotKey]
+    if slot and not slot.bagKind then
+      for _, d in ipairs(ordered(slotKey)) do
+        if not d.spell and d.bucket == bucket then
+          for _, id in ipairs(d.ids) do
+            if id ~= extraId then
+              local cnt = type(getCount) == "function" and safeNum(try(getCount, id), 0) or 0
+              if cnt > 0 then
+                local l, s = probeItemCooldown(id)
+                if l > best then best = l end
+                if s then sawSec = true end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  return best, sawSec
 end
 
 local function recordCastSpell(spellID)
   local now = safeNum(try(GetTime), 0)
   local isSec = hidden(spellID)
+  AP.lastCastId = isSec and "secret" or safeNum(spellID, 0)
   if not isSec then
     local sid = safeNum(spellID, 0)
     if sid > 0 then
@@ -2673,8 +2798,8 @@ local function recordCastSpell(spellID)
     local stillLower = not drop.id or AP.itemCount(drop.id) < (drop.prev or 1)
     if stillLower then
       local allow = isSec
-      if not allow and drop.id then
-        local _, sawSec = probeItemCooldown(drop.id)
+      if not allow then
+        local _, sawSec = probeBucketCooldown(drop.slotKey, drop.bucket, drop.id)
         allow = sawSec
       end
       if allow then AP.castCdUntil[drop.key] = now + drop.dur end
@@ -2689,7 +2814,7 @@ end
 
 local function detectCastConsumption()
   local now = safeNum(try(GetTime), 0)
-  local recentSecretCast = AP.lastCastAt and AP.lastCastAt > 0 and (now - AP.lastCastAt) <= 1.5
+  local recentCast = AP.lastCastAt and AP.lastCastAt > 0 and (now - AP.lastCastAt) <= 1.5
   local getCount = (type(C_Item) == "table" and C_Item.GetItemCount) or GetItemCount
   if type(getCount) ~= "function" then return end
   for _, slot in ipairs(SLOTS) do
@@ -2704,16 +2829,17 @@ local function detectCastConsumption()
                 local cur = safeNum(try(getCount, id), nil)
                 if prev > 0 and cur and cur < prev then
                   local dur = d.bucket == "bandage" and 60 or 120
-                  local allow = recentSecretCast and AP.lastCastSecret
-                  if recentSecretCast and not allow then
-                    local _, sawSec = probeItemCooldown(id)
+                  local allow = recentCast and AP.lastCastSecret
+                  if recentCast and not allow then
+                    local _, sawSec = probeBucketCooldown(slot.key, d.bucket, id)
                     allow = sawSec
                   end
                   if allow then AP.castCdUntil[k] = now + dur
-                  else AP.lastDrop = { key = k, dur = dur, at = now, id = id, prev = prev } end
+                  else AP.lastDrop = { key = k, slotKey = slot.key, bucket = d.bucket, dur = dur, at = now, id = id, prev = prev } end
                 elseif cur and cur > prev and AP.lastDrop and AP.lastDrop.key == k then
                   AP.lastDrop = nil
                 end
+                if cur ~= nil then AP.lastCount[id] = cur end
               end
             end
           end
@@ -2748,6 +2874,8 @@ end
 
 function AP.onPlayerCast(arg1, arg2, arg3)
   recordCastSpell(arg3)
+  -- Detect consumption BEFORE AP.refresh() overwrites AP.lastCount when cast arrives before BAG_UPDATE.
+  detectCastConsumption()
   AP.found, AP.bagSlots = nil, nil
   AP.refresh()
   AP.drawSoon()
@@ -2766,7 +2894,7 @@ function AP.event(event, arg1, arg2, arg3)
     settleSoon()
     return
   end
-  if BAG_EVENTS[event] then detectCastConsumption() end
+  if BAG_EVENTS[event] or COOLDOWN_EVENTS[event] then detectCastConsumption() end
   if SPELL_EVENTS[event] then AP.spellKnown = {} end
   if event == "GET_ITEM_INFO_RECEIVED" then
     local id = safeNum(arg1, 0)
