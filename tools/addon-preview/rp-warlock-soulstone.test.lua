@@ -224,7 +224,22 @@ do
   check(hasChat(W, "Soulstone expired", chatBefore + 1), "2: expiration chat line printed")
   check(BB.ssNotice and BB.ssNotice:IsShown(), "2: subtle zone-style expiration notice shown")
   check(not BB.ssNotice._mouse, "2: zone notice is click-through (EnableMouse false)")
+  local ssPt, _, ssRel, ssX, ssY = BB.ssNotice:GetPoint(1)
+  check(ssPt == "TOP" and ssRel == "TOP" and ssX == 0 and ssY <= -120 and ssY >= -145,
+    "2: zone notice sits cleanly above Blizzard zone text, got y=" .. tostring(ssY))
   check(BB.badge:IsShown() and BB.state and BB.state.spellName == SS_AURA, "2: Smart Buff badge immediately pops up for recast")
+
+  -- When Region/Gear Set banner is active, Soulstone notice stacks cleanly above it
+  local RG = W.ns.regionGear
+  if RG and RG.showBanner then
+    RG.showBanner({ kind = "set", name = "Raid", detailPlain = "Equipped" })
+    BB.showSoulstoneNotice("Soulstone Expired", "Ready to recast")
+    local _, _, _, _, bY = RG.banner:GetPoint(1)
+    local _, _, _, _, stackedY = BB.ssNotice:GetPoint(1)
+    check(stackedY >= bY + 56 and stackedY <= -40,
+      "2: Soulstone notice stacks cleanly above active gear banner: bY=" .. tostring(bY) .. " ssY=" .. tostring(stackedY))
+    RG.hideBanner()
+  end
 
   -- Anti-spam: repeated aura events while still un-recast must NOT duplicate expiration notice
   local chatAfter = #W.chat

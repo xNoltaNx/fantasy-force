@@ -145,6 +145,9 @@ do
   check(RG.banner and shown(RG.banner), "banner appears when equipping Fire gear set")
   check(not RG.banner:IsMouseEnabled(), "gear set banner is click-through (EnableMouse false)")
   check(RG.banner._scripts == nil or RG.banner._scripts.OnUpdate == nil, "gear set banner uses zero OnUpdate")
+  local ptPoint, _, ptRelPoint, ptX, ptY = RG.banner:GetPoint(1)
+  check(ptPoint == "TOP" and ptRelPoint == "TOP" and ptX == 0 and ptY <= -120 and ptY >= -145,
+    "gear set banner sits above Blizzard zone text out of center view, got y=" .. tostring(ptY))
   local head = tostring(RG.banner.headline:GetText() or "")
   local det = tostring(RG.banner.detail:GetText() or "")
   check(head:find("Fire", 1, true) and head:find("Gear", 1, true), "headline reads Fire Gear: " .. head)

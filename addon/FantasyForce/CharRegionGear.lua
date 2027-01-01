@@ -1780,8 +1780,8 @@ local function makeDotSep(parent)
   return fs
 end
 
-local BANNER_TOP_Y = -292
-local TOAST_STACK_Y = -360
+local BANNER_TOP_Y = -132
+local TOAST_STACK_Y = -64
 
 local function makeZonePlate(name, headSize)
   local f = x.newFrame("Frame", name, UIParent)
@@ -1931,7 +1931,7 @@ function RG.showToast(item, matchedLabel, matchedKey)
     + f.ignoreBtn:GetWidth()
   f.detailRow:SetWidth(totalW)
 
-  -- Stack cleanly beneath active swap banner if both appear on the same zone transition
+  -- Stack cleanly above active swap banner if both appear on the same zone transition
   local yOff = (RG.banner and RG.banner:IsShown()) and TOAST_STACK_Y or BANNER_TOP_Y
   f:ClearAllPoints()
   f:SetPoint("TOP", UIParent, "TOP", 0, yOff)
@@ -2187,6 +2187,12 @@ function RG.showBanner(info)
   try(f.SetAlpha, f, 1)
   f:Show()
   if f.anim then try(f.anim.Play, f.anim) end
+
+  -- If a discovery toast is already open at BANNER_TOP_Y, bump it above the banner cleanly
+  if RG.toast and RG.toast:IsShown() then
+    RG.toast:ClearAllPoints()
+    RG.toast:SetPoint("TOP", UIParent, "TOP", 0, TOAST_STACK_Y)
+  end
 
   RG._bannerGen = RG._bannerGen + 1
   local gen = RG._bannerGen

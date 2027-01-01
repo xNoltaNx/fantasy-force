@@ -722,10 +722,10 @@ do
   check(headTxt:lower():find("|cff" .. volcHex:lower(), 1, true) ~= nil,
     "headline colors Volcanic with its region hex " .. volcHex .. ": " .. headTxt)
   check(subTxt:find("Embercore Talisman", 1, true) ~= nil, "detail names equipped item: " .. subTxt)
-  -- Anchored cleanly below default WoW ZoneTextFrame + PvP territory + SubZoneTextFrame (TOP, UIParent, TOP, 0, -292)
+  -- Anchored cleanly above default WoW ZoneTextFrame so banners stay out of center view (TOP, UIParent, TOP, 0, -132)
   local ptPoint, _, ptRelPoint, ptX, ptY = RG.banner:GetPoint(1)
-  check(ptPoint == "TOP" and ptRelPoint == "TOP" and ptX == 0 and ptY <= -280 and ptY >= -310,
-    "banner anchored cleanly under default WoW zone text area")
+  check(ptPoint == "TOP" and ptRelPoint == "TOP" and ptX == 0 and ptY <= -120 and ptY >= -145,
+    "banner anchored cleanly above default WoW zone text area, got y=" .. tostring(ptY))
 
   -- Re-evaluating in the same zone with zero actual swaps must NOT re-trigger banner
   local genBefore = RG._bannerGen
@@ -782,7 +782,7 @@ do
     "banner Settings deep-link opens Character Panel -> Sets -> Region drawer")
   C.close()
 
-  -- Stacking: when banner and bag-discovery toast appear together, toast shifts below banner cleanly
+  -- Stacking: when banner and bag-discovery toast appear together, toast shifts above banner cleanly
   RG.showBanner({
     kind = "equip",
     items = { { name = "Embercore Talisman", quality = 4, icon = "Interface\\Icons\\INV_Misc_Gem_Fire_01", regionLabel = "Volcanic", regionKey = "volcanic" } },
@@ -790,7 +790,23 @@ do
   RG.showToast({ itemID = 91001, name = "Briarwood Reed", quality = 3, icon = "Interface\\Icons\\INV_Misc_Root_02", biomes = { marsh = true } }, "Marsh", "marsh")
   local _, _, _, _, bY = RG.banner:GetPoint(1)
   local _, _, _, _, tY = RG.toast:GetPoint(1)
-  check(tY <= bY - 60, "toast stacks cleanly below active swap banner without overlapping: bY=" .. tostring(bY) .. " tY=" .. tostring(tY))
+  check(tY >= bY + 60 and tY <= -40,
+    "toast stacks cleanly above active swap banner without overlapping or clipping top: bY=" .. tostring(bY) .. " tY=" .. tostring(tY))
+  RG.hideBanner()
+  RG.hideToast()
+
+  -- Reverse-order stacking: toast shown first at primary slot shifts above banner when banner opens
+  RG.showToast({ itemID = 91001, name = "Briarwood Reed", quality = 3, icon = "Interface\\Icons\\INV_Misc_Root_02", biomes = { marsh = true } }, "Marsh", "marsh")
+  local _, _, _, _, tSoloY = RG.toast:GetPoint(1)
+  check(tSoloY <= -120 and tSoloY >= -145, "solo toast sits at primary above-zone-text slot, got y=" .. tostring(tSoloY))
+  RG.showBanner({
+    kind = "equip",
+    items = { { name = "Embercore Talisman", quality = 4, icon = "Interface\\Icons\\INV_Misc_Gem_Fire_01", regionLabel = "Volcanic", regionKey = "volcanic" } },
+  })
+  local _, _, _, _, bY2 = RG.banner:GetPoint(1)
+  local _, _, _, _, tY2 = RG.toast:GetPoint(1)
+  check(tY2 >= bY2 + 60 and tY2 <= -40,
+    "already-visible toast bumps above banner when banner appears: bY=" .. tostring(bY2) .. " tY=" .. tostring(tY2))
   RG.hideBanner()
   RG.hideToast()
 
