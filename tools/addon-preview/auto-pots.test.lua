@@ -182,6 +182,9 @@ local function holds(group, held)
     elseif kind == "combat" then
       local on = held.combat and true or false
       if (no == "no") == on then return false end
+    elseif kind == "stealth" then
+      local on = held.stealth and true or false
+      if (no == "no") == on then return false end
     elseif kind and cond ~= "help" and cond ~= "nodead" then
       error("the test's macro reader doesn't know [" .. cond .. "]")
     end
@@ -1284,7 +1287,7 @@ do
   AP.closePanel()
   check(#FakeGame.tainted(O) == 0 and #O.blocked == 0, "no taint and nothing blocked in options suite")
 
-  -- 7i. Rogue Food Stealth option (/use food then /cast [nocombat] !Stealth), hidden for non-Rogues
+  -- 7i. Rogue Food Stealth option (/use food then /cast [nocombat,nostealth] !Stealth), hidden for non-Rogues
   do
     -- Mage does not see Stealth on Food tab
     AP.openPanel()
@@ -1324,12 +1327,14 @@ do
 
     -- Default OFF: normal food macro
     same(body(R, "FF Food"), "#showtooltip item:22895\n/use item:22895", "Rogue Stealth OFF emits plain food macro")
-    -- Click ON: eats food then casts [nocombat] !Stealth on the same press
+    -- Click ON: eats food then casts [nocombat,nostealth] !Stealth on the same press
     FakeGame.click(R, RAP.stealthEatCheck)
     same(RAP.stealthEat(), true, "clicking Stealth enables stealth eating")
-    same(body(R, "FF Food"), "#showtooltip item:22895\n/use item:22895\n/cast [nocombat] !Stealth", "Rogue Stealth ON eats then casts !Stealth")
-    same(joined(press(body(R, "FF Food"), { combat = false })), "item:22895 !Stealth", "out of combat: eats and stealths")
-    same(joined(press(body(R, "FF Food"), { combat = true })), "item:22895", "in combat: skips Stealth line")
+    same(body(R, "FF Food"), "#showtooltip item:22895\n/use item:22895\n/cast [nocombat,nostealth] !Stealth", "Rogue Stealth ON eats then casts [nocombat,nostealth] !Stealth")
+    same(joined(press(body(R, "FF Food"), { combat = false, stealth = false })), "item:22895 !Stealth", "out of combat & unstealthed: eats and stealths")
+    same(joined(press(body(R, "FF Food"), { combat = false, stealth = true })), "item:22895", "already stealthed: eats without casting Stealth")
+    same(joined(press(body(R, "FF Food"), { combat = true, stealth = false })), "item:22895", "in combat: skips Stealth line")
+    same(joined(press(body(R, "FF Food"), { combat = true, stealth = true })), "item:22895", "in combat & stealthed: skips Stealth line")
 
     -- Empty bags: never casts Stealth when out of food
     setBags(R)

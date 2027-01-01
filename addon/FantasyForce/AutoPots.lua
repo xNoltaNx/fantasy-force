@@ -1208,7 +1208,7 @@ function AP.body(slotKey, plan)
     local step = plan.primary.steps[1]
     local text = "#showtooltip " .. nameOf(step) .. "\n" .. useLine(step, {})
     if plan.slot.key == "food" and AP.stealthEat() and canStealthEat() then
-      text = text .. "\n/cast [nocombat] !Stealth"
+      text = text .. "\n/cast [nocombat,nostealth] !Stealth"
     end
     return text
   end
@@ -2012,7 +2012,7 @@ local function makePanel()
   AP.ignoreComboCheck = ui.check(AP.card, 6, -85, "Ignore combo", function(on) AP.setIgnoreCombo(AP.tab, on) end,
     "Skip food+drink items that restore both health and mana (like Enriched Manna Biscuit) so you save them.")
   AP.stealthEatCheck = ui.check(AP.card, 6, -85, "Stealth", function(on) AP.setStealthEat(on) end,
-    "Rogue: eat and enter Stealth on the same press (/use food, then /cast [nocombat] !Stealth). Eating doesn't trigger the GCD, and !Stealth won't toggle Stealth off if re-pressed.")
+    "Rogue: eat and enter Stealth on the same press (/use food, then /cast [nocombat,nostealth] !Stealth). Eating doesn't trigger the GCD, and [nostealth] skips casting Stealth if you're already stealthed.")
   AP.optChecks = {
     AP.swapCheck, AP.mouseoverCheck, AP.stopCastCheck, AP.combatOnlyCheck, AP.useBgCheck,
     AP.chainCheck, AP.ignoreBuffCheck, AP.preferConjCheck, AP.ignoreComboCheck, AP.stealthEatCheck,
