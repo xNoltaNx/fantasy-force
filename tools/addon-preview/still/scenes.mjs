@@ -4420,3 +4420,52 @@ SCENES['auto-pots-food-rogue'] = ['/ff bank', AUTO_POTS_BASE + `
   AP.setStealthEat(true)
   AP.selectTab("food")
 `, 'client.ns.autoPots.frame'];
+
+const WARLOCK_RANDOM_BASE = spellsAs('WARLOCK', 'Scourge') + `
+  panel.frame:Hide()
+  if client.ns.rp then client.ns.rp.showIcon(false) end
+  local env = client.env
+  env.GetSpellInfo = function(s) return s end
+`;
+
+SCENES['rp-random-sayaad-spells'] = ['/ff options', WARLOCK_RANDOM_BASE + `
+  S.open()
+  P.hover(S.rowFor("demons/sayaad").check, true)
+  P.crop({ S.frame }, 10, 340)
+`, 'P.rpCrop'];
+
+SCENES['rp-random-sayaad-macro'] = ['/ff options', WARLOCK_RANDOM_BASE + `
+  local M = client.ns.rpMacroUI
+  M.open("sayaad")
+  M.openRandomPicker()
+  P.crop({ M.frame, M.randomPicker }, 10)
+`, 'P.rpCrop'];
+
+SCENES['rp-spells-book-bar'] = ['/ff options', MAGE_SPELLS + `
+  panel.frame:Hide()
+  if client.ns.rp then client.ns.rp.showIcon(false) end
+  local env = client.env
+  local bookSlots = {
+    { name = "Fireball", sub = "Rank 11", kind = 1, id = 201, tex = "Interface\\\\Icons\\\\Spell_Fire_FireBolt02", tab = "Fire" },
+    { name = "Flamestrike", sub = "Rank 6", kind = 1, id = 202, tex = "Interface\\\\Icons\\\\Spell_Fire_SelfDestruct", tab = "Fire" },
+    { name = "Blizzard", sub = "Rank 6", kind = 1, id = 301, tex = "Interface\\\\Icons\\\\Spell_Frost_IceStorm", tab = "Frost" },
+    { name = "Frostbolt", sub = "Rank 10", kind = 1, id = 302, tex = "Interface\\\\Icons\\\\Spell_Frost_FrostBolt02", tab = "Frost" },
+  }
+  env.Enum = env.Enum or {}
+  env.Enum.SpellBookSpellBank = { Player = 0, Pet = 1 }
+  env.Enum.SpellBookItemType = { Spell = 1, FutureSpell = 2, Flyout = 4 }
+  local tabs = {
+    { name = "Fire", itemIndexOffset = 0, numSpellBookItems = 2 },
+    { name = "Frost", itemIndexOffset = 2, numSpellBookItems = 2 },
+  }
+  env.C_SpellBook = {
+    GetNumSpellBookSkillLines = function() return #tabs end,
+    GetSpellBookSkillLineInfo = function(i) return tabs[i] end,
+    GetSpellBookItemType = function(slot) local b = bookSlots[slot] return b and b.kind, b and b.id end,
+    GetSpellBookItemName = function(slot) local b = bookSlots[slot] return b and b.name, b and b.sub end,
+    GetSpellBookItemTexture = function(slot) local b = bookSlots[slot] return b and b.tex end,
+    IsSpellBookItemPassive = function() return false end,
+  }
+  S.open(nil, true, "spellbook")
+  P.crop({ S.frame }, 10)
+`, 'P.rpCrop'];

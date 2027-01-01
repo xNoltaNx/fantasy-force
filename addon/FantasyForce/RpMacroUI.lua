@@ -33,10 +33,14 @@ local M = {
   slotChecks = {}, -- the primary slots' checkboxes, by slot number
   extraSlots = {}, -- the other slots picked in the list: { [slot number] = true }
   useItems = {}, -- the bag items picked, by name, in the order picked
+  randomWith = {}, -- extra RP spell keys to randomly rotate with this macro
   chips = {},
   pickRows = {},
   picks = {},
   pickOffset = 0,
+  randomPickRows = {},
+  randomPicks = {},
+  randomPickOffset = 0,
   targetMode = "",
   targetBtns = {},
   targetBtnsByMode = {},
@@ -163,10 +167,13 @@ function M.resetDefaults()
   for _, cb in pairs(M.slotChecks) do cb:SetChecked(false) end
   M.extraSlots = {}
   M.useItems = {}
+  M.randomWith = {}
   M.targetMode = ""
   if M.extraBox then M.extraBox:SetText("") end
   M.loading = false
   M.syncTargetBtns()
+  M.syncRandomBtn()
+  M.drawRandomPicker()
   M.usesChanged()
   M.setStatus("Reset options to defaults - click Save & Put on Bar to apply.", false)
 end
@@ -192,12 +199,13 @@ end
 
 -- Reads current option values from the UI controls (A.macroBody sorts the slots).
 function M.currentOpts()
-  local slots, items = {}, {}
+  local slots, items, rand = {}, {}, {}
   for id, cb in pairs(M.slotChecks) do
     if cb:GetChecked() then slots[#slots + 1] = id end
   end
   for id in pairs(M.extraSlots) do slots[#slots + 1] = id end
   for i, name in ipairs(M.useItems) do items[i] = name end
+  for i, k in ipairs(M.randomWith or {}) do rand[i] = k end
   return {
     stopcasting = M.cbStop and M.cbStop:GetChecked() and true or false,
     nochanneling = (M.cbNoChannel and M.cbNoChannel:IsShown() and M.cbNoChannel:GetChecked()) and true or false,
@@ -215,6 +223,7 @@ function M.currentOpts()
     trinket2 = M.cbTrinket2 and M.cbTrinket2:GetChecked() and true or false,
     useSlots = slots,
     useItems = items,
+    randomWith = rand,
     extra = M.extraBox and str(try(M.extraBox.GetText, M.extraBox)) or "",
   }
 end
@@ -515,6 +524,7 @@ end
 function M.openPicker()
   local win = M.frame
   if not win then return end
+  M.closeRandomPicker()
   local p = M.picker or makePicker()
   local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
   local fs = num(try(win.GetEffectiveScale, win), us) / us
@@ -539,6 +549,294 @@ end
 
 function M.togglePicker()
   if M.picker and M.picker:IsShown() then M.closePicker() else M.openPicker() end
+end
+
+-- --------------------------------------------------- random spell pool picker --
+
+local function randomKeyIndex(key)
+  local low = string.lower(tostring(key or ""))
+  for i, k in ipairs(M.randomWith or {}) do
+    if string.lower(k) == low then return i end
+  end
+  return nil
+end
+
+local function isBaseRandomKey(s, key)
+  if type(s) ~= "table" or type(s.randomKeys) ~= "table" then return false end
+  local low = string.lower(tostring(key or ""))
+  for _, k in ipairs(s.randomKeys) do
+    if string.lower(tostring(k)) == low then return true end
+  end
+  return false
+end
+
+local function randomEntries()
+  local cur = M.key and rp.find(M.key) or nil
+  local out = {}
+  if not cur then return out end
+  local selfKey = string.lower(str(cur.key))
+  local seen = { [selfKey] = true }
+  local baseKeys = {}
+  if type(cur.randomKeys) == "table" then
+    for _, k in ipairs(cur.randomKeys) do baseKeys[string.lower(str(k))] = true end
+  end
+  local siblings, others = {}, {}
+  local function canAdd(entry)
+    if type(entry) ~= "table" or not entry.key then return false end
+    if A.isRandomEntry and A.isRandomEntry(entry) then return false end
+    local k = string.lower(str(entry.key))
+    if seen[k] then return false end
+    return A.castLine(entry) ~= nil or randomKeyIndex(k) ~= nil or baseKeys[k] == true
+  end
+  local function push(dst, entry, isBase)
+    local k = string.lower(str(entry.key))
+    seen[k] = true
+    dst[#dst + 1] = {
+      key = entry.key,
+      label = str(entry.label or entry.key),
+      icon = sitIconPath(entry),
+      base = isBase and true or false,
+    }
+  end
+  -- 1. Sibling spells from the same flyout ring (e.g. Incubus beside Succubus, sibling Portals)
+  for _, s in ipairs(rp.all()) do
+    if type(s.flyout) == "table" then
+      local inRing = false
+      for _, f in ipairs(s.flyout) do
+        if f and f.key and (string.lower(str(f.key)) == selfKey or baseKeys[string.lower(str(f.key))]) then
+          inRing = true
+          break
+        end
+      end
+      if inRing then
+        for _, f in ipairs(s.flyout) do
+          if canAdd(f) then push(siblings, f, baseKeys[string.lower(str(f.key))]) end
+        end
+      end
+    end
+  end
+  -- 2. Other learned castable spells
+  for _, s in ipairs(rp.all()) do
+    if type(s.flyout) == "table" then
+      for _, f in ipairs(s.flyout) do
+        if canAdd(f) then push(others, f, baseKeys[string.lower(str(f.key))]) end
+      end
+    elseif canAdd(s) then
+      push(others, s, baseKeys[string.lower(str(s.key))])
+    end
+  end
+  table.sort(others, function(a, b) return a.label < b.label end)
+  if #siblings > 0 then
+    out[#out + 1] = { head = "Same Group" }
+    for _, e in ipairs(siblings) do out[#out + 1] = e end
+  end
+  if #others > 0 then
+    out[#out + 1] = { head = "Other Learned Spells" }
+    for _, e in ipairs(others) do out[#out + 1] = e end
+  end
+  if #out == 0 then
+    out[1] = { note = "No other learned spells available." }
+  end
+  return out
+end
+
+function M.syncRandomBtn()
+  local s = M.key and rp.find(M.key) or nil
+  local opts = M.currentOpts()
+  local isRand = s and A.isRandomMacro and A.isRandomMacro(s, opts) or false
+  local pool = isRand and A.randomPool(s, opts, false) or {}
+  local n = #pool
+  if M.randomBtn then
+    local label = n >= 2 and ("Random (" .. n .. ")") or "Randomize..."
+    M.randomBtn:SetText(label)
+    local fs = M.randomBtn.Text or M.randomBtn.text or try(M.randomBtn.GetFontString, M.randomBtn)
+    if fs and fs.SetTextColor then
+      if n >= 2 then fs:SetTextColor(1, 0.86, 0.34) else fs:SetTextColor(1, 0.82, 0) end
+    end
+  end
+  if M.prevHeading then
+    if n >= 2 then
+      M.prevHeading:SetText("Macro Preview (rotates " .. n .. " spells)")
+    else
+      M.prevHeading:SetText("Macro Preview")
+    end
+  end
+end
+
+function M.toggleRandomKey(key)
+  local s = M.key and rp.find(M.key) or nil
+  if not key or (s and isBaseRandomKey(s, key)) then return end
+  local i = randomKeyIndex(key)
+  if i then table.remove(M.randomWith, i) else M.randomWith[#M.randomWith + 1] = string.lower(str(key)) end
+  M.syncRandomBtn()
+  M.drawRandomPicker()
+  M.updatePreview()
+end
+
+local function fillRandomPickRow(r, e)
+  r.entry = e
+  local pickable = e.key ~= nil
+  local on = pickable and (e.base or randomKeyIndex(e.key) ~= nil)
+  r.on = on and true or false
+  if pickable then r.box:Show() else r.box:Hide() end
+  if pickable and e.icon then r.icon:Show() else r.icon:Hide() end
+  if r.on then r.mark:Show() else r.mark:Hide() end
+  r:EnableMouse(pickable)
+  r.head:SetText(e.head or "")
+  r.text:ClearAllPoints()
+  r.text:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  r.text:SetPoint("LEFT", r, "LEFT", pickable and 44 or 6, 0)
+  if not pickable then
+    r.text:SetText(e.note or "")
+    ui.quietText(r.text)
+    return
+  end
+  r.text:SetText(e.base and (e.label .. " (included)") or e.label)
+  if e.base then
+    r.text:SetTextColor(0.84, 0.78, 0.56)
+  elseif r.on then
+    r.text:SetTextColor(ON_USE[1], ON_USE[2], ON_USE[3])
+  else
+    r.text:SetTextColor(1, 1, 1)
+  end
+  if r.icon:SetTexture(macroIconPath(e.icon)) == false then r.icon:SetTexture(R.ICON_DIR .. R.ICON_NONE) end
+end
+
+function M.drawRandomPicker()
+  local p = M.randomPicker
+  if not (p and p:IsShown()) then return end
+  M.randomPicks = randomEntries()
+  local rows = min(#M.randomPicks, M.PICK_ROWS)
+  local maxOff = #M.randomPicks - rows
+  M.randomPickOffset = max(0, min(M.randomPickOffset, maxOff))
+  p:SetHeight(30 + rows * M.PICK_ROW_H + 6)
+  M.syncSlider(M.randomPickSlider, M.randomPickOffset, maxOff)
+  for i, r in ipairs(M.randomPickRows) do
+    local e = i <= rows and M.randomPicks[M.randomPickOffset + i] or nil
+    if e then
+      r:SetWidth(M.PICK_W - 8 - (maxOff > 0 and M.SCROLL_W + 2 or 0))
+      fillRandomPickRow(r, e)
+      r:Show()
+    else
+      r.entry = nil
+      r:Hide()
+    end
+  end
+end
+
+function M.scrollRandomPicker(offset)
+  M.randomPickOffset = num(offset, 0)
+  M.drawRandomPicker()
+end
+
+local function makeRandomPicker()
+  local win = M.frame
+  local p = newFrame("Frame", "FantasyForceRpMacroRandomPick", win)
+  p:Hide()
+  p:SetFrameStrata("DIALOG")
+  p:SetSize(M.PICK_W, 100)
+  p:EnableMouse(true)
+  try(p.SetClampedToScreen, p, true)
+  try(p.EnableMouseWheel, p, true)
+  p:SetScript("OnMouseWheel", function(_, delta) M.scrollRandomPicker(M.randomPickOffset - delta) end)
+  ui.panel(p, ui.LOOK.detail, 0)
+  if ui.addDropShadow then ui.addDropShadow(p, { pad = 18, oy = -4, alpha = 0.6 }) end
+  M.randomPicker = p
+
+  local title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  title:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -9)
+  title:SetText("Randomize Macro Spells")
+  local close = newFrame("Button", nil, p, "UIPanelCloseButton")
+  if close then
+    close:SetSize(20, 20)
+    close:ClearAllPoints()
+    close:SetPoint("TOPRIGHT", p, "TOPRIGHT", -5, -5)
+    close:SetScript("OnClick", M.closeRandomPicker)
+  end
+  M.randomPickClose = close
+
+  local sl = ui.scrollBar(p, function(o)
+    if not M.drawingSlider and o ~= M.randomPickOffset then M.scrollRandomPicker(o) end
+  end)
+  if sl then
+    sl:SetPoint("TOPRIGHT", p, "TOPRIGHT", -5, -30)
+    sl:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -5, 6)
+    sl:Hide()
+  end
+  M.randomPickSlider = sl
+
+  for i = 1, M.PICK_ROWS do
+    local r = newFrame("Button", nil, p)
+    r:SetSize(M.PICK_W - 8, M.PICK_ROW_H)
+    r:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -30 - (i - 1) * M.PICK_ROW_H)
+    local hover = r:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    ui.paint(hover, HOVER_FILL)
+    r.box = r:CreateTexture(nil, "ARTWORK", nil, 0)
+    r.box:SetSize(18, 18)
+    r.box:SetPoint("LEFT", r, "LEFT", 4, 0)
+    r.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    r.mark = r:CreateTexture(nil, "ARTWORK", nil, 1)
+    r.mark:SetAllPoints(r.box)
+    r.mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    r.icon = r:CreateTexture(nil, "ARTWORK", nil, 0)
+    r.icon:SetSize(16, 16)
+    r.icon:SetPoint("LEFT", r, "LEFT", 24, 0)
+    try(r.icon.SetTexCoord, r.icon, 0.08, 0.92, 0.08, 0.92)
+    r.head = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    r.head:SetPoint("LEFT", r, "LEFT", 6, 0)
+    r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.text:SetJustifyH("LEFT")
+    try(r.text.SetWordWrap, r.text, false)
+    r:SetScript("OnClick", function(self)
+      local e = self.entry
+      if e and e.key and not e.base then M.toggleRandomKey(e.key) end
+    end)
+    ui.tip(r, function()
+      local e = r.entry
+      return e and e.label or nil
+    end, function()
+      local e = r.entry
+      if not e then return nil end
+      if e.base then return "Included automatically in this random macro." end
+      return r.on and "Click to remove from this random macro pool."
+        or "Click to randomly rotate with this spell and speak its matching RP line."
+    end)
+    r:Hide()
+    M.randomPickRows[i] = r
+  end
+  ui.closeOnEscape(p, true)
+  return p
+end
+
+function M.openRandomPicker()
+  local win = M.frame
+  if not win then return end
+  M.closePicker()
+  local p = M.randomPicker or makeRandomPicker()
+  local us = num(try(UIParent.GetEffectiveScale, UIParent), 1)
+  local fs = num(try(win.GetEffectiveScale, win), us) / us
+  local sw = num(try(UIParent.GetWidth, UIParent), 1024)
+  local need = (M.PICK_W + 4) * fs
+  p:ClearAllPoints()
+  if num(try(win.GetRight, win), 0) * fs + need <= sw then
+    p:SetPoint("TOPLEFT", win, "TOPRIGHT", 4, -68)
+  elseif num(try(win.GetLeft, win), 0) * fs - need >= 0 then
+    p:SetPoint("TOPRIGHT", win, "TOPLEFT", -4, -68)
+  else
+    p:SetPoint("TOPRIGHT", M.randomBtn, "BOTTOMRIGHT", 0, -2)
+  end
+  M.randomPickOffset = 0
+  p:Show()
+  M.drawRandomPicker()
+end
+
+function M.closeRandomPicker()
+  if M.randomPicker then M.randomPicker:Hide() end
+end
+
+function M.toggleRandomPicker()
+  if M.randomPicker and M.randomPicker:IsShown() then M.closeRandomPicker() else M.openRandomPicker() end
 end
 
 function M.setStatus(msg, isError)
@@ -602,6 +900,7 @@ function M.updatePreview(forceCombat)
   local opts = M.currentOpts()
   local stats = s and A.macroStats(s, opts) or { body = "", len = 0, over = false }
   M.lastStats = stats
+  M.syncRandomBtn()
   M.layoutPreview()
   if M.counterText then
     M.counterText:SetText(tostring(stats.len) .. " / " .. tostring(A.MACRO_LIMIT))
@@ -725,7 +1024,11 @@ function M.saveAndPutOnBar()
   if why then
     M.setStatus(why, true)
   else
-    M.setStatus("Saved and picked up RP " .. s.key .. " - drop it on any action bar.", false)
+    if stats.pool and #stats.pool >= 2 then
+      M.setStatus("Saved and picked up RP " .. s.key .. " (rotates " .. #stats.pool .. " spells) - drop it on any action bar.", false)
+    else
+      M.setStatus("Saved and picked up RP " .. s.key .. " - drop it on any action bar.", false)
+    end
   end
   M.updatePreview()
   M.refreshMacros()
@@ -774,6 +1077,7 @@ function M.make()
   if ui and ui.addDropShadow then ui.addDropShadow(win, { pad = 22, oy = -4, alpha = 0.62 }) end
   win:HookScript("OnHide", function()
     M.closePicker()
+    M.closeRandomPicker()
     local p = ns.ff and ns.ff.panel
     if p and type(p.sound) == "function" then
       p.sound("IG_MAINMENU_CLOSE", 851)
@@ -886,6 +1190,24 @@ function M.make()
     M.updatePreview()
   end, "Protects active channeled spells from being clipped. With Stop casting, prepends /stopmacro [channeling].")
 
+  M.randomBtn = ui.button(optCard, innerW - 112, -97, 104, "Randomize...", function() M.toggleRandomPicker() end)
+  if M.randomBtn then
+    M.randomBtn:SetHeight(20)
+    local rfs = M.randomBtn.Text or M.randomBtn.text or try(M.randomBtn.GetFontString, M.randomBtn)
+    if rfs and rfs.SetFontObject then try(rfs.SetFontObject, rfs, GameFontNormalSmall) end
+    ui.tip(M.randomBtn, "Randomize Macro Spells", function()
+      local s = M.key and rp.find(M.key) or nil
+      local pool = s and A.isRandomMacro(s, M.currentOpts()) and A.randomPool(s, M.currentOpts(), false) or nil
+      if pool and #pool >= 2 then
+        local names = {}
+        for _, p in ipairs(pool) do names[#names + 1] = str(p.label or p.key) end
+        return "Rotates randomly between: " .. table.concat(names, ", ")
+          .. ".\nSpeaks the rolled spell's RP line and keeps the icon and tooltip steady as a surprise."
+      end
+      return "Pick other learned spells to randomly rotate with this macro, speaking the matching RP line for whichever spell is rolled."
+    end)
+  end
+
   M.targetRow = newFrame("Frame", nil, optCard)
   M.targetRow:SetPoint("TOPLEFT", optCard, "TOPLEFT", 8, -122)
   M.targetRow:SetSize(innerW - 16, 22)
@@ -987,6 +1309,7 @@ function M.make()
   local prevHeading = optCard:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   prevHeading:SetPoint("TOPLEFT", optCard, "TOPLEFT", 10, -357)
   prevHeading:SetText("Macro Preview")
+  M.prevHeading = prevHeading
 
   M.counterText = optCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   M.counterText:SetPoint("TOPRIGHT", optCard, "TOPRIGHT", -10, -357)
@@ -1213,6 +1536,7 @@ function M.open(spellKey, anchor)
   M.macroOffset = 0
   M.previewOffset = 0
   M.closePicker()
+  M.closeRandomPicker()
 
   if M.headerIcon then
     if M.headerIcon:SetTexture(sitIconPath(s)) == false then
@@ -1223,7 +1547,13 @@ function M.open(spellKey, anchor)
     M.titleText:SetText(str(s.label) .. " - Action Bar Macro")
   end
   if M.subText then
-    M.subText:SetText(s.silent and "Silent cast macro" or ("/rp " .. s.key))
+    if A.isRandomEntry and A.isRandomEntry(s) then
+      local names = {}
+      for _, p in ipairs(A.randomPool(s, nil, true)) do names[#names + 1] = str(p.label or p.key) end
+      M.subText:SetText("Rotates " .. table.concat(names, ", ") .. " (/rp " .. s.key .. ")")
+    else
+      M.subText:SetText(s.silent and "Silent cast macro" or ("/rp " .. s.key))
+    end
   end
   if M.attachHeader then
     M.attachHeader:SetText(s.silent and "Silent ability - no /rp line" or ("Or Attach /rp " .. s.key .. " to an Existing Macro"))
@@ -1303,6 +1633,11 @@ function M.open(spellKey, anchor)
   local use = { [13] = opts.trinket1, [14] = opts.trinket2 }
   for _, id in ipairs(opts.useSlots) do use[id] = true end
   M.extraSlots, M.useItems = {}, opts.useItems
+  M.randomWith = {}
+  for i, k in ipairs(opts.randomWith or {}) do M.randomWith[i] = k end
+  if M.randomBtn then
+    if e ~= nil or (A.isRandomEntry and A.isRandomEntry(s)) then M.randomBtn:Show() else M.randomBtn:Hide() end
+  end
   for _, slot in ipairs(A.EQUIP_USE_SLOTS) do
     local cb = M.slotChecks[slot.id]
     if cb then cb:SetChecked(use[slot.id] and true or false)
@@ -1364,6 +1699,7 @@ end
 
 function M.close()
   M.closePicker()
+  M.closeRandomPicker()
   if M.frame and M.frame:IsShown() then M.frame:Hide() end
 end
 

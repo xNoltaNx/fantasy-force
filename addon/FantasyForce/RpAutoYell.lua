@@ -32,7 +32,7 @@ AY.NEVER_YELL_SITS = {
   firstaid = true, alchemy = true, enchant = true,
   summon = true, stones = true, healthstone = true, soulstone = true,
   firestone = true, spellstone = true, demons = true,
-  imp = true, voidwalker = true, succubus = true, incubus = true, felhunter = true, sacrifice = true,
+  imp = true, voidwalker = true, succubus = true, incubus = true, sayaad = true, felhunter = true, sacrifice = true,
   fortitude = true, shield = true, spirit = true, shadowprot = true, fearward = true,
   mark = true, motw = true, thorns = true, innervate = true,
   blessing = true, blessings = true, might = true, wisdom = true, kings = true, protection = true,

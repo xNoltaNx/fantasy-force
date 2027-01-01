@@ -2016,14 +2016,30 @@ function rp.send(key, n, shift, alt, cast)
   if #list == 0 then return "no RP lines here yet: /rp edit to write your own." end
   local sit, why = rp.find(key)
   if not sit then return why or ("there's no /rp " .. str(key) .. ": /rp list shows them.") end
+  if type(sit.randomKeys) == "table" and #sit.randomKeys > 0 then
+    local A = ns.rpActions
+    local picked = A and type(A.rollRandomEntry) == "function" and A.rollRandomEntry(sit) or nil
+    local chosenKey = picked and picked.key or sit.randomKeys[math.random(1, #sit.randomKeys)]
+    if chosenKey and chosenKey ~= sit.key then
+      return rp.send(chosenKey, n, shift, alt, cast)
+    end
+  end
   local fromMacro = cast == "macro"
   if fromMacro then cast = rp.casts(sit) end
   -- Untrained spell abilities never call out RP (the Director, 24 Dec).
-  if n == nil and not rp.force() and not abilityTrained(sit) then return nil end
+  if n == nil and not rp.force() and not abilityTrained(sit) then
+    if fromMacro then rp._lastMacroConfirmed = false end
+    return nil
+  end
+  if fromMacro then rp._lastMacroConfirmed = true end
   if fromMacro and cast and not n and not rp.force() and ns.rpBuffs then
     if type(ns.rpBuffs.macroCastConfirmed) == "function" then
-      if not ns.rpBuffs.macroCastConfirmed(sit) then return nil end
+      if not ns.rpBuffs.macroCastConfirmed(sit) then
+        rp._lastMacroConfirmed = false
+        return nil
+      end
     elseif ns.rpBuffs.macroOom(sit) then
+      rp._lastMacroConfirmed = false
       return nil
     end
   end
@@ -2472,10 +2488,29 @@ function rp.togglePicker(sit, anchor, place, onSaid)
   local entries = {}
   local group = sit.talk or sit.sets
   if not group then
-    if #sit.lines == 0 then
+    if type(sit.randomKeys) == "table" and #sit.randomKeys > 0 then
+      local A = ns.rpActions
+      local pool = A and type(A.randomPool) == "function" and A.randomPool(sit, nil, true) or {}
+      for _, member in ipairs(pool) do
+        entries[#entries + 1] = { label = "Speak " .. str(member.label or member.key) .. " line", run = function()
+          rp._sendVia = "picker"
+          local ok, said = pcall(rp.send, member.key, nil, rp.shift(), rp.alt())
+          rp._sendVia = nil
+          if ok and rp.answer(said) and onSaid then onSaid() end
+        end }
+      end
+      entries[#entries + 1] = { label = "Put on action bar", footer = true, run = function() rp.toBar(sit.key) end }
+      if ns.rpMacroUI and type(ns.rpMacroUI.open) == "function" then
+        entries[#entries + 1] = { label = "Macro options...", footer = true, run = function()
+          if onSaid then onSaid() end
+          local why = ns.rpMacroUI.open(sit.key)
+          if why then print_(why) end
+        end }
+      end
+    elseif #sit.lines == 0 then
       print_(sit.label .. " has no lines yet: right-click the icon to write some.")
       return false
-    end
+    else
     local pickerZone = sit.key == "setting" and rp.locationInfo and rp.locationInfo() or nil
     for _, line in ipairs(sit.lines) do
       local showLine = pickerZone and { kind = line.kind, text = R.withTarget(line.text, nil, nil, pickerZone), anim = line.anim } or line
@@ -2487,6 +2522,7 @@ function rp.togglePicker(sit, anchor, place, onSaid)
       end }
     end
     entries[#entries + 1] = { label = "Put on action bar", footer = true, run = function() rp.toBar(sit.key) end }
+    end
   end
   entries[#entries + 1] = { label = "Wheel spells...", footer = true, run = function()
     if onSaid then onSaid() end
@@ -2848,6 +2884,10 @@ function rp.makeEditor()
     end)
     if r then
       r:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -59 - (i - 1) * rp.ED_ROW)
+      r:RegisterForDrag("LeftButton")
+      r:SetScript("OnDragStart", function(self)
+        if self.sit and not self.sit.flyout and self.sit.key then rp.toBar(self.sit.key) end
+      end)
       r:SetScript("OnMouseWheel", function(_, d) p.sitOffset = math.max(0, p.sitOffset - d) rp.drawEditor() end)
       p.sitRows[i] = r
     end
@@ -3414,8 +3454,14 @@ if type(SlashCmdList) == "table" then
         -- macro, "/cast Conjure Water" then "/rp water"), a resting line stays unsaid (Ctrl: it goes); typed, the same
         -- (it can't tell)
         rp._sendVia = "slash"
+        rp._lastMacroConfirmed = nil
         local okSend, resSend = pcall(rp.send, p.key, p.n, rp.shift(), rp.alt(), "macro")
+        local confirmed = rp._lastMacroConfirmed
         rp._sendVia = nil
+        rp._lastMacroConfirmed = nil
+        if okSend and p.n == nil and confirmed ~= false and ns.rpActions and type(ns.rpActions.noteCastForRandom) == "function" then
+          pcall(ns.rpActions.noteCastForRandom, p.key, nil)
+        end
         if okSend then said = resSend else error(resSend) end
       elseif p.verb == "toggle" then
         said = rp.showIcon(not rp.iconShown())

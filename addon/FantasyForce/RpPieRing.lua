@@ -907,10 +907,12 @@ function G.preRelease()
   local again = not fight and ring.kind and ring.kind.macro or nil
   local pendingAttrs = {}
   for j, item in ipairs(ring.items) do
+    item.randomOpt = nil
     if again then
+      local prevM = item.macro
       local ok, m = pcall(again, item)
       item.macro = ok and m or nil
-      pendingAttrs[#pendingAttrs + 1] = { j, item.macro }
+      if item.macro ~= prevM then pendingAttrs[#pendingAttrs + 1] = { j, item.macro } end
     end
     if isProfRing and not fight and item.opt and not item.grey
       and ns.btnSkin and ns.btnSkin.hasProfWindow and ns.btnSkin.hasProfWindow(item.opt.key) then
@@ -933,9 +935,10 @@ function G.preRelease()
       pendingAttrs[#pendingAttrs + 1] = { j, pick.line }
     end
     -- before its cast runs: out of mana, or anything else that stops it (B.castConfirmed)
-    local B = item.opt and not item.grey and ns.rpBuffs or nil
-    item.oom = B and B.lacksMana(item.opt, pick) or false
-    item.blocked = B and B.cannotCast(item.opt) or false
+    local checkOpt = item.randomOpt or item.opt
+    local B = checkOpt and not item.grey and ns.rpBuffs or nil
+    item.oom = B and B.lacksMana(checkOpt, pick) or false
+    item.blocked = B and B.cannotCast(checkOpt) or false
   end
   -- 1st-level pure-Talk ring (Yes/No/Flight or flat Talk items): speak FIRST inside PreClick BEFORE
   -- SecureHandlerWrapScript("OnClick") runs SetAttribute("ff-picked", ...), keeping open-world SAY/EMOTE taint-free.
@@ -1000,21 +1003,22 @@ function G.preRelease()
       local picked = pickIdx and ring.items[pickIdx] or nil
       local B = ns.rpBuffs
       local busy = B and B.isBusyNow and B.isBusyNow() or false
-      local canPre = picked and picked.opt
-        and ((B and B.canPreSpeak and B.canPreSpeak(picked.opt, picked.pick))
-          or (A.isCursorTarget and A.isCursorTarget(picked.opt)))
-      if picked and picked.opt and not picked.grey and not picked.opt.silent
+      local speakOpt = picked and (picked.randomOpt or picked.opt) or nil
+      local canPre = speakOpt
+        and ((B and B.canPreSpeak and B.canPreSpeak(speakOpt, picked.pick))
+          or (A.isCursorTarget and A.isCursorTarget(speakOpt)))
+      if picked and speakOpt and not picked.grey and not speakOpt.silent
         and not picked.oom and not picked.blocked and not busy
         and not (picked.pick and picked.pick.why)
         and (picked.pick and picked.pick.line or picked.macro) ~= nil
-        and not (picked.opt.townOnly and not A.inTown() and not rp.force())
+        and not (speakOpt.townOnly and not A.inTown() and not rp.force())
         and canPre then
         picked._preSpoke = true
         P.ownMods(P.key())
         local was = rp.castOn
         rp.castOn = picked.pick
         rp._sendVia = "pie-ring-flyout-pre"
-        local okSend, said = pcall(rp.send, picked.opt.key, nil, rp.shift(), rp.alt(), true)
+        local okSend, said = pcall(rp.send, speakOpt.key, nil, rp.shift(), rp.alt(), true)
         rp._sendVia = nil
         rp.castOn = was
         P.ownMods(nil)
@@ -2251,7 +2255,7 @@ G.FLYOUT = G.kind({
     local out = {}
     local ff = ns.ff
     for _, opt in ipairs(sit.flyout) do
-      local known = A.known(opt.spell) ~= nil
+      local known = opt.requireAll and R.hasSpell(sit, opt, A.known) or (A.known(opt.spell) ~= nil)
       if sit.key == "professions" and opt.key == "fishing" and ns.fishingMode and ns.fishingMode.profFishingItem then
         out[#out + 1] = ns.fishingMode.profFishingItem(opt, known)
       else
@@ -2259,7 +2263,12 @@ G.FLYOUT = G.kind({
         local isCraftProf = sit.key == "professions" and CRAFTING_PROFS[opt.key] and not deadBrowse and true or false
         local macro = nil
         if known and not deadBrowse then
-          macro = sit.key == "professions" and profItemMacro(opt) or A.castLine(opt)
+          if A.isRandomEntry and A.isRandomEntry(opt) then
+            local first = A.currentRoll(opt)
+            macro = first and A.castLine(first) or A.castLine(opt)
+          else
+            macro = sit.key == "professions" and profItemMacro(opt) or A.castLine(opt)
+          end
         end
         out[#out + 1] = { label = known and opt.label or (opt.label .. ": not learned yet"), opt = opt, grey = not known,
           icon = A.spellIcon(opt), macro = macro, profSwap = isCraftProf or nil }
@@ -2284,6 +2293,14 @@ G.FLYOUT = G.kind({
       end
     end
     return out
+  end,
+  macro = function(item)
+    if item and item.opt and not item.grey and A.isRandomEntry and A.isRandomEntry(item.opt) then
+      local picked = A.rollRandomEntry(item.opt)
+      item.randomOpt = picked
+      return picked and A.castLine(picked) or nil
+    end
+    return item and item.macro or nil
   end,
   -- the key let go on it: its cast ran in that same click; its line now (resting a while after it went, each spell
   -- keeping its own rest: rp.send), or why not. A long buff nobody needed (G.preRelease): nothing went, one line on
@@ -2314,17 +2331,18 @@ G.FLYOUT = G.kind({
       ns.btnSkin.openProfBrowse(item.opt.key)
       return true
     end
-    local pick, preOom, blocked, preSpoke = item.pick, item.oom, item.blocked or false, item._preSpoke
-    item.pick, item.oom, item.blocked, item._preSpoke = nil, nil, nil, nil
+    local pick, preOom, blocked, preSpoke, rOpt = item.pick, item.oom, item.blocked or false, item._preSpoke, item.randomOpt
+    item.pick, item.oom, item.blocked, item._preSpoke, item.randomOpt = nil, nil, nil, nil, nil
     if preSpoke then return end
     if pick and pick.why then return print_(pick.why) end
-    if item.opt and item.opt.silent then return end
-    if item.opt and item.opt.townOnly and not A.inTown() and not rp.force() then return end
+    local speakOpt = rOpt or item.opt
+    if speakOpt and speakOpt.silent then return end
+    if speakOpt and speakOpt.townOnly and not A.inTown() and not rp.force() then return end
     local cast = (pick and pick.line or item.macro) ~= nil
     if cast and ns.rpBuffs then
       if pick then ns.rpBuffs.recordOutcome(pick, sent, preOom) end
-      if ns.rpBuffs.isBuff(item.opt, pick) and not ns.rpBuffs.castConfirmed(pick, sent, item.opt, blocked) then return end
-      if ns.rpBuffs.oomCast(item.opt, pick, sent, preOom) then return end
+      if ns.rpBuffs.isBuff(speakOpt, pick) and not ns.rpBuffs.castConfirmed(pick, sent, speakOpt, blocked) then return end
+      if ns.rpBuffs.oomCast(speakOpt, pick, sent, preOom) then return end
     end
     if item.opt and CRAFTING_PROFS[item.opt.key] and not inCombat()
       and type(ns.ff) == "table" and type(ns.ff.applyProfSetCompanion) == "function" then
@@ -2334,7 +2352,7 @@ G.FLYOUT = G.kind({
     local was = rp.castOn
     rp.castOn = pick
     rp._sendVia = "pie-ring-flyout-post"
-    local said = rp.send(item.opt.key, nil, rp.shift(), rp.alt(), cast)
+    local said = rp.send(speakOpt.key, nil, rp.shift(), rp.alt(), cast)
     rp._sendVia = nil
     rp.castOn = was
     if said then print_(said) end

@@ -325,7 +325,7 @@ do
   local WANT = {
     MAGE = "water,conjure{food,managem},portal{orgrimmar,undercity,thunderbluff},"
       .. "teleport{tporgrimmar,tpundercity,tpthunderbluff},intellect,slowfall,+dampen,+amplify,armor{icearmor,magearmor}",
-    WARLOCK = "summon,stones{healthstone,soulstone,firestone,spellstone},demons{imp,voidwalker,succubus,incubus,felhunter},"
+    WARLOCK = "summon,stones{healthstone,soulstone,firestone,spellstone},demons{imp,voidwalker,succubus,incubus,felhunter,+sayaad},"
       .. "+sacrifice,steed,demonarmor,breath,sight{detectinvis,eyeofkilrogg,sensedemons}",
     PRIEST = "fortitude,+shield,resurrect,prayers{spirit,shadowprot,fearward,innerfire,levitate},mindvision",
     DRUID = "mark,+thorns,+omen,+innervate,+rebirth,revive,+forms{bear,cat,travel,aquatic,moonkin},moonglade",
@@ -406,7 +406,14 @@ do
     for _, s in ipairs(set) do
       own(s.key)
       if s.action then spells(s.action.spell) end
-      for _, f in ipairs(s.flyout or {}) do own(f.key) spells(f.spell) end
+      for _, f in ipairs(s.flyout or {}) do
+        if type(f.randomKeys) == "table" then
+          for _, rk in ipairs(f.randomKeys) do own(rk) end
+        else
+          own(f.key)
+        end
+        spells(f.spell)
+      end
     end
   end
   check(#missing == 0, "own lines in every voice: none for " .. table.concat(missing, ", "))
@@ -467,7 +474,7 @@ do
             .. ": a fly-out of 2 to 5 (8 with its extras)")
           for _, f in ipairs(s.flyout) do
             check(spellOk(f.spell), class .. " " .. f.key .. "'s spell")
-            if not f.silent or #f.lines > 0 then linesOk(f.lines, f.key) end
+            if (not f.silent and not f.randomKeys) or #f.lines > 0 then linesOk(f.lines, f.key) end
           end
         end
       end

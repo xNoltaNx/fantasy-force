@@ -362,13 +362,21 @@ local function spellOf(spell)
   return out
 end
 
+local function copyList(list)
+  if type(list) ~= "table" then return nil end
+  local out = {}
+  for i = 1, #list do out[i] = list[i] end
+  return out
+end
+
 local function classSituation(s, lines, who, scope)
   -- its picture: its side's own where it has one (Portal: the side's capital), else its icon
   local icon = type(s.icons) == "table" and s.icons[sideOf(who)] or s.icon
   -- extra: off the pie and the wheel until the character puts it on; known: its fly-out only what the character knows
   -- (both RpLines' R.onWheel)
   local sit = { key = s.key, label = s.label, icon = icon, lines = classLines(lines, s.key, who, scope), extra = s.extra or nil,
-    racial = s.racial or nil, known = s.known or nil, silent = s.silent or nil, townOnly = s.townOnly or nil, chatWay = s.chatWay or nil, classCallout = s.classCallout or nil }
+    racial = s.racial or nil, known = s.known or nil, silent = s.silent or nil, townOnly = s.townOnly or nil, chatWay = s.chatWay or nil, classCallout = s.classCallout or nil,
+    randomKeys = copyList(s.randomKeys), requireAll = s.requireAll or nil }
   if type(s.action) == "table" then
     if s.action.spell then sit.action = { spell = spellOf(s.action.spell), on = s.action.on, groundTarget = s.action.groundTarget or nil, dead = s.action.dead or nil, noCancel = s.action.noCancel or nil }
     elseif s.action.item then sit.action = { item = s.action.item, name = s.action.name } end
@@ -387,7 +395,8 @@ local function classSituation(s, lines, who, scope)
         sit.flyout[#sit.flyout + 1] = { key = f.key, label = f.label, spell = spellOf(f.spell), icon = f.icon, on = f.on,
           faction = f.faction, class = f.class, extra = f.extra or nil,
           lines = classLines(ownLines and own or lines, f.key, who, not ownLines and scope or nil),
-          silent = f.silent or nil, townOnly = f.townOnly or nil, casts = f.casts or nil, liveIcon = f.liveIcon or nil, chatWay = f.chatWay or nil, groundTarget = f.groundTarget or nil, dead = f.dead or nil }
+          silent = f.silent or nil, townOnly = f.townOnly or nil, casts = f.casts or nil, liveIcon = f.liveIcon or nil, chatWay = f.chatWay or nil, groundTarget = f.groundTarget or nil, dead = f.dead or nil,
+          randomKeys = copyList(f.randomKeys), requireAll = f.requireAll or nil }
       end
     end
   end

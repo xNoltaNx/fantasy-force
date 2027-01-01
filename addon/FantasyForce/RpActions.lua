@@ -33,6 +33,10 @@ local floor, ceil = math.floor, math.ceil
 local A = { MACRO_PREFIX = "RP ", MACRO_LIMIT = 255 }
 ns.rpActions = A
 A.overlays = {} -- the secure buttons, by the key of what they cast
+A._rolls = {} -- in-memory current roll by macro key (persisted to rpMacroRoll on macro write)
+A._pendingRotate = {}
+A._lastRotateAt = {}
+A._rotateQueued = false
 
 local function inCombat() return try(InCombatLockdown) and true or false end
 local function isSecret(v)
@@ -709,6 +713,14 @@ end
 
 -- What it casts or uses, for its tooltip.
 function rp.castNote(s)
+  if type(s) == "table" and A.isRandomEntry and A.isRandomEntry(s) then
+    local pool = A.randomPool(s, nil, false)
+    if #pool == 0 then return "Not learned yet." end
+    local names = {}
+    for _, p in ipairs(pool) do names[#names + 1] = tostring(p.label or p.key) end
+    if inCombat() then return "Casts out of combat." end
+    return "Randomly casts " .. table.concat(names, " or ") .. " with matching RP."
+  end
   local e = A.entry(s)
   if not e then return nil end
   if e.item then
@@ -1061,33 +1073,46 @@ end
 function A.preClick(o, mouse)
   o.pick = nil
   o._preSpoke = nil
+  o.randomPick = nil
   local b = o.visual
   local s = b and (b.opt or b.sit)
   if mouse == "RightButton" or not s or inCombat() then return end
-  local text, pick, ranked = A.castNow(s)
+  local activeSit, text, pick, ranked = s, nil, nil, nil
+  local forceSetCast = false
+  if A.isRandomEntry and A.isRandomEntry(s) then
+    local rPick = A.rollRandomEntry(s)
+    if rPick then
+      o.randomPick = rPick
+      activeSit = rPick
+      text = A.castLine(rPick)
+      forceSetCast = true
+    end
+  else
+    text, pick, ranked = A.castNow(s)
+  end
   o.pick = pick
-  local willCast = (pick or ranked) and text or o.castText
+  local willCast = (pick or ranked or forceSetCast) and text or o.castText
   -- Speak FIRST in PreClick (before SetAttribute / /cast) for cursor-targeting spells, non-strict-buff casts
   -- (Teleports, Portals, Conjure, Hearthstone, Demons, Stones, etc.), and self-buffs, preventing WoW 12.0
   -- open-world UNKNOWN() chat blocks in PostClick.
   local B = ns.rpBuffs
   local busy = B and B.isBusyNow and B.isBusyNow() or false
-  local canPre = (B and B.canPreSpeak and B.canPreSpeak(s, pick)) or isCursorTarget(s)
-  if willCast ~= nil and not s.silent
+  local canPre = (B and B.canPreSpeak and B.canPreSpeak(activeSit, pick)) or isCursorTarget(activeSit)
+  if willCast ~= nil and not activeSit.silent
     and not (pick and pick.why)
-    and not (s.townOnly and not A.inTown() and not rp.force())
+    and not (activeSit.townOnly and not A.inTown() and not rp.force())
     and canPre and not busy
-    and not (B and (B.lacksMana(s, pick) or B.cannotCast(s))) then
+    and not (B and (B.lacksMana(activeSit, pick) or B.cannotCast(activeSit))) then
     o._preSpoke = true
     local was = rp.castOn
     rp.castOn = pick
     rp._sendVia = "tap-overlay-pre"
-    pcall(rp.send, s.key, nil, rp.shift(), rp.alt(), true)
+    pcall(rp.send, activeSit.key, nil, rp.shift(), rp.alt(), true)
     rp._sendVia = nil
     rp.castOn = was
   end
-  if pick or ranked then A.setCast(o, text) end
-  if o.castText ~= nil and B then B.watchStart(s, pick) end
+  if pick or ranked or forceSetCast then A.setCast(o, text) end
+  if o.castText ~= nil and B then B.watchStart(activeSit, pick) end
 end
 
 -- o laid over button b where b is now, as large as b takes the mouse (its hit area, 4 past each edge) (out of combat).
@@ -1111,9 +1136,9 @@ end
 function A.clicked(o, mouse)
   local sent, preOom = false, false
   if ns.rpBuffs then sent, preOom = ns.rpBuffs.watchStop() end
-  local b, pick = o.visual, o.pick
+  local b, pick, rPick = o.visual, o.pick, o.randomPick
   local preSpoke = o._preSpoke
-  o.pick, o._preSpoke = nil, nil
+  o.pick, o._preSpoke, o.randomPick = nil, nil, nil
   if not b then return end
   if preSpoke then
     if wheel and wheel.close then pcall(wheel.close) end
@@ -1121,7 +1146,7 @@ function A.clicked(o, mouse)
   end
   if pick and pick.why and mouse ~= "RightButton" then return print_(pick.why) end
   local cast = mouse ~= "RightButton" and o.castText ~= nil
-  local s = b.opt or b.sit
+  local s = rPick or b.opt or b.sit
   if cast and ns.rpBuffs then
     if pick then ns.rpBuffs.recordOutcome(pick, sent, preOom) end
     if ns.rpBuffs.oomCast(s, pick, sent, preOom) then return wheel.close() end
@@ -1129,7 +1154,10 @@ function A.clicked(o, mouse)
   end
   -- a line naming its target names the one the buff went on (RpChat's rp.targetFor)
   rp.castOn = cast and pick or nil
+  local prevRand = A._clickedRandom
+  A._clickedRandom = rPick
   local ok, err = pcall(b.opt and A.optionClick or wheel.click, b, mouse, cast)
+  A._clickedRandom = prevRand
   rp.castOn = nil
   if not ok then error(err, 0) end
 end
@@ -1223,8 +1251,9 @@ function A.optionClick(fb, mouse, cast)
     wheel.close()
     return
   end
+  local speakKey = (A._clickedRandom and A._clickedRandom.key) or opt.key
   rp._sendVia = "tap-option-post"
-  local said = rp.send(opt.key, nil, rp.shift(), rp.alt(), cast)
+  local said = rp.send(speakKey, nil, rp.shift(), rp.alt(), cast)
   rp._sendVia = nil
   if rp.answer(said) then wheel.close() end
 end
@@ -1309,8 +1338,23 @@ local function normalizeItems(list)
   return out
 end
 
+local function normalizeRandomKeys(list, selfKey)
+  local out, seen = {}, {}
+  local lowSelf = type(selfKey) == "string" and string.lower(trimStr(selfKey)) or nil
+  if type(list) == "table" and not isSecret(list) then
+    for _, v in ipairs(list) do
+      local k = string.lower(trimStr(str(v)))
+      if k ~= "" and k ~= lowSelf and not seen[k] then
+        seen[k] = true
+        out[#out + 1] = k
+      end
+    end
+  end
+  return out
+end
+
 local VALID_MACRO_TARGET = { mouseover = true, focus = true, self = true, cursor = true, targettarget = true }
-local function normalizeOpts(opts)
+local function normalizeOpts(opts, selfKey)
   if type(opts) ~= "table" then opts = {} end
   local _, extraStr = splitExtraLines(opts.extra)
   local slots, t1, t2 = normalizeSlots(opts.useSlots)
@@ -1333,6 +1377,7 @@ local function normalizeOpts(opts)
     trinket2 = (opts.trinket2 or t2) and true or false,
     useSlots = slots,
     useItems = normalizeItems(opts.useItems),
+    randomWith = normalizeRandomKeys(opts.randomWith, selfKey),
     extra = extraStr,
   }
 end
@@ -1343,7 +1388,7 @@ function A.hasMacroOpts(opts)
   local o = normalizeOpts(opts)
   return o.stopcasting or o.nochanneling or o.dismount or o.cancelform or o.startattack or o.petattack
     or o.noCancel or o.altSelf or o.combatOnly or o.quietItems
-    or o.target ~= "" or o.trinket1 or o.trinket2 or #o.useSlots > 0 or #o.useItems > 0 or o.extra ~= ""
+    or o.target ~= "" or o.trinket1 or o.trinket2 or #o.useSlots > 0 or #o.useItems > 0 or #o.randomWith > 0 or o.extra ~= ""
 end
 
 -- Reads per-character macro options for key without mutating SavedVariables.
@@ -1351,12 +1396,12 @@ function A.getMacroOpts(key)
   local c = rp.charDB()
   local map = type(c) == "table" and type(c.rpMacroOpts) == "table" and c.rpMacroOpts or nil
   local raw = (map and type(key) == "string" and key ~= "") and map[key] or nil
-  return normalizeOpts(raw)
+  return normalizeOpts(raw, key)
 end
 
 -- Saves per-character macro options for key, cleaning empty defaults so SavedVariables stay lean.
 function A.setMacroOpts(key, opts)
-  local norm = normalizeOpts(opts)
+  local norm = normalizeOpts(opts, key)
   if type(key) ~= "string" or key == "" then return norm end
   local c = rp.charDB()
   if not A.hasMacroOpts(norm) then
@@ -1383,8 +1428,14 @@ function A.setMacroOpts(key, opts)
       trinket2 = norm.trinket2 or nil,
       useSlots = #norm.useSlots > 0 and norm.useSlots or nil,
       useItems = #norm.useItems > 0 and norm.useItems or nil,
+      randomWith = #norm.randomWith > 0 and norm.randomWith or nil,
       extra = norm.extra ~= "" and norm.extra or nil,
     }
+  end
+  A._rolls[key] = nil
+  if type(c.rpMacroRoll) == "table" then
+    c.rpMacroRoll[key] = nil
+    if next(c.rpMacroRoll) == nil then c.rpMacroRoll = nil end
   end
   return A.getMacroOpts(key)
 end
@@ -1456,14 +1507,133 @@ local function macroHasAnyRp(body)
   return false
 end
 
--- A macro's text for s: optional #showtooltip, configured options (/stopcasting, /use 13, /use 14, the other worn
--- slots, bag items by name, extra lines), its cast line (when learned/carried), then /rp <key> (unless silent).
-function A.macroBody(s, opts)
-  if type(s) ~= "table" then return "" end
-  local o = opts ~= nil and normalizeOpts(opts) or A.getMacroOpts(s.key)
+local function rollIndex(n)
+  if n <= 1 then return 1 end
+  local fn = type(A._rng) == "function" and A._rng or math.random
+  local idx = floor(tonumber(fn(1, n)) or 1)
+  if idx < 1 then idx = 1 elseif idx > n then idx = n end
+  return idx
+end
+
+function A.isRandomEntry(s)
+  return type(s) == "table" and type(s.randomKeys) == "table" and #s.randomKeys > 0
+end
+
+-- Resolved pool of castable entries for a built-in random entry (e.g. Warlock Random Sayaad) or any spell configured
+-- with Macro Options' randomWith list. When includeUnlearned is false, prefers currently learned/carried entries.
+function A.randomPool(s, opts, includeUnlearned)
+  if type(s) ~= "table" then return {} end
+  local o = opts ~= nil and normalizeOpts(opts, s.key) or A.getMacroOpts(s.key)
+  local keys, seen = {}, {}
+  local function addKey(k)
+    if type(k) ~= "string" then return end
+    local low = string.lower(trimStr(k))
+    if low == "" or seen[low] then return end
+    seen[low] = true
+    keys[#keys + 1] = low
+  end
+  if A.isRandomEntry(s) then
+    for _, k in ipairs(s.randomKeys) do addKey(k) end
+    for _, k in ipairs(o.randomWith or {}) do addKey(k) end
+  else
+    addKey(s.key)
+    for _, k in ipairs(o.randomWith or {}) do addKey(k) end
+  end
+  local all, castable = {}, {}
+  local seenObj = {}
+  for _, k in ipairs(keys) do
+    local entry = (k == string.lower(str(s.key)) and not A.isRandomEntry(s)) and s or rp.find(k)
+    if type(entry) == "table" and entry.key and not A.isRandomEntry(entry) and not seenObj[entry.key] then
+      seenObj[entry.key] = true
+      all[#all + 1] = entry
+      if A.castLine(entry, o) ~= nil then castable[#castable + 1] = entry end
+    end
+  end
+  if not includeUnlearned and #castable > 0 then return castable end
+  return all
+end
+
+function A.isRandomMacro(s, opts)
+  if type(s) ~= "table" then return false end
+  if A.isRandomEntry(s) then return true end
+  local o = opts ~= nil and normalizeOpts(opts, s.key) or A.getMacroOpts(s.key)
+  return type(o.randomWith) == "table" and #o.randomWith > 0 and #A.randomPool(s, o, true) >= 2
+end
+
+local function tipTargetOf(entry)
+  local e = A.entry(entry)
+  if not e then return nil end
+  if e.item then
+    return (type(e.name) == "string" and e.name ~= "" and e.name) or ("item:" .. tostring(e.item))
+  end
+  return A.known(e.spell)
+end
+
+-- Steady #showtooltip target for randomized macros so the action bar icon and tooltip never spoil the next roll.
+function A.randomAnchorTip(s, pool)
+  if type(s) == "table" and not A.isRandomEntry(s) then
+    local own = tipTargetOf(s)
+    if own then return own end
+  end
+  for _, p in ipairs(pool or {}) do
+    local t = tipTargetOf(p)
+    if t then return t end
+  end
+  return nil
+end
+
+function A.currentRoll(s, opts)
+  local pool = A.randomPool(s, opts, false)
+  if #pool == 0 then return nil, pool end
+  local c = rp.charDB()
+  local saved = (type(s) == "table" and s.key) and (A._rolls[s.key] or (type(c) == "table" and type(c.rpMacroRoll) == "table" and c.rpMacroRoll[s.key])) or nil
+  if type(saved) == "string" then
+    for _, entry in ipairs(pool) do
+      if entry.key == saved then return entry, pool end
+    end
+  end
+  return pool[1], pool
+end
+
+function A.rollNext(s, opts, persist)
+  local pool = A.randomPool(s, opts, false)
+  if #pool == 0 then return nil, pool end
+  local choice = pool[rollIndex(#pool)]
+  if type(s) == "table" and s.key and choice and choice.key then
+    A._rolls[s.key] = choice.key
+    if persist then
+      local c = rp.charDB()
+      if type(c) == "table" then
+        if type(c.rpMacroRoll) ~= "table" then c.rpMacroRoll = {} end
+        c.rpMacroRoll[s.key] = choice.key
+      end
+    end
+  end
+  return choice, pool
+end
+
+function A.rollRandomEntry(s, opts)
+  local pool = A.randomPool(s, opts, false)
+  if #pool == 0 then return nil end
+  return pool[rollIndex(#pool)]
+end
+
+function A.macroHasPoolRp(body, s, opts)
+  if type(s) ~= "table" then return false end
+  if s.key and A.macroHasRp(body, s.key) then return true end
+  if A.isRandomMacro(s, opts) then
+    for _, entry in ipairs(A.randomPool(s, opts, true)) do
+      if entry.key and A.macroHasRp(body, entry.key) then return true end
+    end
+  end
+  return false
+end
+
+function A.macroBodyForChoice(s, choice, opts, anchorTip)
+  if type(choice) ~= "table" then return "" end
+  local o = opts ~= nil and normalizeOpts(opts, type(s) == "table" and s.key or choice.key) or A.getMacroOpts(type(s) == "table" and s.key or choice.key)
   local extraLines = splitExtraLines(o.extra)
-  local hasExtra = A.hasMacroOpts(o)
-  local cast = A.castLine(s, o)
+  local cast = A.castLine(choice, o)
   local lines = {}
   local userHasTooltip = false
   for _, ln in ipairs(extraLines) do
@@ -1473,13 +1643,7 @@ function A.macroBody(s, opts)
     end
   end
   if cast and not userHasTooltip then
-    local e = A.entry(s)
-    local tipTarget
-    if e and e.item then
-      tipTarget = (type(e.name) == "string" and e.name ~= "" and e.name) or ("item:" .. tostring(e.item))
-    elseif e then
-      tipTarget = A.known(e.spell)
-    end
+    local tipTarget = anchorTip or tipTargetOf(choice)
     if tipTarget then lines[#lines + 1] = "#showtooltip " .. tipTarget end
   end
   if o.stopcasting and o.nochanneling then lines[#lines + 1] = "/stopmacro [channeling]" end
@@ -1498,18 +1662,43 @@ function A.macroBody(s, opts)
   for _, ln in ipairs(extraLines) do lines[#lines + 1] = ln end
   -- Ground-targeted reticle spells (Distract, Far Sight, Eagle Eye): /rp MUST run BEFORE /cast so SendChatMessage
   -- uses the fresh hardware event before /cast enters SpellIsTargeting() (which triggers UNKNOWN() in WoW 12.0).
-  local rpBeforeCast = isCursorTarget(s) and not s.silent and s.key
-  if rpBeforeCast then lines[#lines + 1] = "/rp " .. s.key end
+  local rpBeforeCast = isCursorTarget(choice) and not choice.silent and choice.key
+  if rpBeforeCast then lines[#lines + 1] = "/rp " .. choice.key end
   if cast then lines[#lines + 1] = cast end
-  if not rpBeforeCast and not s.silent and s.key then lines[#lines + 1] = "/rp " .. s.key end
+  if not rpBeforeCast and not choice.silent and choice.key then lines[#lines + 1] = "/rp " .. choice.key end
   return table.concat(lines, "\n")
 end
 
--- Returns { body, len, over } for live UI preview and 255-byte validation.
+-- A macro's text for s: optional #showtooltip, configured options (/stopcasting, /use 13, /use 14, the other worn
+-- slots, bag items by name, extra lines), its cast line (when learned/carried), then /rp <key> (unless silent).
+function A.macroBody(s, opts)
+  if type(s) ~= "table" then return "" end
+  local o = opts ~= nil and normalizeOpts(opts, s.key) or A.getMacroOpts(s.key)
+  if A.isRandomMacro(s, o) then
+    local choice, pool = A.currentRoll(s, o)
+    if choice then
+      return A.macroBodyForChoice(s, choice, o, A.randomAnchorTip(s, pool))
+    end
+  end
+  return A.macroBodyForChoice(s, s, o, nil)
+end
+
+-- Returns { body, len, over, pool } for live UI preview and 255-byte validation (checking longest spell in random pools).
 function A.macroStats(s, opts)
-  local body = A.macroBody(s, opts)
-  local len = #body
-  return { body = body, len = len, over = len > A.MACRO_LIMIT }
+  if type(s) ~= "table" then return { body = "", len = 0, over = false } end
+  local o = opts ~= nil and normalizeOpts(opts, s.key) or A.getMacroOpts(s.key)
+  local body = A.macroBody(s, o)
+  local maxLen = #body
+  local pool
+  if A.isRandomMacro(s, o) then
+    pool = A.randomPool(s, o, false)
+    local anchor = A.randomAnchorTip(s, pool)
+    for _, entry in ipairs(pool) do
+      local b = A.macroBodyForChoice(s, entry, o, anchor)
+      if #b > maxLen then maxLen = #b end
+    end
+  end
+  return { body = body, len = maxLen, over = maxLen > A.MACRO_LIMIT, pool = pool }
 end
 
 -- Its picture, as a macro takes it: INV_Misc_QuestionMark for liveIcon spells (driven by #showtooltip),
@@ -1584,7 +1773,7 @@ end
 -- Patches an outdated ranked spell name in place inside a user-customized macro without touching any custom lines.
 -- Returns patched body if changed and <= MACRO_LIMIT, else nil.
 function A.patchCastInCustomMacro(s, curBody)
-  if type(s) ~= "table" or isSecret(curBody) then return nil end
+  if type(s) ~= "table" or isSecret(curBody) or A.isRandomEntry(s) then return nil end
   local e = A.entry(s)
   if not e or e.item or type(e.spell) ~= "table" then return nil end
   local newSpell = A.known(e.spell)
@@ -1645,11 +1834,16 @@ function rp.toBar(key, forceRebuild)
   if type(c.rpMacros) ~= "table" then c.rpMacros = {} end
   local name = (A.MACRO_PREFIX .. s.key):sub(1, 16)
   local idx = num(try(GetMacroIndexByName, name), 0)
-  local body, icon = A.macroBody(s), A.macroIcon(s)
+  local isRand = A.isRandomMacro(s)
+  if isRand and (idx == 0 or forceRebuild or (A._rolls[s.key] == nil and not (type(c.rpMacroRoll) == "table" and c.rpMacroRoll[s.key]))) then
+    A.rollNext(s, nil, true)
+  end
+  local stats = A.macroStats(s)
+  local body, icon = stats.body, A.macroIcon(s)
   -- a macro of that name that isn't ours (and doesn't say this line): ours gets another name
   if idx > 0 and c.rpMacros[s.key] ~= name then
     local _, _, cur = try(GetMacroInfo, idx)
-    if not isSecret(cur) and not A.macroHasRp(cur, s.key) and cur ~= body then
+    if not isSecret(cur) and not A.macroHasPoolRp(cur, s) and cur ~= body then
       name = name:sub(1, 15) .. "+"
       idx = num(try(GetMacroIndexByName, name), 0)
     end
@@ -1658,11 +1852,11 @@ function rp.toBar(key, forceRebuild)
   local preserved = false
   if idx > 0 then
     local _, _, curBody = try(GetMacroInfo, idx)
-    if not forceRebuild and not isSecret(curBody) and A.isManualEdit(s, curBody) and (s.silent or A.macroHasRp(curBody, s.key)) then
+    if not forceRebuild and not isSecret(curBody) and A.isManualEdit(s, curBody) and (s.silent or A.macroHasPoolRp(curBody, s)) then
       preserved = true
     else
-      if #body > A.MACRO_LIMIT then
-        return say("macro for " .. s.label .. " is too long (" .. #body .. " / " .. A.MACRO_LIMIT .. " chars): shorten your extra lines in Macro options.")
+      if stats.over then
+        return say("macro for " .. s.label .. " is too long (" .. stats.len .. " / " .. A.MACRO_LIMIT .. " chars): shorten your extra lines in Macro options.")
       end
       local ok, why = pcall(EditMacro, idx, name, icon, body)
       if not ok then return say("the game didn't change the macro: " .. str(why)) end
@@ -1670,8 +1864,8 @@ function rp.toBar(key, forceRebuild)
       c.rpMacroGenerated[s.key] = body
     end
   else
-    if #body > A.MACRO_LIMIT then
-      return say("macro for " .. s.label .. " is too long (" .. #body .. " / " .. A.MACRO_LIMIT .. " chars): shorten your extra lines in Macro options.")
+    if stats.over then
+      return say("macro for " .. s.label .. " is too long (" .. stats.len .. " / " .. A.MACRO_LIMIT .. " chars): shorten your extra lines in Macro options.")
     end
     local _, mine = try(GetNumMacros)
     if num(mine, 0) >= most then
@@ -1716,7 +1910,7 @@ function A.refreshMacros()
         local idx = num(try(GetMacroIndexByName, defName), 0)
         if idx > acctMax then
           local _, _, curBody = try(GetMacroInfo, idx)
-          if not isSecret(curBody) and not A.isManualEdit(s, str(curBody)) and (s.silent or A.macroHasRp(str(curBody), s.key)) then
+          if not isSecret(curBody) and not A.isManualEdit(s, str(curBody)) and (s.silent or A.macroHasPoolRp(str(curBody), s)) then
             c.rpMacros[s.key] = defName
           end
         end
@@ -1879,10 +2073,136 @@ function A.detachRpFromMacro(idx, key)
   return true, "Removed /rp " .. k .. " from " .. nameStr .. "."
 end
 
+local function entryMatchesSpell(entry, spellName)
+  if type(entry) ~= "table" or type(spellName) ~= "string" or spellName == "" then return false end
+  local e = A.entry(entry)
+  if not e or e.item then return false end
+  local low = string.lower(spellName)
+  local sp = e.spell
+  if type(sp) == "string" then return string.lower(sp) == low end
+  if type(sp) == "table" then
+    for _, nm in ipairs(sp) do
+      if type(nm) == "string" and string.lower(nm) == low then return true end
+    end
+  end
+  return false
+end
+
+local function spellNameFromId(id)
+  if type(id) ~= "number" or isSecret(id) then return nil end
+  local nm = try(type(C_Spell) == "table" and C_Spell.GetSpellName or nil, id)
+  if isSecret(nm) or type(nm) ~= "string" then nm = try(GetSpellInfo, id) end
+  return (not isSecret(nm) and type(nm) == "string" and nm ~= "") and nm or nil
+end
+
+-- Applies queued post-cast random macro rotations out of combat (passing nil icon so fixed icons stay steady).
+function A.flushRandomRotates()
+  A._rotateQueued = false
+  if inCombat() then
+    if next(A._pendingRotate) ~= nil then A.macrosDirty = true end
+    return
+  end
+  if type(EditMacro) ~= "function" or type(GetMacroIndexByName) ~= "function" then
+    A._pendingRotate = {}
+    return
+  end
+  local c = rp.charDB()
+  if type(c) ~= "table" or type(c.rpMacros) ~= "table" then
+    A._pendingRotate = {}
+    return
+  end
+  local pending = A._pendingRotate
+  A._pendingRotate = {}
+  for macroKey in pairs(pending) do
+    local name = c.rpMacros[macroKey]
+    local s = name and rp.find(macroKey) or nil
+    if s and A.isRandomMacro(s) then
+      local idx = num(try(GetMacroIndexByName, name), 0)
+      if idx > 0 then
+        local _, _, curBody = try(GetMacroInfo, idx)
+        if not isSecret(curBody) then
+          curBody = str(curBody)
+          if not A.isManualEdit(s, curBody) then
+            A.rollNext(s, nil, true)
+            local want = A.macroBody(s)
+            if #want <= A.MACRO_LIMIT and want ~= curBody then
+              local ok = pcall(EditMacro, idx, name, nil, want)
+              if ok then
+                if type(c.rpMacroGenerated) ~= "table" then c.rpMacroGenerated = {} end
+                c.rpMacroGenerated[s.key] = want
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
+-- Notes a cast (/rp <key> from macro or UNIT_SPELLCAST_START/SUCCEEDED) and schedules post-cast rotation for matching
+-- randomized macros. Defers safely past the active macro line (or until PLAYER_REGEN_ENABLED in combat).
+function A.noteCastForRandom(rpKey, spellName)
+  local c = rp.charDB()
+  if type(c) ~= "table" or type(c.rpMacros) ~= "table" then return end
+  local lowKey = (type(rpKey) == "string" and rpKey ~= "") and string.lower(trimStr(rpKey)) or nil
+  local t = num(try(GetTime), 0)
+  local queuedAny = false
+  for macroKey in pairs(c.rpMacros) do
+    local s = rp.find(macroKey)
+    if s and A.isRandomMacro(s) then
+      local cur, pool = A.currentRoll(s)
+      local matched = false
+      if lowKey then
+        if cur and string.lower(str(cur.key)) == lowKey then matched = true
+        elseif string.lower(str(s.key)) == lowKey then matched = true
+        else
+          for _, entry in ipairs(pool) do
+            if string.lower(str(entry.key)) == lowKey then matched = true break end
+          end
+        end
+      elseif spellName then
+        if cur and entryMatchesSpell(cur, spellName) then matched = true
+        else
+          for _, entry in ipairs(pool) do
+            if entryMatchesSpell(entry, spellName) then matched = true break end
+          end
+        end
+      end
+      if matched then
+        local lastAt = A._lastRotateAt[macroKey]
+        if lastAt == nil or (t - lastAt) >= 0.04 or t < lastAt then
+          A._lastRotateAt[macroKey] = t
+          A._pendingRotate[macroKey] = true
+          queuedAny = true
+        end
+      end
+    end
+  end
+  if not queuedAny then return end
+  if inCombat() then
+    A.macrosDirty = true
+    return
+  end
+  if not A._rotateQueued then
+    A._rotateQueued = true
+    if type(ns.after) == "function" then
+      ns.after(0.05, A.flushRandomRotates)
+    else
+      A.flushRandomRotates()
+    end
+  end
+end
+
 -- ------------------------------------------------------------------ events --
 
-function A.event(event)
-  if event == "PLAYER_REGEN_DISABLED" then
+function A.event(event, arg1, arg2, arg3)
+  if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_SUCCEEDED" then
+    if not isSecret(arg1) and arg1 == "player" then
+      local spName = spellNameFromId(arg3)
+      if spName then A.noteCastForRandom(nil, spName) end
+    end
+    return
+  elseif event == "PLAYER_REGEN_DISABLED" then
     -- the fight is about to start: the last moment the secure buttons may be hidden
     if inCombat() then return end
     for _, o in pairs(A.overlays) do
@@ -1909,6 +2229,7 @@ function A.event(event)
       end)
     end
   elseif event == "PLAYER_REGEN_ENABLED" then
+    if next(A._pendingRotate) ~= nil then A.flushRandomRotates() end
     if A.macrosDirty then A.refreshMacros() end
   end
 end
@@ -1917,6 +2238,7 @@ local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "PLAYER_DEAD", "ACTIVE_TALENT_GROUP_CHANGED",
-    "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "BAG_UPDATE_DELAYED" }) do pcall(ev.RegisterEvent, ev, e) end
-  ev:SetScript("OnEvent", function(_, event) pcall(A.event, event) end)
+    "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "BAG_UPDATE_DELAYED",
+    "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED" }) do pcall(ev.RegisterEvent, ev, e) end
+  ev:SetScript("OnEvent", function(_, event, ...) pcall(A.event, event, ...) end)
 end

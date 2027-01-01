@@ -316,7 +316,7 @@ do
   check(wTip:find("On your wheel", 1, true), "Water tooltip shows wheel status: " .. wTip)
   check(wTip:find("/cast Conjure Water", 1, true) and wTip:find("/rp water", 1, true),
     "Water tooltip includes exact macro body: " .. wTip)
-  check(wTip:find("Drag icon or click To Bar to put on an action bar.", 1, true),
+  check(wTip:find("Drag spell or icon, or click To Bar to put on an action bar.", 1, true),
     "Water tooltip includes drag/To Bar hint: " .. wTip)
   local jovialSample = S.sampleLine(water.sit)
   check(jovialSample and #jovialSample > 5 and wTip:find(jovialSample, 1, true),
@@ -420,7 +420,9 @@ do
   check(S.rowFor("book:master of elements") == nil, "passive spell excluded by IsSpellBookItemPassive")
   check(S.rowFor("book:pyroblast") == nil, "FutureSpell excluded from Spellbook tab")
   check(S.rowFor("book:fireball").texture == 135812, "Fireball uses real Spellbook game texture")
-  check(S.rowFor("book:fireball").grabBtn:GetText() == "Macro", "Spellbook row right button labeled Macro")
+  check(S.rowFor("book:fireball").grabBtn:GetText() == "To Bar", "Spellbook row right button labeled To Bar")
+  check(S.rowFor("book:fireball").macroBtn and S.rowFor("book:fireball").macroBtn:IsShown(),
+    "Spellbook row has gear button for Macro Builder")
   check(S.rowFor("book:fireball").addBookBtn and S.rowFor("book:fireball").addBookBtn:GetText() == "+ Add",
     "Spellbook row has + Add button")
 
@@ -446,7 +448,7 @@ do
   check(okAdd == true and #rp.find("arcaneexplosion").lines == 1, "custom RP line saved on Spellbook spell")
 
   -- Clicking Macro on Blizzard (ground-targeted) registers custom situation (off wheel) and opens Macro Builder pre-wired!
-  FakeGame.click(Z, S.rowFor("book:blizzard").grabBtn)
+  FakeGame.click(Z, S.rowFor("book:blizzard").macroBtn)
   check(shown(M.frame) and M.key == "blizzard", "clicking Macro on Blizzard opens Macro Builder pre-wired for blizzard")
   check(rp.offKept().blizzard == nil, "clicking Macro leaves Blizzard off wheel until explicitly ticked")
   check(A.isGroundTarget(rp.find("blizzard")), "Blizzard recognized as ground-targeted")

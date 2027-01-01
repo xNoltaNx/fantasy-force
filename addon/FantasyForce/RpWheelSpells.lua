@@ -529,6 +529,26 @@ function S.grabToBar(row)
   return nil
 end
 
+-- Registers a Spellbook spell (off the wheel) and immediately picks up its RP macro onto the cursor.
+function S.grabBookToBar(row)
+  if not row or not row.spellName then return nil end
+  if inCombat() then
+    S.say(S.TIP_COMBAT_GRAB)
+    return S.TIP_COMBAT_GRAB
+  end
+  local spellName, texture, groundTarget = row.spellName, row.texture, row.groundTarget
+  local sit, why = S.ensureBookSpell(spellName, {
+    onWheel = false,
+    texture = texture,
+    groundTarget = groundTarget,
+  })
+  if not sit then
+    if why then S.say(why) end
+    return why
+  end
+  return S.grabToBar({ sit = sit, label = sit.label })
+end
+
 -- Opens the Action Bar Macro Options popover for a castable/Talk row beside this window.
 function S.openMacroOpts(row)
   if not row or row.spells then return nil end
@@ -550,12 +570,16 @@ S.TIP_EXTRA = "Not on the wheel as it comes (it was left off for room). Tick: on
 S.TIP_GREY = "Not learned yet: it comes onto the wheel once you learn it."
 S.TIP_GREY_ITEM = "Not in your bags: it only speaks until you carry it."
 S.TIP_RING = "Its spells fly out round it. Tick/untick the box for the whole ring; click the row or chevron to collapse or expand."
-S.TIP_GRAB = "Drag icon or click To Bar to put on an action bar. Right-click To Bar or click the gear for Macro options."
+S.TIP_GRAB = "Drag spell or icon, or click To Bar to put on an action bar. Right-click To Bar or click the gear for Macro options."
 S.TIP_COMBAT_GRAB = "Action bar macros can be grabbed out of combat."
-S.HINT = "Tick for wheel  \226\128\162  Drag icon or click To Bar for an action bar macro."
+S.HINT = "Tick for wheel  \226\128\162  Drag any spell or click To Bar for a macro."
 
 -- A live sample RP line for target in the character's current RP Voice, or nil when silent / line-less.
 function S.sampleLine(target)
+  if type(target) == "table" and A.isRandomEntry and A.isRandomEntry(target) then
+    local pool = A.randomPool(target, nil, true)
+    target = pool and pool[1] or target
+  end
   if type(target) ~= "table" or target.silent or type(target.lines) ~= "table" or #target.lines == 0 then
     return nil
   end
@@ -580,11 +604,11 @@ function S.tipDetail(row)
   if row.isBook then
     out[#out + 1] = { "Learned spell from your Spellbook (not yet in Wheel Spells).", 1, 1, 1 }
     out[#out + 1] = { "Tick or click + Add to put on your wheel & edit custom RP lines in /rp edit.", 0.85, 0.95, 0.78 }
-    out[#out + 1] = { "Click Macro to open Macro Builder pre-wired for /cast " .. str(row.spellName) .. " + /rp.", 0.55, 0.85, 1 }
+    out[#out + 1] = { "Click the gear (or right-click To Bar) for Macro Options pre-wired for /cast " .. str(row.spellName) .. " + /rp.", 0.55, 0.85, 1 }
     if inCombat() then
       out[#out + 1] = { S.TIP_COMBAT_GRAB, 1, 0.72, 0.35 }
     else
-      out[#out + 1] = { "Drag icon to create & pick up an action bar macro right away.", 1, 0.82, 0 }
+      out[#out + 1] = { "Drag spell or icon, or click To Bar to put an RP macro straight on your action bar.", 1, 0.82, 0 }
     end
     return out
   end
@@ -623,6 +647,14 @@ function S.tipDetail(row)
   end
   if not row.spells then
     local target = row.opt or row.sit
+    if target and A.isRandomMacro and A.isRandomMacro(target) then
+      local pool = A.randomPool(target, nil, true)
+      if #pool >= 2 then
+        local names = {}
+        for _, p in ipairs(pool) do names[#names + 1] = str(p.label or p.key) end
+        out[#out + 1] = { "Randomly rotates: " .. table.concat(names, ", ") .. " (matching RP line, steady surprise icon).", 1, 0.86, 0.38 }
+      end
+    end
     local sample = S.sampleLine(target)
     if sample then
       out[#out + 1] = { sample, 1, 1, 1 }
@@ -934,6 +966,15 @@ function S.widget(i)
   end
   w.check = cb
 
+  local function dragRow()
+    if not w.row then return end
+    if w.row.isBook then
+      S.grabBookToBar(w.row)
+    elseif not w.row.spells then
+      S.grabToBar(w.row)
+    end
+  end
+
   local dragBtn = newFrame("Button", nil, w)
   if dragBtn then
     dragBtn:SetSize(S.ICON + 2, S.ICON + 2)
@@ -947,15 +988,7 @@ function S.widget(i)
     dragBtn.icon:SetSize(S.ICON, S.ICON)
     dragBtn.icon:SetPoint("CENTER", dragBtn, "CENTER", 0, 0)
     try(dragBtn.icon.SetTexCoord, dragBtn.icon, 0.08, 0.92, 0.08, 0.92)
-    dragBtn:SetScript("OnDragStart", function()
-      if not w.row then return end
-      if w.row.isBook then
-        local sit = S.addFromBook(w.row, false)
-        if sit and not inCombat() then S.grabToBar({ sit = sit, label = sit.label }) end
-      elseif not w.row.spells then
-        S.grabToBar(w.row)
-      end
-    end)
+    dragBtn:SetScript("OnDragStart", dragRow)
     dragBtn:SetScript("OnClick", function()
       if not w.row then return end
       if w.row.spells then S.toggleCollapsed(w.row.key)
@@ -986,9 +1019,12 @@ function S.widget(i)
     if gfs and gfs.SetFontObject then try(gfs.SetFontObject, gfs, GameFontNormalSmall) end
     try(grabBtn.SetMotionScriptsWhileDisabled, grabBtn, true)
     grabBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    grabBtn:RegisterForDrag("LeftButton")
+    grabBtn:SetScript("OnDragStart", dragRow)
     grabBtn:SetScript("OnClick", function(_, mouse)
       if not (w.row and not w.row.spells) then return end
-      if w.row.isBook then S.openBookMacro(w.row)
+      if w.row.isBook then
+        if mouse == "RightButton" then S.openBookMacro(w.row) else S.grabBookToBar(w.row) end
       elseif mouse == "RightButton" then S.openMacroOpts(w.row)
       else S.grabToBar(w.row) end
     end)
@@ -1000,7 +1036,9 @@ function S.widget(i)
   local macroBtn = ui.iconButton(w, "Interface\\Buttons\\UI-OptionsButton", 18, "Macro options",
     "Configure /stopcasting, trinkets, custom lines, or attach /rp to an existing macro.",
     function()
-      if w.row and not w.row.spells then S.openMacroOpts(w.row) end
+      if w.row and not w.row.spells then
+        if w.row.isBook then S.openBookMacro(w.row) else S.openMacroOpts(w.row) end
+      end
     end)
   if macroBtn then
     macroBtn:ClearAllPoints()
@@ -1017,8 +1055,10 @@ function S.widget(i)
   end)
   if addBookBtn then
     addBookBtn:ClearAllPoints()
-    addBookBtn:SetSize(42, S.GRAB_H)
-    if grabBtn then
+    addBookBtn:SetSize(38, S.GRAB_H)
+    if macroBtn then
+      addBookBtn:SetPoint("RIGHT", macroBtn, "LEFT", -3, 0)
+    elseif grabBtn then
       addBookBtn:SetPoint("RIGHT", grabBtn, "LEFT", -4, 0)
     else
       addBookBtn:SetPoint("RIGHT", w, "RIGHT", -5, 0)
@@ -1081,15 +1121,7 @@ function S.widget(i)
     elseif w.row.isBook then S.addFromBook(w.row, true)
     else S.set(w.row.key, not S.ticked(w.row)) end
   end)
-  w:SetScript("OnDragStart", function()
-    if not w.row then return end
-    if w.row.isBook then
-      local sit = S.addFromBook(w.row, false)
-      if sit and not inCombat() then S.grabToBar({ sit = sit, label = sit.label }) end
-    elseif not w.row.spells then
-      S.grabToBar(w.row)
-    end
-  end)
+  w:SetScript("OnDragStart", dragRow)
   w:SetScript("OnEnter", function(self) enterRow(self, false) end)
   w:SetScript("OnLeave", leaveRow)
   w:SetScript("OnMouseWheel", function(_, delta) S.scroll((S.offset or 0) - delta * 2) end)
@@ -1166,7 +1198,7 @@ function S.draw(forceCombat)
       row.icon = w.icon
       row.dragBtn = w.dragBtn
       row.grabBtn = (not row.spells) and w.grabBtn or nil
-      row.macroBtn = (not row.spells and not row.isBook) and w.macroBtn or nil
+      row.macroBtn = (not row.spells) and w.macroBtn or nil
       row.addBookBtn = row.isBook and w.addBookBtn or nil
       row.collapseBtn = row.spells and w.collapseBtn or nil
       if w.check then w.check.row = row end
@@ -1219,15 +1251,15 @@ function S.draw(forceCombat)
         if row.spells then
           w.grabBtn:Hide()
         else
-          w.grabBtn:SetText(row.isBook and "Macro" or "To Bar")
+          w.grabBtn:SetText("To Bar")
           w.grabBtn:Show()
-          if combat and not row.isBook then w.grabBtn:Disable() else w.grabBtn:Enable() end
+          if combat then w.grabBtn:Disable() else w.grabBtn:Enable() end
         end
       end
 
       local leftUsed = 4 + indent + (row.isBookGroup and 0 or (18 + 4)) + (S.ICON + 2) + 6
       if w.macroBtn then
-        if row.spells or row.isBook then w.macroBtn:Hide() else w.macroBtn:Show() end
+        if row.spells then w.macroBtn:Hide() else w.macroBtn:Show() end
       end
       if w.addBookBtn then
         if row.isBook then w.addBookBtn:Show() else w.addBookBtn:Hide() end
@@ -1249,7 +1281,7 @@ function S.draw(forceCombat)
         end
       end
 
-      local rightUsed = row.spells and 56 or (row.isBook and (S.GRAB_W + 52) or (S.GRAB_W + 34 + (showExtra and 38 or 0)))
+      local rightUsed = row.spells and 56 or (row.isBook and (S.GRAB_W + 70) or (S.GRAB_W + 34 + (showExtra and 38 or 0)))
       w.label:SetWidth(max(40, rowW - leftUsed - rightUsed))
 
       local slot = k - S.offset
@@ -1435,7 +1467,7 @@ function S.knownNow()
   for _, s in ipairs(rp.all()) do
     if type(s.flyout) == "table" then
       for _, f in ipairs(s.flyout) do
-        if f.spell and learned(f.spell) then parts[#parts + 1] = R.wheelKey(s, f) end
+        if f.spell and (f.requireAll and R.hasSpell(s, f, learned) or (not f.requireAll and learned(f.spell))) then parts[#parts + 1] = R.wheelKey(s, f) end
       end
     else
       local e = A.entry(s)

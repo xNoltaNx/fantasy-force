@@ -884,6 +884,8 @@ local function syncExtras(own, who)
           if g.key == f.key and plainest(f) == plainest(g) then
             f.extra = g.extra
             f.on = g.on
+            f.randomKeys = g.randomKeys
+            f.requireAll = g.requireAll
           end
         end
       end
@@ -2235,6 +2237,15 @@ end
 -- what's known (RpClasses' known = true: Professions), one the character knows (knows(spell): RpActions' A.known; none
 -- given, every one).
 function R.hasSpell(s, f, knows)
+  if type(f) == "table" and f.requireAll and type(knows) == "function" then
+    local sp = type(f.action) == "table" and f.action.spell or f.spell
+    if type(sp) == "table" then
+      for _, nm in ipairs(sp) do
+        if not knows(nm) then return false end
+      end
+      return true
+    end
+  end
   if not (type(s) == "table" and s.known and type(knows) == "function") then return true end
   return knows(f.spell) and true or false
 end
@@ -2244,7 +2255,14 @@ end
 local function learned(e, knows)
   if type(knows) ~= "function" then return true end
   local spell = type(e.action) == "table" and e.action.spell or e.spell
-  return not spell or (knows(spell) and true or false)
+  if not spell then return true end
+  if e.requireAll and type(spell) == "table" then
+    for _, nm in ipairs(spell) do
+      if not knows(nm) then return false end
+    end
+    return true
+  end
+  return knows(spell) and true or false
 end
 
 -- The situations of list that keep(s) says stay, a ring holding only the spells keep(s, f) does (none left: gone; one

@@ -2067,6 +2067,8 @@ C.CLASSES.WARLOCK = {
     { key = "succubus", label = "Succubus", spell = "Summon Succubus", icon = "Spell_Shadow_SummonSuccubus" },
     { key = "incubus", label = "Incubus", spell = "Summon Incubus", icon = "Ability_Warlock_Incubus" },
     { key = "felhunter", label = "Felhunter", spell = "Summon Felhunter", icon = "Spell_Shadow_SummonFelHunter" },
+    { key = "sayaad", label = "Random Sayaad", spell = { "Summon Succubus", "Summon Incubus" },
+      randomKeys = { "succubus", "incubus" }, requireAll = true, icon = "Spell_Shadow_SummonSuccubus", extra = true },
   } },
   { key = "sacrifice", label = "Sacrifice", icon = "Spell_Shadow_PsychicScream", action = { spell = "Demonic Sacrifice" }, extra = true },
   { key = "steed", label = "Steed", icon = "Spell_Nature_Swiftness", action = { spell = { "Summon Dreadsteed", "Summon Felsteed" } } },
