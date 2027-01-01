@@ -223,9 +223,13 @@ RG.ZONE_BIOMES = {
   ["redridge mountains"] = { "mountain" },
   ["loch modan"] = { "mountain" },
   ["stonetalon mountains"] = { "mountain" },
-  ["mount hyjal"] = { "mountain", "forest" },
-  ["hyjal summit"] = { "mountain", "forest" },
+  ["mount hyjal"] = { "forest", "mountain" },
+  ["hyjal"] = { "forest", "mountain" },
+  ["mt. hyjal"] = { "forest", "mountain" },
+  ["hyjal summit"] = { "forest", "mountain" },
+  ["the hyjal summit"] = { "forest", "mountain" },
   ["zephras isle"] = { "mountain" },
+  ["skywall"] = { "mountain" },
   ["blackrock mountain"] = { "volcanic", "mountain" },
   -- Haunted
   ["duskwood"] = { "haunted" },
@@ -250,9 +254,11 @@ RG.ZONE_BIOMES = {
   ["vord'anaar prison"] = { "cavern", "stronghold" },
   ["caverns of time"] = { "cavern" },
   ["excavation site"] = { "cavern" },
+  ["the excavation site"] = { "cavern" },
   ["excavation site: wetlands"] = { "marsh", "cavern" },
   ["blackmaw hold"] = { "cavern", "stronghold" },
   ["shaper's terrace"] = { "forest", "mountain" },
+  ["shapers terrace"] = { "forest", "mountain" },
   ["the stockade"] = { "cavern", "stronghold" },
   ["stormwind stockade"] = { "cavern", "stronghold" },
   ["deeprun tram"] = { "cavern" },
@@ -268,6 +274,8 @@ RG.ZONE_BIOMES = {
   ["dalaran"] = { "stronghold" },
   ["hall of thanes"] = { "stronghold", "cavern" },
   ["krol'dok stronghold"] = { "stronghold" },
+  ["krol'dok"] = { "stronghold" },
+  ["kroldok"] = { "stronghold" },
   ["alcaz prison"] = { "stronghold" },
   ["alcaz island prison"] = { "stronghold" },
   -- Volcanic
@@ -295,6 +303,7 @@ RG.SUBZONE_BIOMES = {
   ["blackrock spire"] = { "stronghold", "cavern", "volcanic" },
   ["the cauldron"] = { "volcanic" },
   ["slitherblade shore"] = { "marsh" },
+  ["nordrassil"] = { "forest", "mountain" },
 }
 
 -- High-confidence dungeon / raid / zone creature-type affinities (layered with live out-of-combat target type).
@@ -1233,6 +1242,75 @@ local function isCombatEquipmentSet(set)
   return true
 end
 
+local function combatSetSlotItem(slot, activeSet)
+  if type(C_EquipmentSet) ~= "table" or type(C_EquipmentSet.GetItemIDs) ~= "function" then return nil end
+  local seen, cands = {}, {}
+  local function addCand(s)
+    if type(s) == "table" and s.id ~= nil and not seen[s.id] and isCombatEquipmentSet(s) then
+      seen[s.id] = true
+      cands[#cands + 1] = s
+    end
+  end
+  addCand(activeSet)
+  if type(C.chosenSet) == "function" then addCand(C.chosenSet()) end
+  local allSets = type(C.equipmentSets) == "function" and C.equipmentSets() or {}
+  if C.lastSet ~= nil then
+    for _, s in ipairs(allSets) do
+      if type(s) == "table" and s.id == C.lastSet then addCand(s) break end
+    end
+  end
+  -- Fallback when a Region Gear override makes Blizzard's isEquipped=false and no set was clicked yet:
+  -- pick the best-matching combat set (most currently worn pieces, at least half its slots worn).
+  local group = type(C.activeTalents) == "function" and C.activeTalents() or nil
+  local best, bestScore = nil, -1
+  for _, s in ipairs(allSets) do
+    if type(s) == "table" and s.id ~= nil and not seen[s.id] and isCombatEquipmentSet(s) then
+      local items, on = tonumber(s.items) or 0, tonumber(s.on) or 0
+      if items > 0 and on > 0 and (on * 2 >= items) then
+        local tie = type(C.setTalents) == "function" and C.setTalents(s.id) or nil
+        if not tie or not group or tie.group == group then
+          local score = on * 100 - (items - on)
+          if score > bestScore then best, bestScore = s, score end
+        end
+      end
+    end
+  end
+  if best then addCand(best) end
+  for _, s in ipairs(cands) do
+    local ok, ids = pcall(C_EquipmentSet.GetItemIDs, s.id)
+    if ok and type(ids) == "table" and not isSec(ids) then
+      local id = tonumber(ids[slot])
+      if id and id > 0 and not isSec(id) then
+        local r = RG.ruleForItem(id)
+        if not (r and r.enabled ~= false) then
+          return id
+        end
+      end
+    end
+  end
+  return nil
+end
+
+-- Never record or restore another enabled Region Gear rule item (e.g. Rune of the Dawn) as base gear
+-- when the player's combat Equipment Set defines a real non-region base item (e.g. Jewel of the Guard).
+local function resolveBaseItem(slot, curId, curSig, curName, activeSet)
+  local r = curId and curId > 0 and RG.ruleForItem(curId) or nil
+  if not (r and r.enabled ~= false) then
+    return curId, curSig, curName
+  end
+  local baseId = combatSetSlotItem(slot, activeSet)
+  if baseId and baseId ~= curId then
+    local b, bs = findBagItem(baseId)
+    local isWorn = wornItem(slot) == baseId
+    if isWorn or (b ~= nil and bs ~= nil) then
+      local sig = isWorn and wornSig(slot) or linkSig(bagLink(b, bs)) or (tostring(baseId) .. ":0")
+      local m = itemMeta(baseId, (b ~= nil and bs ~= nil) and bagLink(b, bs) or nil)
+      return baseId, sig, (m and m.name) or ("Item " .. tostring(baseId))
+    end
+  end
+  return curId, curSig, curName
+end
+
 local function inNonCombatMode()
   if inFlightNow() then return "flight" end
   if type(C.mountSwapped) == "function" and C.mountSwapped() then return "mounted" end
@@ -1454,12 +1532,13 @@ function RG.evaluate(reason)
     if not sw then return end
     if stillPut(slot, sw) then
       if sw.hadId and sw.hadId > 0 then
-        if equipToSlot(slot, sw.hadId, sw.hadSig) and recordRevert then
-          local m = itemMeta(sw.hadId)
+        local restoreId, restoreSig, restoreName = resolveBaseItem(slot, sw.hadId, sw.hadSig, sw.hadName, activeSet)
+        if equipToSlot(slot, restoreId, restoreSig) and recordRevert then
+          local m = itemMeta(restoreId)
           reverted[#reverted + 1] = {
             slot = slot,
-            itemID = sw.hadId,
-            name = (m and m.name) or sw.hadName or ("Item " .. tostring(sw.hadId)),
+            itemID = restoreId,
+            name = (m and m.name) or restoreName or ("Item " .. tostring(restoreId)),
             quality = (m and m.quality) or 1,
             icon = (m and m.icon) or x.QUESTION_ICON,
           }
@@ -1530,13 +1609,14 @@ function RG.evaluate(reason)
         local hadId, hadSig, hadName
         if prev and stillPut(slot, prev) then
           -- Chaining directly Region A -> Region B in the same slot: preserve the original base item!
-          hadId, hadSig, hadName = prev.hadId, prev.hadSig, prev.hadName
+          hadId, hadSig, hadName = resolveBaseItem(slot, prev.hadId, prev.hadSig, prev.hadName, activeSet)
         else
           hadId = wornItem(slot) or 0
           hadSig = hadId > 0 and wornSig(slot) or nil
           if hadId > 0 then
             local m = itemMeta(hadId, type(GetInventoryItemLink) == "function" and try(GetInventoryItemLink, "player", slot) or nil)
             hadName = m and m.name or ("Item " .. tostring(hadId))
+            hadId, hadSig, hadName = resolveBaseItem(slot, hadId, hadSig, hadName, activeSet)
           else
             hadName = "Empty slot"
           end

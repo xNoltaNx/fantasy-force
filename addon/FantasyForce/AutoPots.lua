@@ -557,6 +557,11 @@ function AP.pickOrder(slotKey)
   return "best"
 end
 function AP.swapOnCd(slotKey) return cfgOf(slotKey).swapOnCd ~= false end
+function AP.cycleCds(slotKey)
+  if slotKey == "mana" then return cfgOf(slotKey).cycle ~= false end
+  if slotKey == "heal" then return cfgOf(slotKey).cycle == true end
+  return false
+end
 function AP.stopCast(slotKey) return cfgOf(slotKey).stopCast == true end
 function AP.combatOnly(slotKey) return cfgOf(slotKey).combatOnly == true end
 function AP.useBg(slotKey) return cfgOf(slotKey).useBg ~= false end
@@ -1468,6 +1473,71 @@ local function bodyWith(plan, n1, n2, n3, short)
   return concat(out, "\n")
 end
 
+-- Count-aware alternating sequence across two item cooldown buckets (e.g. Ruby, Pot, Citrine, Pot, Jade, Pot...)
+-- so a single key alternates gems and potions live in combat via /castsequence without stalling on a spent stack.
+local function weaveSteps(p, s, maxSteps)
+  local function makePool(bucket)
+    local pool = {}
+    for _, st in ipairs(bucket.steps) do
+      if st.id then
+        pool[#pool + 1] = { step = st, rem = max(1, AP.itemCount(st.id)) }
+      end
+    end
+    return pool
+  end
+  local function takeNext(pool)
+    for _, entry in ipairs(pool) do
+      if entry.rem > 0 then
+        entry.rem = entry.rem - 1
+        return entry.step
+      end
+    end
+    return nil
+  end
+  local pPool, sPool = makePool(p), makePool(s)
+  local seq = {}
+  local limit = maxSteps or 10
+  while #seq < limit do
+    local a = takeNext(pPool)
+    if a then seq[#seq + 1] = a end
+    if #seq >= limit then break end
+    local b = takeNext(sPool)
+    if b then seq[#seq + 1] = b end
+    if not a and not b then break end
+  end
+  return seq
+end
+
+local function cycleBodyWith(plan, seq, nSeq, n2, n3)
+  local s, t = plan.secondary, plan.tertiary
+  local mod = AP.modifier(plan.slot.key)
+  local alt = thirdModifier(mod)
+  -- Blank #showtooltip lets WoW update icon, stack count, and cooldown live in combat as /castsequence steps.
+  local out = { "#showtooltip" }
+  if AP.combatOnly(plan.slot.key) then
+    out[#out + 1] = "/stopmacro [nocombat]"
+  end
+  if AP.stopCast(plan.slot.key) then
+    out[#out + 1] = "/stopcasting"
+  end
+  local function lines(bucket, n, conds)
+    for i = 1, bucket and n or 0 do out[#out + 1] = useLine(bucket.steps[i], conds) end
+  end
+  if t then
+    lines(t, n3, { "mod:" .. alt })
+    out[#out + 1] = "/stopmacro [mod:" .. alt .. "]"
+  end
+  local backup = mod == "none" and { "btn:2" } or { "mod:" .. mod, "btn:2" }
+  if s and n2 > 0 then
+    lines(s, n2, backup)
+    out[#out + 1] = mod == "none" and "/stopmacro [btn:2]" or ("/stopmacro [mod:" .. mod .. "][btn:2]")
+  end
+  local parts = {}
+  for i = 1, nSeq do parts[i] = nameOf(seq[i]) end
+  out[#out + 1] = "/castsequence reset=combat " .. concat(parts, ", ")
+  return concat(out, "\n")
+end
+
 -- The macro's text, at most 255 bytes: the whole plain chain, then as much of the others' as fits.
 function AP.body(slotKey, plan)
   plan = plan or AP.plan(slotKey)
@@ -1482,6 +1552,30 @@ function AP.body(slotKey, plan)
   end
   local function most(b) return b and (b.chain and #b.steps or 1) or 0 end
   local m1, m2, m3 = most(plan.primary), most(plan.secondary), most(plan.tertiary)
+  if AP.cycleCds(slotKey) and AP.swapOnCd(slotKey)
+    and plan.primary and plan.secondary
+    and CHAINS[plan.primary.key] and CHAINS[plan.secondary.key] then
+    local seq = weaveSteps(plan.primary, plan.secondary, 10)
+    if #seq >= 2 then
+      local nSeq, n2, n3 = #seq, min(1, m2), min(1, m3)
+      while nSeq > 2 and #cycleBodyWith(plan, seq, nSeq, n2, n3) > AP.LIMIT do nSeq = nSeq - 1 end
+      if #cycleBodyWith(plan, seq, nSeq, n2, n3) <= AP.LIMIT then
+        local floorSeq = min(#seq, 8)
+        while n2 < m2 do
+          if #cycleBodyWith(plan, seq, nSeq, n2 + 1, n3) <= AP.LIMIT then
+            n2 = n2 + 1
+          elseif nSeq > floorSeq and #cycleBodyWith(plan, seq, floorSeq, n2 + 1, n3) <= AP.LIMIT then
+            n2 = n2 + 1
+            while nSeq > floorSeq and #cycleBodyWith(plan, seq, nSeq, n2, n3) > AP.LIMIT do nSeq = nSeq - 1 end
+          else
+            break
+          end
+        end
+        while n3 < m3 and #cycleBodyWith(plan, seq, nSeq, n2, n3 + 1) <= AP.LIMIT do n3 = n3 + 1 end
+        return cycleBodyWith(plan, seq, nSeq, n2, n3)
+      end
+    end
+  end
   local function fits(a, b, c, short) return #bodyWith(plan, a, b, c, short) <= AP.LIMIT end
   local function pack(short)
     local a, b, c = m1, min(1, m2), min(1, m3)
@@ -1724,6 +1818,14 @@ end
 function AP.setSwapOnCd(slotKey, on)
   local c = cfgOf(slotKey, true)
   if on then c.swapOnCd = nil else c.swapOnCd = false end
+  changed()
+end
+
+function AP.setCycleCds(slotKey, on)
+  local c = cfgOf(slotKey, true)
+  local defOn = (slotKey == "mana")
+  local val = on and true or false
+  if val == defOn then c.cycle = nil else c.cycle = val end
   changed()
 end
 
@@ -2263,11 +2365,13 @@ local function makePanel()
 
   AP.swapCheck = ui.check(AP.card, 6, -85, "Swap on CD", function(on) AP.setSwapOnCd(AP.tab, on) end,
     "When the top cooldown group is cooling down, promote the next ready group to plain Press. Off: keep each group locked to its own key.")
+  AP.cycleCheck = ui.check(AP.card, 6, -85, "Cycle CDs", function(on) AP.setCycleCds(AP.tab, on) end,
+    "Alternates your cooldown groups live in combat via /castsequence (e.g. Mana Ruby -> Mana Potion -> Mana Citrine -> Mana Potion) so the button updates mid-fight without holding Shift.")
   AP.stopCastCheck = ui.check(AP.card, 6, -85, "Stop cast", function(on) AP.setStopCast(AP.tab, on) end,
     "Adds /stopcasting so pressing the macro cancels your current spell cast immediately.")
   AP.combatOnlyCheck = ui.check(AP.card, 6, -85, "Combat only", function(on) AP.setCombatOnly(AP.tab, on) end,
     "Adds /stopmacro [nocombat] so you can't accidentally burn a consumable out of combat.")
-  AP.useBgCheck = ui.check(AP.card, 6, -85, "Use BG items", function(on) AP.setUseBg(AP.tab, on) end,
+  AP.useBgCheck = ui.check(AP.card, 6, -85, "BG items", function(on) AP.setUseBg(AP.tab, on) end,
     "Use Battleground draughts/bandages automatically in their battleground. Off: save them and use regular items only.")
   AP.chainCheck = ui.check(AP.card, 6, -85, "Chain potions", function(on) AP.setChainBucket(AP.tab, on) end,
     "Fall through to the next ticked utility potion if your top stack runs out mid-combat. Off: use only the top utility potion.")
@@ -2282,7 +2386,7 @@ local function makePanel()
   AP.stealthEatCheck = ui.check(AP.card, 6, -85, "Stealth", function(on) AP.setStealthEat(on) end,
     "Rogue: eat and enter Stealth on the same press (/use food, then /cast [nocombat,nostealth] !Stealth). Eating doesn't trigger the GCD, and [nostealth] skips casting Stealth if you're already stealthed.")
   AP.optChecks = {
-    AP.swapCheck, AP.mouseoverCheck, AP.stopCastCheck, AP.combatOnlyCheck, AP.useBgCheck,
+    AP.swapCheck, AP.cycleCheck, AP.mouseoverCheck, AP.stopCastCheck, AP.combatOnlyCheck, AP.useBgCheck,
     AP.chainCheck, AP.ignoreBuffCheck, AP.preferConjCheck, AP.ignoreComboCheck, AP.stealthEatCheck,
   }
 
@@ -2436,11 +2540,13 @@ function AP.draw()
   AP.autoCheck:SetChecked(AP.autoDetect(slot.key))
 
   local isCombat = hasBackup
+  local isCycleTab = slot.key == "heal" or slot.key == "mana"
   local isBgTab = slot.key == "heal" or slot.key == "mana" or slot.key == "bandage"
   local isBag = slot.bagKind ~= nil
   local isUtil = slot.key == "utility"
   local visOpts = {
     { AP.swapCheck,        isCombat,              AP.swapOnCd(slot.key) },
+    { AP.cycleCheck,       isCycleTab,            AP.cycleCds(slot.key) },
     { AP.mouseoverCheck,   slot.targeted == true, AP.mouseover() },
     { AP.stopCastCheck,    not isBag,             AP.stopCast(slot.key) },
     { AP.combatOnlyCheck,  isCombat,              AP.combatOnly(slot.key) },
@@ -2453,7 +2559,7 @@ function AP.draw()
   }
   local shownCnt = 0
   for _, opt in ipairs(visOpts) do if opt[2] then shownCnt = shownCnt + 1 end end
-  local gap = shownCnt >= 4 and 9 or 12
+  local gap = shownCnt >= 5 and 6 or (shownCnt >= 4 and 9 or 12)
   local ox = 6
   for _, opt in ipairs(visOpts) do
     local cb, on, val, lbl = opt[1], opt[2], opt[3], opt[4]

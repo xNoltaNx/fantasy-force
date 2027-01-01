@@ -214,19 +214,39 @@ local function option(text, held) -- "[a][b] x; y": what's picked, or nil
     if ok or not any then return (groups:gsub("%s+$", "")) end
   end
 end
-local function press(text, held)
-  local used, tip = {}, nil
+local function press(text, held, seqStep)
+  local used, tip, seq, autoTip = {}, nil, nil, false
   for line in (text .. "\n"):gmatch("(.-)\n") do
     local verb, rest = line:match("^(%S+)%s*(.*)$")
-    if verb == "#showtooltip" then tip = option(rest, held)
+    if verb == "#showtooltip" then
+      if rest:match("^%s*$") then autoTip = true else tip = option(rest, held) end
     elseif verb == "/stopmacro" then if option(rest, held) then break end
     elseif verb == "/stopcasting" then -- cancels current cast before using
     elseif verb == "/use" or verb == "/cast" then
       local what = option(rest, held)
-      if what then used[#used + 1] = what end
+      if what then
+        used[#used + 1] = what
+        if autoTip and not tip then tip = what end
+      end
+    elseif verb == "/castsequence" then
+      local body = option(rest, held)
+      if body then
+        body = body:gsub("^reset=%S+%s+", "")
+        seq = {}
+        for part in (body .. ","):gmatch("([^,]*),") do
+          local s = part:gsub("^%s+", ""):gsub("%s+$", "")
+          if s ~= "" then seq[#seq + 1] = s end
+        end
+        local idx = ((seqStep or 1) - 1) % #seq + 1
+        local pick = seq[idx]
+        if pick then
+          used[#used + 1] = pick
+          if autoTip and not tip then tip = pick end
+        end
+      end
     else error("a line that isn't one of ours: " .. line) end
   end
-  return used, tip
+  return used, tip, seq
 end
 -- Which items really share a cooldown in Classic; everything else stands alone.
 local SHARED = {}
@@ -262,6 +282,16 @@ do
   check(M.cursorMacro and M.macros[M.cursorMacro].name == "FF Mana", "and picks it up")
   check(M.macros[M.cursorMacro].char, "as a character macro")
   local b = body(M, "FF Mana")
+  same(b:match("^[^\n]+"), "#showtooltip", "default Cycle CDs uses live blank #showtooltip")
+  check(b:find("/castsequence reset=combat item:8008, item:13444, item:8007, item:13444", 1, true), "default Cycle CDs weaves gems and potions")
+  same(joined(press(b, {}, 1)), "item:8008", "plain press 1: Mana Ruby")
+  same(joined(press(b, {}, 2)), "item:13444", "plain press 2: Major Mana Potion")
+  same(joined(press(b, { shift = true })), "item:13444", "Shift: the potion")
+  same(joined(press(b, { right = true })), "item:13444", "right-click: the potion")
+  neverTwice(b, "FF Mana, everything carried (Cycle CDs)")
+
+  AP.setCycleCds("mana", false)
+  b = body(M, "FF Mana")
   same(b:match("^[^\n]+"), "#showtooltip [mod:shift] item:13444; item:8008", "the tooltip line")
   same(joined(press(b, {})), "item:8008 item:8007 item:5513 item:5514 item:12662 item:20520", "plain press: gems, then runes")
   same(joined(press(b, { shift = true })), "item:13444", "Shift: the potion")
@@ -286,6 +316,8 @@ do
   same(joined(press(body(M2, "FF Mana"), {})), "item:8008 item:8007 item:12662 item:5513 item:5514 item:20520", "kept over /reload")
   AP = M2.ns.autoPots
   AP.resetSlot("mana")
+  same(AP.cycleCds("mana"), true, "reset restores Cycle CDs default ON for Mana")
+  AP.setCycleCds("mana", false)
   same(joined(press(body(M2, "FF Mana"), {})), "item:8008 item:8007 item:5513 item:5514 item:12662 item:20520", "reset")
 
   -- a switched-off item leaves the macro
@@ -486,6 +518,7 @@ do
   same(joined(press(body(C, "FF Mana"), { shift = true })), "item:13444 item:999001", "after the potions it shares a cooldown with")
   neverTwice(body(C, "FF Mana"), "FF Mana with a custom potion")
   while AP.entries("mana")[1].key ~= "item:999001" do check(AP.moveEntry("mana", "item:999001", -1), "moved up") end
+  AP.setCycleCds("mana", false)
   same(body(C, "FF Mana"), "#showtooltip [mod:shift] item:8008; item:999001\n/use [nomod:shift,nobtn:2] item:999001\n"
     .. "/use [nomod:shift,nobtn:2] item:13444\n/use [mod:shift][btn:2] item:8008", "first of all")
 
@@ -696,7 +729,10 @@ do
   check(backup.keys:GetText():find("Shift", 1, true), "on Shift")
   check(backup.state:GetText():find("x5", 1, true), "with its count: " .. backup.state:GetText())
   check(not shown(AP.cells[3]), "no third bucket, no third preview")
-  check(AP.macroText:GetText():find("/use [nomod:shift,nobtn:2] item:8008", 1, true), "the macro's text")
+  check(AP.macroText:GetText():find("/castsequence reset=combat item:8008, item:13444", 1, true), "the macro's text (Cycle CDs)")
+  FakeGame.click(U, AP.cycleCheck)
+  check(AP.macroText:GetText():find("/use [nomod:shift,nobtn:2] item:8008", 1, true), "unticking Cycle CDs returns classic /use chain")
+  FakeGame.click(U, AP.cycleCheck)
   same(AP.counter:GetText(), #AP.body("mana") .. " / 255", "its bytes")
 
   local function rowOf(name) for _, w in ipairs(AP.rows) do if shown(w) and w.entry.name == name then return w end end end
@@ -929,6 +965,11 @@ do
     setBags(U, 8008, 8007, { 13444, 5 })
     U.itemCooldowns = {}
     AP.setModifier("mana", "none")
+    local rCycle = body(U, "FF Mana")
+    same(joined(press(rCycle, { shift = true }, 1)), "item:8008", "R-Click Cycle CDs: Shift+key stays on primary sequence")
+    same(joined(press(rCycle, { right = true })), "item:13444", "R-Click Cycle CDs: right-click forces potion")
+    neverTwice(rCycle, "FF Mana, R-Click Cycle CDs")
+    AP.setCycleCds("mana", false)
     local rBody = body(U, "FF Mana")
     same(rBody:match("^[^\n]+"), "#showtooltip item:8008", "R-Click mode tooltip has no mod condition")
     same(joined(press(rBody, {})), "item:8008 item:8007", "R-Click mode plain press uses gems")
@@ -953,6 +994,8 @@ do
     neverTwice(hNone, "FF Heal 3-bucket, R-Click mode")
     AP.resetSlot("heal")
     AP.resetSlot("mana")
+  same(AP.cycleCds("mana"), true, "reset restores Cycle CDs default ON for Mana")
+  AP.setCycleCds("mana", false)
 
     -- 6. Auto-avoid Shift collision when FF Mana sits on a Shift+key action bar slot, and warn if Shift forced
     setBags(U, 8008, 8007, { 13444, 5 })
@@ -980,6 +1023,8 @@ do
     U.env.GetActionInfo = origActionInfo
     U.env.GetBindingKey = origBindingKey
     AP.resetSlot("mana")
+  same(AP.cycleCds("mana"), true, "reset restores Cycle CDs default ON for Mana")
+  AP.setCycleCds("mana", false)
     U.fire("UPDATE_BINDINGS")
     run(0.5)
 
@@ -1180,7 +1225,7 @@ do
   setBags(O, 8008, 5514, { 12662, 3 }, { 13444, 5 }, { 2455, 4 }, { 17351, 5 })
   AP.putOnBar("mana")
   cool(O, 120, 8008, 5514, 12662)
-  same(joined(press(body(O, "FF Mana"), {})), "item:13444 item:2455", "Swap on CD ON flips FF Mana to potion when gems cool down")
+  same(press(body(O, "FF Mana"), {})[1], "item:13444", "Swap on CD ON flips FF Mana to potion when gems cool down")
   AP.setSwapOnCd("mana", false)
   same(joined(press(body(O, "FF Mana"), {})), "item:8008 item:5514 item:12662", "Swap on CD OFF keeps plain press locked on gems even during CD")
   same(joined(press(body(O, "FF Mana"), { shift = true })), "item:13444 item:2455", "Shift still reaches potions when Swap on CD is OFF")
@@ -1267,6 +1312,8 @@ do
   O.env.GetItemCooldown = function() return SECRET, SECRET, SECRET end
   O.env.C_Container.GetContainerItemCooldown = function() return SECRET, SECRET, SECRET end
   AP.resetSlot("mana")
+  same(AP.cycleCds("mana"), true, "reset restores Cycle CDs default ON for Mana")
+  AP.setCycleCds("mana", false)
   setBags(O, 8008, 8007, { 13444, 5 })
   run(1)
   -- Drop arrives right before non-secret unknown spellID (e.g. Forever custom gem spell 987654)
@@ -1681,5 +1728,88 @@ do
     same(press(body(G, "FF Mana"), {})[1], "item:13444", "9g: using Mana Ruby in combat flips to Major Mana Potion once combat ends")
 
     check(#FakeGame.tainted(G) == 0 and #G.blocked == 0, "no taint and nothing blocked in multi-gem suite")
+  end
+
+  -- 10. Cycle CDs (/castsequence reset=combat): live in-combat gem <-> potion alternation & 5-checkbox card geometry
+  do
+    local CDB = { rpVoice = { voice = "grim" }, rpIcon = true, rpRest = 0 }
+    local W = mk("Nolta", "MAGE", { charDB = CDB, known = { Evocation = true },
+      bags = bag(8008, 8007, 5513, { 13444, 18 }, 12662, { 20520, 12 }) })
+    local WAP = W.ns.autoPots
+    WAP.putOnBar("mana")
+    WAP.putOnBar("heal")
+    same(WAP.cycleCds("mana"), true, "Cycle CDs defaults ON for Mana")
+    same(WAP.cycleCds("heal"), false, "Cycle CDs defaults OFF for Heal")
+
+    -- 10a. Full Mage bags weave Ruby -> Pot -> Citrine -> Pot -> Jade -> Pot -> Demonic -> Pot -> Dark -> Pot <= 255 bytes
+    local mb = body(W, "FF Mana")
+    check(#mb <= 255, "Cycle CDs Mana macro fits within 255 bytes (" .. #mb .. ")")
+    check(mb:find("/castsequence reset=combat ", 1, true), "uses /castsequence reset=combat")
+    local _, _, seq = press(mb, {}, 1)
+    same(joined(seq), "item:8008 item:13444 item:8007 item:13444 item:5513 item:13444 item:12662 item:13444 item:20520 item:13444",
+      "exact alternating weave across all gems, runes, and potions")
+    for idx, want in ipairs({ "item:8008", "item:13444", "item:8007", "item:13444", "item:5513", "item:13444" }) do
+      local u, tip = press(mb, {}, idx)
+      same(u[1], want, "in-combat press " .. idx .. " uses " .. want)
+      same(tip, want, "in-combat press " .. idx .. " live #showtooltip shows " .. want)
+    end
+    neverTwice(mb, "Cycle CDs full Mage bags")
+
+    -- 10b. Count-aware potion exhaustion: 1x Major + 5x Superior advances cleanly from 13444 to 13443 and fills trailing potions!
+    setBags(W, 8008, 8007, 5513, { 13444, 1 }, { 13443, 5 })
+    local _, _, seqCount = press(body(W, "FF Mana"), {}, 1)
+    same(joined(seqCount), "item:8008 item:13444 item:8007 item:13443 item:5513 item:13443 item:13443 item:13443 item:13443",
+      "count-aware weave never repeats a spent 1-stack potion and never wraps to a spent gem")
+
+    -- 10c. Gems on CD out of combat -> sequence starts on Major Mana Potion first!
+    cool(W, 120, 8008, 8007, 5513)
+    local _, _, seqCd = press(body(W, "FF Mana"), {}, 1)
+    same(seqCd[1] .. " " .. seqCd[2] .. " " .. seqCd[3], "item:13444 item:8008 item:13443",
+      "when gems are on CD, sequence opens on ready potion then alternates")
+    W.itemCooldowns = {}
+
+    -- 10d. With Evocation (3rd bucket) enabled, Alt casts Evocation while plain still cycles gems & potions
+    WAP.setEnabled("mana", "spell:Evocation", true)
+    local mbAlt = body(W, "FF Mana")
+    check(#mbAlt <= 255, "Cycle CDs + Evocation fits within 255 bytes (" .. #mbAlt .. ")")
+    same(press(mbAlt, { alt = true })[1], "Evocation", "Alt still casts Evocation")
+    same(press(mbAlt, { shift = true })[1], "item:13444", "Shift still forces Major Mana Potion")
+    neverTwice(mbAlt, "Cycle CDs with 3rd bucket Evocation")
+
+    -- 10e. Swap on CD OFF disables Cycle CDs; Heal can opt into Cycle CDs; persistence across /reload
+    WAP.setSwapOnCd("mana", false)
+    check(not body(W, "FF Mana"):find("/castsequence", 1, true), "Swap on CD OFF disables /castsequence")
+    WAP.setSwapOnCd("mana", true)
+    setBags(W, 19013, { 13446, 5 })
+    check(not body(W, "FF Heal"):find("/castsequence", 1, true), "Heal defaults to /use chain")
+    WAP.setCycleCds("heal", true)
+    local _, _, hSeq = press(body(W, "FF Heal"), {}, 1)
+    same(joined(hSeq), "item:19013 item:13446 item:13446 item:13446 item:13446 item:13446",
+      "Heal with Cycle CDs ON weaves Healthstone -> remaining Major Healing Potions")
+
+    -- 10f. Panel card 5-checkbox geometry (Mana & Heal): zero overlap and inside AP.card bounds!
+    WAP.openPanel()
+    for _, tab in ipairs({ "mana", "heal" }) do
+      FakeGame.click(W, WAP.tabs[tab])
+      check(shown(WAP.cycleCheck), tab .. " tab shows Cycle CDs checkbox")
+      local parts = {}
+      for _, b in ipairs(WAP.optChecks or {}) do
+        if b and shown(b) then
+          within(W, b, WAP.card, tab .. " option checkbox in card")
+          parts[#parts + 1] = b
+          if b.label then
+            within(W, b.label, WAP.card, tab .. " option label in card")
+            parts[#parts + 1] = b.label
+          end
+        end
+      end
+      for i = 1, #parts do
+        for j = i + 1, #parts do
+          apart(W, parts[i], parts[j], tab .. " option parts " .. i .. " and " .. j)
+        end
+      end
+    end
+    WAP.closePanel()
+    check(#FakeGame.tainted(W) == 0 and #W.blocked == 0, "zero taint/blocked in Cycle CDs suite")
   end
 end

@@ -49,6 +49,8 @@ local ITEMS = {
     lines = { "Equip: Increases damage done to Undead by magical spells and effects by up to 48." } },
   [91005] = { name = "Embercore Talisman", quality = 4, ilvl = 68, slot = T2, equip = "INVTYPE_TRINKET",
     lines = { "Equip: While in Volcanic areas, increases Fire and Spell damage by 45." } },
+  [91006] = { name = "Verdant Forest Charm", quality = 4, ilvl = 66, slot = T2, equip = "INVTYPE_TRINKET",
+    lines = { "Equip: While in Forest and Grassland areas, increases Spell damage by 42." } },
   [93001] = { name = "Drakefang Talisman", quality = 4, ilvl = 66, slot = T2, equip = "INVTYPE_TRINKET",
     lines = { "Equip: Increases Attack Power by 60 when fighting Dragonkin." } },
 }
@@ -72,6 +74,7 @@ local function mk(extra)
       [0] = {
         { id = 19812, count = 1 },
         { id = 91005, count = 1 },
+        { id = 91006, count = 1 },
         { id = 93001, count = 1 },
         false,
       },
@@ -321,4 +324,48 @@ do
 
   check(#FakeGame.tainted(c) == 0, "ZERO taint in flight checks")
   check(#c.blocked == 0, "ZERO blocked calls in flight checks")
+end
+
+-- ============================================================ 5. Hyjal Forest zone + never restore another region rule item as base --
+do
+  local c = mk({ zone = "Orgrimmar" })
+  local RG = c.ns.regionGear
+  RG.addRule({ itemID = 19812, creatures = { undead = true }, slotMode = "auto" })
+  RG.addRule({ itemID = 91006, biomes = { forest = true }, slotMode = "auto" })
+  run(0.5)
+
+  -- 5a. Entering "Hyjal" (WoW Forever real zone text) matches Forest + Mountain biomes and equips Forest trinket
+  c.zone = "Hyjal"
+  c.fire("ZONE_CHANGED_NEW_AREA")
+  run(0.3)
+  local loc = RG.currentLocation()
+  check(loc.biomes.forest == true and loc.biomes.mountain == true, "Hyjal maps to forest and mountain biomes")
+  check(c.wears(T2) == 91006, "entering Hyjal equips Forest trinket 91006, got " .. tostring(c.wears(T2)))
+
+  -- 5b. Even if d.swap[T2].hadId was polluted with Rune of the Dawn (19812, an enabled Undead rule item),
+  -- reverting out of Forest self-heals via the active combat set (Raid -> 2004) instead of restoring Rune of the Dawn!
+  RG.db().swap[T2].hadId = 19812
+  RG.db().swap[T2].hadSig = "19812:0"
+  RG.db().swap[T2].hadName = "Rune of the Dawn"
+  c.zone = "Orgrimmar"
+  c.fire("ZONE_CHANGED_NEW_AREA")
+  run(0.3)
+  check(c.wears(T2) == 2004, "revert self-heals to combat set base trinket 2004 instead of Rune of the Dawn, got " .. tostring(c.wears(T2)))
+
+  -- 5c. If Rune of the Dawn (19812) is worn in T2 without an active swap record when entering Hyjal (Forest),
+  -- recording the new swap resolves hadId to combat set base trinket 2004 (not 19812), so leaving restores 2004!
+  c.env.EquipItemByName(19812, T2)
+  check(c.wears(T2) == 19812, "setup: stale Rune of the Dawn worn in T2")
+  RG.db().swap = {}
+  c.zone = "Hyjal"
+  c.fire("ZONE_CHANGED_NEW_AREA")
+  run(0.3)
+  check(c.wears(T2) == 91006, "Hyjal equips Forest trinket 91006 over stale Rune of the Dawn")
+  check(RG.db().swap[T2] and RG.db().swap[T2].hadId == 2004, "recorded hadId resolved to combat set base 2004, got " .. tostring(RG.db().swap[T2] and RG.db().swap[T2].hadId))
+  c.zone = "Orgrimmar"
+  c.fire("ZONE_CHANGED_NEW_AREA")
+  run(0.3)
+  check(c.wears(T2) == 2004, "leaving Hyjal restores base trinket 2004 cleanly")
+
+  check(#FakeGame.tainted(c) == 0 and #c.blocked == 0, "ZERO taint/blocked in Hyjal & base-resolve checks")
 end
