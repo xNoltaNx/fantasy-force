@@ -2089,7 +2089,7 @@ function FakeGame.newClient(o)
     end
     client.characterToggles[#client.characterToggles + 1] = tab
   end
-  env.GetMoney = function() return o.money or 5000000 end
+  env.GetMoney = function() return client.money ~= nil and client.money or (o.money or 5000000) end
   -- The bags and the bank's tabs: opts.bags[bag] = { { id, count } or false } (a slot each; opts.bagSizes[bag] for
   -- more slots than listed), opts.bankBags = the bank's tabs (bag ids, as C_Bank.FetchPurchasedBankTabIDs gives
   -- them; reached only while the bank is open: client.openBank() / closeBank()), opts.bagFamilies[bag] = what a
@@ -4721,6 +4721,30 @@ function FakeGame.newClient(o)
   end
   env.GetTargetTradeMoney = function() return client.trade.open and (client.trade.targetMoney or 0) or 0 end
   env.GetPlayerTradeMoney = function() return client.trade.open and (client.trade.playerMoney or 0) or 0 end
+  env.SetTradeMoney = function(copper)
+    if not client.trade.open then return end
+    local c = math.max(0, math.floor(tonumber(copper) or 0))
+    local have = env.GetMoney()
+    if c > have then c = have end
+    client.trade.playerMoney = c
+    client.tradeMoneyCalls = (client.tradeMoneyCalls or 0) + 1
+    if client.drawTrade then client.drawTrade() end
+    client.fire("TRADE_MONEY_CHANGED")
+  end
+  env.InitiateTrade = function(unit)
+    if client.combat then
+      client.blocked = client.blocked or {}
+      client.blocked[#client.blocked + 1] = "InitiateTrade in combat"
+      client.fire("ADDON_ACTION_BLOCKED", "FantasyForce", "InitiateTrade()")
+      return
+    end
+    if type(unit) ~= "string" or not env.UnitExists(unit) then return end
+    local who = env.UnitName(unit)
+    if not who or who == "" then return end
+    local _, cls = env.UnitClass(unit)
+    client.initiatedTrade = { unit = unit, partner = who }
+    client.openTrade(who, { class = cls })
+  end
   env.ClickTradeButton = function(slot)
     if not client.trade.open then return end
     slot = tonumber(slot)
@@ -4909,6 +4933,11 @@ function FakeGame.newClient(o)
         bslot.count = (bslot.count or 0) - (e.count or 0)
         if bslot.count <= 0 then o.bags[e.bag][e.slot] = false end
       end
+    end
+    -- Adjust carried money on completed trade
+    local pm, tm = tonumber(client.trade.playerMoney) or 0, tonumber(client.trade.targetMoney) or 0
+    if pm > 0 or tm > 0 then
+      client.money = math.max(0, env.GetMoney() - pm + tm)
     end
     clearTradeLocks()
     if infoFirst then

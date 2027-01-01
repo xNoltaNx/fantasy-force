@@ -1447,6 +1447,49 @@ export const SCENES = {
   // Hearthstone (every class's): the T pie with Hearthstone hovered & tooltip; Wheel spells with Hearthstone's tick
   'rp-hearthstone': ['/ff bank', HS_PIE, 'P.rpCrop'],
   'rp-spells-hearthstone': ['/ff options', SPELLS_HS, 'P.rpCrop'],
+  // Game Tally Still 1: Full /ff ledger showing Deathroll + Liar's Dice Game Tab + Pay/Undo/Open Trade footer
+  'game-tally-ledger': ['/ff bank', `
+    panel.frame:Hide()
+    local L = client.ns.tradeLedger
+    L.recordGame("Thrallbro", -100000, { game = "deathroll", stake = 100000, won = false, note = "Deathroll (10g)", class = "WARRIOR" })
+    L.recordGame("Thrallbro", 50000, { game = "deathroll", stake = 50000, won = true, note = "Deathroll (5g)", class = "WARRIOR" })
+    L.recordGame("Thrallbro", -100000, { game = "liarsdice", stake = 100000, won = false, note = "Liar's Dice (10g buy-in)", class = "WARRIOR" })
+    L.recordGame("Morwen Hollowmere", 100000, { game = "liarsdice", stake = 100000, won = true, note = "Liar's Dice (10g buy-in)", class = "PRIEST" })
+    local tr = L.findOpen("Thrallbro")
+    if tr and tr.games then
+      if tr.games[1] then tr.games[1].at = now - 900 end
+      if tr.games[2] then tr.games[2].at = now - 480 end
+      if tr.games[3] then tr.games[3].at = now - 120 end
+    end
+    L.openFor("Thrallbro")
+  `, ['client.ns.tradeLedger.window.frame', 'client.ns.tradeLedger.window.crestWrap', 'client.ns.tradeLedger.window.signWrap', 'client.ns.tradeLedger.window.dangleWrap']],
+  // Game Tally Still 2: Live Trade Drawer beside TradeFrame paying a 15g tavern game tab
+  'game-tally-drawer': ['/ff bank', `
+    panel.frame:Hide()
+    local L = client.ns.tradeLedger
+    L.recordGame("Thrallbro", -100000, { game = "deathroll", stake = 100000, won = false, note = "Deathroll (10g)", class = "WARRIOR" })
+    L.recordGame("Thrallbro", -50000, { game = "liarsdice", stake = 50000, won = false, note = "Liar's Dice (5g buy-in)", class = "WARRIOR" })
+    client.openTrade("Thrallbro", { class = "WARRIOR" })
+    L.putGoldInTrade(nil, "Thrallbro")
+  `, ['client.env.TradeFrame', 'client.ns.tradeLedger.drawer.frame', 'client.ns.tradeLedger.drawer.crestWrap']],
+  // Game Tally Still 3: Deathroll & Liar's Dice tables showing live Tab -15g header pill
+  'game-tally-tables': ['/ff bank', `
+    panel.frame:Hide()
+    local L = client.ns.tradeLedger
+    L.recordGame("Thrallbro", -150000, { game = "deathroll", stake = 150000, won = false, note = "Deathroll (15g)", class = "WARRIOR" })
+    client.ns.rpDeathrollUI.open()
+    client.ns.rpLiarsDiceUI.open()
+    if client.ns.rpDeathrollUI.frame then
+      client.ns.rpDeathrollUI.frame:SetAlpha(1)
+      client.ns.rpDeathrollUI.frame:ClearAllPoints()
+      client.ns.rpDeathrollUI.frame:SetPoint("LEFT", client.env.UIParent, "LEFT", 60, -20)
+    end
+    if client.ns.rpLiarsDiceUI.frame then
+      client.ns.rpLiarsDiceUI.frame:SetAlpha(1)
+      client.ns.rpLiarsDiceUI.frame:ClearAllPoints()
+      client.ns.rpLiarsDiceUI.frame:SetPoint("LEFT", client.ns.rpDeathrollUI.frame, "RIGHT", 60, 0)
+    end
+  `, ['client.ns.rpDeathrollUI.frame', 'client.ns.rpDeathrollUI.crestWrap', 'client.ns.rpDeathrollUI.topSignWrap', 'client.ns.rpLiarsDiceUI.frame']],
   // Trade Ledger Still 1: Live Trade Drawer beside TradeFrame while trading a customer with open enchanting mats
   'trade-ledger-drawer': ['/ff bank', `
     panel.frame:Hide()

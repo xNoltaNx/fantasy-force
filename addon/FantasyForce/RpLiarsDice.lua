@@ -405,6 +405,33 @@ local function closeRound(tbl, r, before, opener, t)
   local me = tbl == LD.game and LD.mySeat(tbl) or nil
   if me and tbl.champion then
     record(tbl, tbl.champion == me)
+    if not tbl.ledgerRecorded then
+      local buyIn = tonumber(tbl.buyIn) or 0
+      if buyIn > 0 and ns.tradeLedger and type(ns.tradeLedger.recordGame) == "function" then
+        tbl.ledgerRecorded = true
+        local champ = tbl.seats[tbl.champion]
+        local note = "Liar's Dice (" .. DR.money(buyIn) .. " buy-in)"
+        if tbl.champion == me then
+          for i, s in ipairs(tbl.seats) do
+            if i ~= me and not s.isBot and (s.full or s.name) then
+              ns.tradeLedger.recordGame(s.full or s.name, buyIn, {
+                game = "liarsdice",
+                stake = buyIn,
+                won = true,
+                note = note,
+              })
+            end
+          end
+        elseif champ and not champ.isBot and (champ.full or champ.name) then
+          ns.tradeLedger.recordGame(champ.full or champ.name, -buyIn, {
+            game = "liarsdice",
+            stake = buyIn,
+            won = false,
+            note = note,
+          })
+        end
+      end
+    end
   elseif me and tbl.seats[me].dice == 0 then
     record(tbl, false)
   end
@@ -471,7 +498,7 @@ function ON.START(tbl, from, p, t)
   if not (round and first and dice and #dice == #tbl.seats) then return false end
   if tbl.state == "lobby" then
     if round ~= 1 or #tbl.seats < 2 or not DR.sameName(from, tbl.host) then return false end
-    tbl.potSeats, tbl.recorded, tbl.suddenDeath, tbl.champion = #tbl.seats, nil, nil, nil
+    tbl.potSeats, tbl.recorded, tbl.ledgerRecorded, tbl.suddenDeath, tbl.champion = #tbl.seats, nil, nil, nil, nil
     for _, s in ipairs(tbl.seats) do s.dice = LD.START_DICE end
     beginRound(tbl, 1, 1, t)
     return true
@@ -791,7 +818,7 @@ local function onHost(from, p, dist, raw, t)
     tbl.late, tbl.potSeats = true, #seats
   else
     tbl.state, tbl.round, tbl.potSeats, tbl.champion, tbl.result, tbl.bid, tbl.call = "lobby", 0, nil, nil, nil, nil, nil
-    tbl.later, tbl.suddenDeath, tbl.recorded = nil, nil, nil
+    tbl.later, tbl.suddenDeath, tbl.recorded, tbl.ledgerRecorded = nil, nil, nil, nil
   end
   local me = LD.mySeat(tbl)
   if tbl == LD.game and not me then
@@ -954,7 +981,7 @@ function LD.again(now)
     end
   end
   tbl.state, tbl.round, tbl.first, tbl.updatedAt, tbl.private = "lobby", 0, nil, clockOr(now), nil
-  tbl.result, tbl.champion, tbl.bid, tbl.call, tbl.later, tbl.suddenDeath, tbl.recorded, tbl.potSeats = nil, nil, nil, nil, nil, nil, nil, nil
+  tbl.result, tbl.champion, tbl.bid, tbl.call, tbl.later, tbl.suddenDeath, tbl.recorded, tbl.ledgerRecorded, tbl.potSeats = nil, nil, nil, nil, nil, nil, nil, nil, nil
   announce(tbl)
   LD.notify("table", { table = tbl })
   return true

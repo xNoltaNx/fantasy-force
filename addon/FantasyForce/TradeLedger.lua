@@ -18,6 +18,7 @@ local L = {}
 ns.tradeLedger = L
 
 L.ICON = "Interface\\Icons\\Trade_Engraving"
+L.COIN_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 L.BG_TEX = "Interface\\AddOns\\FantasyForce\\Media\\LedgerBg"
 L.CREST_TEX = "Interface\\AddOns\\FantasyForce\\Media\\LedgerCrest"
 L.SIGN_TEX = "Interface\\AddOns\\FantasyForce\\Media\\LedgerTopSign"
@@ -26,7 +27,15 @@ L.DRAWER_BG_TEX = "Interface\\AddOns\\FantasyForce\\Media\\LedgerDrawerBg"
 L.ENCHANT_SLOT = 7
 L.MAX_HISTORY = 50
 L.MAX_TRADES_PER_RECORD = 20
+L.MAX_GAMES_PER_RECORD = 30
 L.SAY_FOR = 4
+L._listeners = {}
+
+function L.onChange(fn)
+  if type(fn) == "function" then
+    L._listeners[#L._listeners + 1] = fn
+  end
+end
 
 local CHIP_ACTIVE = { fill = { 0.36, 0.11, 0.07, 0.98 }, edge = { 0.92, 0.74, 0.32, 1 }, text = { 1.00, 0.92, 0.52 } }
 local CHIP_IDLE = { fill = { 0.10, 0.07, 0.045, 0.96 }, edge = { 0.54, 0.40, 0.21, 0.95 }, text = { 0.90, 0.84, 0.72 } }
@@ -42,6 +51,7 @@ local STYLE = {
   goldBar = { 0.94, 0.75, 0.30, 1 },
   crimsonBar = { 0.86, 0.22, 0.16, 1 },
   railMat = { 0.88, 0.68, 0.26, 0.78 },
+  railGame = { 0.96, 0.76, 0.26, 0.84 },
   railEnch = { 0.70, 0.52, 0.92, 0.75 },
   railDone = { 0.38, 0.72, 0.48, 0.70 },
   railLog = { 0.66, 0.52, 0.30, 0.62 },
@@ -556,10 +566,98 @@ function L.sortedItems(rec)
   return held, done
 end
 
+function L.gameBalance(rec)
+  if type(rec) ~= "table" then return 0 end
+  return floor(safeNum(rec.gameBalance, 0))
+end
+
+local function gameCountSummary(rec)
+  local games = type(rec) == "table" and type(rec.games) == "table" and rec.games or {}
+  local dr, ld = 0, 0
+  for _, g in ipairs(games) do
+    if type(g) == "table" then
+      if g.game == "liarsdice" then ld = ld + 1 else dr = dr + 1 end
+    end
+  end
+  local parts = {}
+  if dr > 0 then parts[#parts + 1] = dr .. " Deathroll" end
+  if ld > 0 then parts[#parts + 1] = ld .. " Liar's Dice" end
+  return table.concat(parts, ", ")
+end
+
+local function resolvePartnerClass(partner)
+  local want = cleanPartner(partner):lower()
+  if want == "" then return nil end
+  local units = { "target", "mouseover", "party1", "party2", "party3", "party4" }
+  for i = 1, 40 do units[#units + 1] = "raid" .. i end
+  for _, u in ipairs(units) do
+    if try(UnitExists, u) == true then
+      local nm = cleanPartner(try(UnitName, u)):lower()
+      if nm == want then
+        local _, cls = try(UnitClass, u)
+        local sc = safeStr(cls)
+        if sc ~= "" then return sc end
+      end
+    end
+  end
+  if x.roster then
+    local list = try(x.roster)
+    if type(list) == "table" then
+      for _, m in ipairs(list) do
+        if type(m) == "table" and cleanPartner(m.name):lower() == want then
+          local sc = safeStr(m.class)
+          if sc ~= "" then return sc end
+        end
+      end
+    end
+  end
+  return nil
+end
+
+function L.gameSummary(focusPartner)
+  local owedByMe, owedToMe, debtors = 0, 0, 0
+  local focus = cleanPartner(focusPartner)
+  local focusLow = focus:lower()
+  local focusBal = 0
+  local topPartner = nil
+  local open = L.db().open
+  for _, rec in ipairs(open) do
+    if type(rec) == "table" then
+      local bal = L.gameBalance(rec)
+      local p = cleanPartner(rec.partner)
+      if p ~= "" then
+        if bal < 0 then
+          owedByMe = owedByMe + (-bal)
+          debtors = debtors + 1
+          if not topPartner then topPartner = p end
+        elseif bal > 0 then
+          owedToMe = owedToMe + bal
+          debtors = debtors + 1
+          if not topPartner then topPartner = p end
+        end
+        if focusLow ~= "" and p:lower() == focusLow then
+          focusBal = bal
+        end
+      end
+    end
+  end
+  return {
+    owedByMe = owedByMe,
+    owedToMe = owedToMe,
+    net = owedToMe - owedByMe,
+    debtors = debtors,
+    focusPartner = focus,
+    focusBalance = focusBal,
+    topPartner = topPartner,
+  }
+end
+
 -- Concise single-line net-item preview for a record (shared by customer list rows and L.summaryLines).
 local function partnerItemPreview(rec, maxItems)
   if type(rec) ~= "table" then return "" end
   local held = L.sortedItems(rec)
+  local gameBal = L.gameBalance(rec)
+  local games = type(rec.games) == "table" and rec.games or {}
   local limit = maxItems or 3
   local parts = {}
   if #held > 0 then
@@ -576,7 +674,20 @@ local function partnerItemPreview(rec, maxItems)
     if #held > shown then
       text = text .. " +" .. (#held - shown)
     end
+    if gameBal ~= 0 then
+      text = text .. " | Tab " .. formatMoney(gameBal, true)
+    end
     return text
+  end
+  if gameBal ~= 0 or #games > 0 then
+    local gs = gameCountSummary(rec)
+    if gameBal < 0 then
+      parts[#parts + 1] = "You owe " .. coinPlain(-gameBal) .. (gs ~= "" and (" (" .. gs .. ")") or "")
+    elseif gameBal > 0 then
+      parts[#parts + 1] = "Owes you " .. coinPlain(gameBal) .. (gs ~= "" and (" (" .. gs .. ")") or "")
+    else
+      parts[#parts + 1] = "Tab even" .. (gs ~= "" and (" (" .. gs .. ")") or "")
+    end
   end
   local ench = type(rec.enchants) == "table" and rec.enchants or {}
   if #ench > 0 then
@@ -590,7 +701,7 @@ local function partnerItemPreview(rec, maxItems)
     end
   end
   local netGold = safeNum(rec.moneyIn, 0) - safeNum(rec.moneyOut, 0)
-  if netGold ~= 0 then
+  if netGold ~= 0 and gameBal == 0 and #games == 0 then
     parts[#parts + 1] = "Net " .. formatMoney(netGold, true)
   end
   if #parts > 0 then return table.concat(parts, " · ") end
@@ -618,10 +729,14 @@ function L.summaryLines(maxPartners)
 
   local openCount = #valid
   local totalItems = 0
+  local totalGameOwedByMe, totalGameOwedToMe = 0, 0
   local lines = {}
   for i, rec in ipairs(valid) do
     local owedCount, owedKinds = L.heldStats(rec)
+    local gameBal = L.gameBalance(rec)
     totalItems = totalItems + owedCount
+    if gameBal < 0 then totalGameOwedByMe = totalGameOwedByMe + (-gameBal)
+    elseif gameBal > 0 then totalGameOwedToMe = totalGameOwedToMe + gameBal end
     if i <= limit then
       local cls = safeStr(rec.class)
       local netMoney = floor(safeNum(rec.moneyIn, 0)) - floor(safeNum(rec.moneyOut, 0))
@@ -631,6 +746,7 @@ function L.summaryLines(maxPartners)
         class = cls ~= "" and cls or nil,
         owedCount = owedCount,
         owedKinds = owedKinds,
+        gameBalance = gameBal,
         summary = partnerItemPreview(rec, 4),
         money = netMoney,
         enchants = enchCount,
@@ -648,6 +764,8 @@ function L.summaryLines(maxPartners)
   return {
     openCount = openCount,
     totalItems = totalItems,
+    totalGameOwedByMe = totalGameOwedByMe,
+    totalGameOwedToMe = totalGameOwedToMe,
     overflow = overflow,
     lines = lines,
   }
@@ -799,6 +917,8 @@ local function mergeItem(rec, entry, field)
   cur[field] = floor(safeNum(cur[field], 0)) + math.max(1, floor(safeNum(entry.count, 1)))
 end
 
+local sayStatus
+
 function L.commitTrade(snap)
   if type(snap) ~= "table" then return false end
   local partner = cleanPartner(snap.partner)
@@ -823,6 +943,8 @@ function L.commitTrade(snap)
       items = {},
       moneyIn = 0,
       moneyOut = 0,
+      gameBalance = 0,
+      games = {},
       enchants = {},
       trades = {},
     }
@@ -835,8 +957,19 @@ function L.commitTrade(snap)
 
   for _, e in ipairs(snap.received or {}) do mergeItem(rec, e, "received") end
   for _, e in ipairs(snap.given or {}) do mergeItem(rec, e, "returned") end
-  rec.moneyIn = safeNum(rec.moneyIn, 0) + safeNum(snap.moneyIn, 0)
-  rec.moneyOut = safeNum(rec.moneyOut, 0) + safeNum(snap.moneyOut, 0)
+  local prevGameBal = L.gameBalance(rec)
+  local gamePaid, gameCollected = 0, 0
+  local mIn = safeNum(snap.moneyIn, 0)
+  local mOut = safeNum(snap.moneyOut, 0)
+  if prevGameBal < 0 and mOut > 0 then
+    gamePaid = math.min(mOut, -prevGameBal)
+    rec.gameBalance = prevGameBal + gamePaid
+  elseif prevGameBal > 0 and mIn > 0 then
+    gameCollected = math.min(mIn, prevGameBal)
+    rec.gameBalance = prevGameBal - gameCollected
+  end
+  rec.moneyIn = safeNum(rec.moneyIn, 0) + mIn
+  rec.moneyOut = safeNum(rec.moneyOut, 0) + mOut
   if hasEnch then
     rec.enchants = rec.enchants or {}
     rec.enchants[#rec.enchants + 1] = {
@@ -854,6 +987,8 @@ function L.commitTrade(snap)
     given = snap.given or {},
     moneyIn = safeNum(snap.moneyIn, 0),
     moneyOut = safeNum(snap.moneyOut, 0),
+    gamePaid = gamePaid > 0 and gamePaid or nil,
+    gameCollected = gameCollected > 0 and gameCollected or nil,
     enchantTarget = hasEnch and snap.enchantTarget or nil,
   }
   while #rec.trades > L.MAX_TRADES_PER_RECORD do
@@ -869,13 +1004,109 @@ function L.commitTrade(snap)
     if safeNum(it.received, 0) > 0 then hadReceived = true end
     if L.remaining(it) > 0 then anyRemaining = true end
   end
-  if hadReceived and not anyRemaining and not hasRecv then
+  local curGameBal = L.gameBalance(rec)
+  if prevGameBal ~= 0 and curGameBal == 0 and not anyRemaining and not hasRecv then
+    L.markDone(rec.partner, "Debt paid")
+    return true
+  end
+  if hadReceived and not anyRemaining and not hasRecv and curGameBal == 0 then
     L.markDone(rec.partner, "All items returned")
     return true
   end
 
   L.refreshAll()
   return true
+end
+
+function L.recordGame(partner, deltaCopper, meta)
+  partner = cleanPartner(partner)
+  local delta = floor(safeNum(deltaCopper, 0))
+  if partner == "" or delta == 0 then return nil end
+  meta = type(meta) == "table" and meta or {}
+
+  local db = L.db()
+  local now = nowTime()
+  local cls = safeStr(meta.class)
+  if cls == "" then cls = resolvePartnerClass(partner) or "" end
+  local rec = L.findOpen(partner)
+  if not rec then
+    rec = {
+      id = db.nextId,
+      partner = partner,
+      class = cls ~= "" and cls or nil,
+      openedAt = now,
+      updatedAt = now,
+      items = {},
+      moneyIn = 0,
+      moneyOut = 0,
+      gameBalance = 0,
+      games = {},
+      enchants = {},
+      trades = {},
+    }
+    db.nextId = db.nextId + 1
+    table.insert(db.open, 1, rec)
+  else
+    rec.updatedAt = now
+    if cls ~= "" and not rec.class then rec.class = cls end
+  end
+
+  rec.gameBalance = L.gameBalance(rec) + delta
+  rec.games = type(rec.games) == "table" and rec.games or {}
+  local kind = safeStr(meta.game)
+  if kind == "" then kind = "deathroll" end
+  local stake = floor(math.abs(safeNum(meta.stake, delta)))
+  local note = safeStr(meta.note)
+  if note == "" then
+    note = (kind == "liarsdice" and "Liar's Dice" or "Deathroll") .. " (" .. coinPlain(stake) .. ")"
+  end
+  rec.games[#rec.games + 1] = {
+    game = kind,
+    delta = delta,
+    stake = stake,
+    won = delta > 0,
+    note = note,
+    at = now,
+  }
+  while #rec.games > L.MAX_GAMES_PER_RECORD do
+    table.remove(rec.games, 1)
+  end
+
+  table.sort(db.open, function(a, b) return safeNum(a.updatedAt, 0) > safeNum(b.updatedAt, 0) end)
+  L.refreshAll()
+  return rec
+end
+
+function L.undoLastGame(partnerOrId)
+  local db = L.db()
+  local idx, rec
+  if type(partnerOrId) == "number" then
+    for i, r in ipairs(db.open) do
+      if r.id == partnerOrId then idx, rec = i, r break end
+    end
+  else
+    rec, idx = L.findOpen(partnerOrId)
+  end
+  if not (rec and idx) then return false, "No open balance found." end
+  local games = type(rec.games) == "table" and rec.games or {}
+  if #games == 0 then return false, "No games to undo." end
+
+  local last = table.remove(games)
+  local delta = floor(safeNum(last and last.delta, 0))
+  rec.gameBalance = L.gameBalance(rec) - delta
+  rec.updatedAt = nowTime()
+
+  local hasItems = type(rec.items) == "table" and next(rec.items) ~= nil
+  local hasEnch = type(rec.enchants) == "table" and #rec.enchants > 0
+  local hasTrades = type(rec.trades) == "table" and #rec.trades > 0
+  if #games == 0 and L.gameBalance(rec) == 0 and not hasItems and not hasEnch and not hasTrades then
+    table.remove(db.open, idx)
+  end
+
+  L.refreshAll()
+  local msg = "Undid " .. safeStr(last and last.note ~= "" and last.note or "last game") .. "."
+  sayStatus(msg)
+  return true, msg
 end
 
 function L.markDone(partnerOrId, note)
@@ -924,6 +1155,14 @@ function L.reopen(id)
     end
     existing.moneyIn = safeNum(existing.moneyIn, 0) + safeNum(rec.moneyIn, 0)
     existing.moneyOut = safeNum(existing.moneyOut, 0) + safeNum(rec.moneyOut, 0)
+    existing.gameBalance = L.gameBalance(existing) + L.gameBalance(rec)
+    existing.games = type(existing.games) == "table" and existing.games or {}
+    for _, g in ipairs(rec.games or {}) do
+      existing.games[#existing.games + 1] = g
+    end
+    while #existing.games > L.MAX_GAMES_PER_RECORD do
+      table.remove(existing.games, 1)
+    end
     for _, en in ipairs(rec.enchants or {}) do
       existing.enchants[#existing.enchants + 1] = en
     end
@@ -943,7 +1182,7 @@ function L.clearHistory()
 end
 
 -- ---------------------------------------------------------- 1-click return --
-local function sayStatus(msg)
+sayStatus = function(msg)
   if not msg or msg == "" then return end
   L.lastStatus = msg
   L.lastStatusAt = nowTime()
@@ -1218,6 +1457,108 @@ function L.returnAll(partner)
   return true, msg
 end
 
+function L.putGoldInTrade(copper, partner)
+  partner = cleanPartner(partner or L.currentTradePartner())
+  if inCombat() then
+    local msg = "Wait till the fight's over."
+    sayStatus(msg)
+    return false, msg
+  end
+  local tradeOpen = L.isTradeOpen()
+  local npc = L.currentTradePartner()
+  if not tradeOpen or (partner ~= "" and npc:lower() ~= partner:lower()) then
+    local msg = "Open trade with " .. (partner ~= "" and partner or "them") .. " to pay gold."
+    sayStatus(msg)
+    return false, msg
+  end
+  local targetCopper = copper ~= nil and floor(safeNum(copper, 0)) or nil
+  if targetCopper == nil then
+    local rec = L.findOpen(partner)
+    local bal = L.gameBalance(rec)
+    targetCopper = bal < 0 and (-bal) or 0
+  end
+  if targetCopper <= 0 then
+    local msg = "Nothing owed to " .. (partner ~= "" and partner or "them") .. "."
+    sayStatus(msg)
+    return false, msg
+  end
+  local already = floor(safeNum(try(GetPlayerTradeMoney), 0))
+  if already == targetCopper then
+    local msg = "Already in trade."
+    sayStatus(msg)
+    return true, msg
+  end
+  local have = floor(safeNum(try(GetMoney), 0))
+  if have <= 0 then
+    local msg = "Not enough gold on you."
+    sayStatus(msg)
+    return false, msg
+  end
+  local place = math.min(targetCopper, have)
+  try(SetTradeMoney, place)
+  L.snapshot()
+  L.refreshAll()
+  if place < targetCopper then
+    local msg = "Placed " .. coinPlain(place) .. " in trade (short " .. coinPlain(targetCopper - place) .. ")."
+    sayStatus(msg)
+    return true, msg
+  end
+  local msg = "Placed " .. coinPlain(place) .. " in trade."
+  sayStatus(msg)
+  return true, msg
+end
+
+local function findTradeUnit(partner)
+  local want = cleanPartner(partner):lower()
+  if want == "" then return nil end
+  local units = { "target", "mouseover", "party1", "party2", "party3", "party4" }
+  for i = 1, 40 do units[#units + 1] = "raid" .. i end
+  for _, u in ipairs(units) do
+    if try(UnitExists, u) == true then
+      local nm = cleanPartner(try(UnitName, u)):lower()
+      if nm == want then return u end
+    end
+  end
+  return nil
+end
+
+function L.openTradeWith(partner)
+  partner = cleanPartner(partner)
+  if partner == "" then
+    local msg = "No player selected."
+    sayStatus(msg)
+    return false, msg
+  end
+  if inCombat() then
+    local msg = "Wait till the fight's over."
+    sayStatus(msg)
+    return false, msg
+  end
+  if L.isTradeOpen() and L.currentTradePartner():lower() == partner:lower() then
+    local msg = "Already trading " .. partner .. "."
+    sayStatus(msg)
+    return true, msg
+  end
+  local unit = findTradeUnit(partner)
+  if not unit then
+    local msg = "Target " .. partner .. " first to open trade."
+    sayStatus(msg)
+    return false, msg
+  end
+  if type(CheckInteractDistance) == "function" then
+    local inRange = try(CheckInteractDistance, unit, 2)
+    if inRange == false then
+      local msg = "Move closer to " .. partner .. " to trade."
+      sayStatus(msg)
+      return false, msg
+    end
+  end
+  try(InitiateTrade, unit)
+  local msg = "Opening trade with " .. partner .. "."
+  sayStatus(msg)
+  return true, msg
+end
+
 -- ---------------------------------------------------- Live Trade Drawer UI --
 L.DRAWER_W, L.DRAWER_H = 344, 392
 L.DRAWER_ROWS, L.DRAWER_ROW_H = 5, 40
@@ -1255,8 +1596,12 @@ local function makeDrawerRow(d, i)
   r.icon = makeBorderedIcon(r, 26)
   r.icon:SetPoint("LEFT", r, "LEFT", 8, 0)
   r.retBtn = makeCraftBtn(r, 52, 22, "Return", STYLE.btnPrimary, function()
-    if r.item and r.partner then L.putInTrade(r.item, nil, r.partner) end
-  end, "Return", "Place remaining count into the active Trade window.")
+    if r.spec and r.spec.kind == "game" and r.partner then
+      L.putGoldInTrade(nil, r.partner)
+    elseif r.item and r.partner then
+      L.putInTrade(r.item, nil, r.partner)
+    end
+  end, "Return", "Place remaining items or gold into the active Trade window.")
   if r.retBtn then
     r.retBtn:SetPoint("RIGHT", r, "RIGHT", -6, 0)
   end
@@ -1277,7 +1622,9 @@ local function makeDrawerRow(d, i)
   r.sub:SetTextColor(STYLE.softSilver[1], STYLE.softSilver[2], STYLE.softSilver[3])
   try(r.sub.SetWordWrap, r.sub, false)
   r:SetScript("OnClick", function()
-    if r.item and r.partner and L.remaining(r.item) > 0 then
+    if r.spec and r.spec.kind == "game" and r.spec.canPay and r.partner then
+      L.putGoldInTrade(nil, r.partner)
+    elseif r.item and r.partner and L.remaining(r.item) > 0 then
       L.putInTrade(r.item, nil, r.partner)
     end
   end)
@@ -1435,6 +1782,15 @@ function L.makeDrawer()
     d.returnAllBtn:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 2, 4)
   end
 
+  d.payBtn = makeCraftBtn(page, 96, 22, "Pay", STYLE.btnPrimary, function()
+    L.putGoldInTrade(nil, d.partnerName or L.currentTradePartner())
+  end, "Pay game tab", "Place the gold you owe into the active Trade window.")
+  if d.payBtn then
+    d.payBtn:ClearAllPoints()
+    d.payBtn:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 2, 4)
+    d.payBtn:Hide()
+  end
+
   d.doneBtn = makeCraftBtn(page, 60, 22, "Done", STYLE.btnPrimary, function()
     local p = d.partnerName or L.currentTradePartner()
     if p ~= "" and L.markDone(p, "Done") then
@@ -1471,13 +1827,22 @@ function L.drawDrawer()
 
   local specs = {}
   local heldCount, heldKinds = 0, 0
+  local gameBal = 0
   if rec then
     local held, done = L.sortedItems(rec)
     heldCount, heldKinds = L.heldStats(rec)
+    gameBal = L.gameBalance(rec)
+    local games = type(rec.games) == "table" and rec.games or {}
     local netGold = safeNum(rec.moneyIn, 0) - safeNum(rec.moneyOut, 0)
     local pillW = 0
-    if heldCount > 0 then
+    if heldCount > 0 and gameBal < 0 then
+      pillW = setBadge(d.headerPill, heldCount .. "m + " .. coinPlain(-gameBal), STYLE.pillOwe, 72, 124)
+    elseif heldCount > 0 then
       pillW = setBadge(d.headerPill, "Owe " .. heldCount .. (heldCount == 1 and " mat" or " mats"), STYLE.pillOwe, 66, 114)
+    elseif gameBal < 0 then
+      pillW = setBadge(d.headerPill, "Owe " .. coinPlain(-gameBal), STYLE.pillOwe, 66, 114)
+    elseif gameBal > 0 then
+      pillW = setBadge(d.headerPill, "Owed " .. coinPlain(gameBal), STYLE.pillDone, 66, 114)
     else
       pillW = setBadge(d.headerPill, "0 owed", STYLE.pillDone, 56, 90)
     end
@@ -1485,17 +1850,55 @@ function L.drawDrawer()
     d.partner:SetWidth(math.max(80, L.DRAWER_W - 64 - pillW))
 
     local parts = {}
-    if netGold ~= 0 then
+    if gameBal < 0 then
+      parts[#parts + 1] = "Game tab " .. formatMoneyColored(gameBal, true)
+    elseif gameBal > 0 then
+      parts[#parts + 1] = "Game tab " .. formatMoneyColored(gameBal, true)
+    elseif netGold ~= 0 then
       parts[#parts + 1] = "Net " .. formatMoneyColored(netGold, true)
     end
     if heldKinds > 0 then
       parts[#parts + 1] = heldKinds .. (heldKinds == 1 and " item type" or " item types")
+    elseif #games > 0 then
+      local gs = gameCountSummary(rec)
+      if gs ~= "" then parts[#parts + 1] = gs end
     elseif #(rec.enchants or {}) > 0 then
       parts[#parts + 1] = #rec.enchants .. (#rec.enchants == 1 and " enchant" or " enchants")
     else
       parts[#parts + 1] = "All mats returned"
     end
-    d.summary:SetText(table.concat(parts, "  ·  "))
+    d.summary:SetText(table.concat(parts, " - "))
+
+    if gameBal ~= 0 or #games > 0 then
+      local gs = gameCountSummary(rec)
+      local inTradeGold = floor(safeNum(try(GetPlayerTradeMoney), 0))
+      local subBits = {}
+      if gameBal < 0 and inTradeGold > 0 then
+        subBits[#subBits + 1] = GREEN_HEX .. coinPlain(inTradeGold) .. " in trade|r"
+      elseif gameBal < 0 then
+        local have = floor(safeNum(try(GetMoney), 0))
+        if have < (-gameBal) then
+          subBits[#subBits + 1] = SHORT_HEX .. "short " .. coinPlain((-gameBal) - have) .. "|r"
+        end
+      end
+      if gs ~= "" then subBits[#subBits + 1] = gs end
+      local gTitle = gameBal < 0 and ("Game Tab: You owe " .. formatMoneyColored(-gameBal))
+        or (gameBal > 0 and ("Game Tab: Owes you " .. formatMoneyColored(gameBal)) or "Game Tab: Even")
+      local gBadge = gameBal < 0 and ("-" .. coinPlain(-gameBal))
+        or (gameBal > 0 and ("+" .. coinPlain(gameBal)) or "Even")
+      specs[#specs + 1] = {
+        kind = "game",
+        gameBal = gameBal,
+        canPay = gameBal < 0,
+        title = gTitle,
+        sub = #subBits > 0 and table.concat(subBits, " - ") or "Tavern game tally",
+        badge = gBadge,
+        badgeStyle = gameBal < 0 and STYLE.pillOwe or STYLE.pillDone,
+        icon = L.COIN_ICON,
+        quality = 2,
+        tip = gameBal < 0 and ("Click: place " .. coinPlain(-gameBal) .. " in trade.") or "Running Deathroll and Liar's Dice tally.",
+      }
+    end
 
     for _, it in ipairs(held) do
       local rem = L.remaining(it)
@@ -1589,15 +1992,20 @@ function L.drawDrawer()
       r:SetWidth(rowW)
       r.spec, r.item, r.partner = sp, sp.item, partner
       ui.paint(r.bg, ((d.offset + i) % 2 == 1) and STYLE.rowOdd or STYLE.rowEven)
-      setIconInfo(r.icon, sp.icon, sp.kind == "held" and sp.quality or 1)
+      setIconInfo(r.icon, sp.icon, (sp.kind == "held" or sp.kind == "gameSummary") and sp.quality or 1)
       local badgeW = setBadge(r.oweBadge, sp.badge, sp.badgeStyle, 50, 66)
       r.oweBadge:ClearAllPoints()
-      if sp.kind == "held" then
-        ui.paint(r.rail, STYLE.railMat)
-        local cr, cg, cb = qualityRGB(sp.quality, sp.item and sp.item.id, STYLE.drawerGround)
-        r.name:SetTextColor(cr, cg, cb)
+      if sp.kind == "held" or (sp.kind == "game" and sp.canPay) then
+        ui.paint(r.rail, sp.kind == "game" and STYLE.railGame or STYLE.railMat)
+        if sp.kind == "held" then
+          local cr, cg, cb = qualityRGB(sp.quality, sp.item and sp.item.id, STYLE.drawerGround)
+          r.name:SetTextColor(cr, cg, cb)
+        else
+          r.name:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
+        end
         try(r.icon.tex.SetDesaturated, r.icon.tex, false)
         if r.retBtn then
+          r.retBtn.labelText:SetText(sp.kind == "game" and "Pay" or "Return")
           r.retBtn:Show()
           r.oweBadge:SetPoint("RIGHT", r.retBtn, "LEFT", -6, 0)
         else
@@ -1608,7 +2016,7 @@ function L.drawDrawer()
         r.name:SetWidth(tw)
         r.sub:SetWidth(tw)
       else
-        ui.paint(r.rail, sp.kind == "enchant" and STYLE.railEnch or STYLE.railDone)
+        ui.paint(r.rail, sp.kind == "game" and STYLE.railGame or (sp.kind == "enchant" and STYLE.railEnch or STYLE.railDone))
         r.name:SetTextColor(STYLE.ivory[1], STYLE.ivory[2], STYLE.ivory[3])
         try(r.icon.tex.SetDesaturated, r.icon.tex, sp.kind == "done")
         if r.retBtn then r.retBtn:Hide() end
@@ -1628,15 +2036,59 @@ function L.drawDrawer()
     end
   end
 
+  if d.payBtn then
+    if gameBal < 0 and heldCount > 0 then
+      d.returnAllBtn:SetWidth(78)
+      d.returnAllBtn:ClearAllPoints()
+      d.returnAllBtn:SetPoint("BOTTOMLEFT", d.page, "BOTTOMLEFT", 2, 4)
+      d.returnAllBtn:Show()
+      d.payBtn.labelText:SetText("Pay " .. coinPlain(-gameBal))
+      d.payBtn:SetWidth(80)
+      d.payBtn:ClearAllPoints()
+      d.payBtn:SetPoint("LEFT", d.returnAllBtn, "RIGHT", 4, 0)
+      d.payBtn:Show()
+      d.doneBtn:SetWidth(54)
+      d.doneBtn:ClearAllPoints()
+      d.doneBtn:SetPoint("LEFT", d.payBtn, "RIGHT", 4, 0)
+      setButtonEnabled(d.payBtn, true)
+    elseif gameBal < 0 then
+      d.returnAllBtn:Hide()
+      d.payBtn.labelText:SetText("Pay " .. coinPlain(-gameBal))
+      d.payBtn:SetWidth(104)
+      d.payBtn:ClearAllPoints()
+      d.payBtn:SetPoint("BOTTOMLEFT", d.page, "BOTTOMLEFT", 2, 4)
+      d.payBtn:Show()
+      d.doneBtn:SetWidth(60)
+      d.doneBtn:ClearAllPoints()
+      d.doneBtn:SetPoint("LEFT", d.payBtn, "RIGHT", 6, 0)
+      setButtonEnabled(d.payBtn, true)
+    else
+      d.payBtn:Hide()
+      d.returnAllBtn:SetWidth(92)
+      d.returnAllBtn:ClearAllPoints()
+      d.returnAllBtn:SetPoint("BOTTOMLEFT", d.page, "BOTTOMLEFT", 2, 4)
+      d.returnAllBtn:Show()
+      d.doneBtn:SetWidth(60)
+      d.doneBtn:ClearAllPoints()
+      d.doneBtn:SetPoint("LEFT", d.returnAllBtn, "RIGHT", 6, 0)
+    end
+  end
   setButtonEnabled(d.returnAllBtn, heldCount > 0)
   setButtonEnabled(d.doneBtn, rec ~= nil)
 
   if L.lastStatus and nowTime() - safeNum(L.lastStatusAt, 0) < L.SAY_FOR then
     d.status:SetText(L.lastStatus)
+  elseif gameBal < 0 and heldCount == 0 then
+    local inTradeGold = floor(safeNum(try(GetPlayerTradeMoney), 0))
+    if inTradeGold >= (-gameBal) then
+      d.status:SetText(coinPlain(-gameBal) .. " in trade - click Trade to settle.")
+    else
+      d.status:SetText("Click Pay to place " .. coinPlain(-gameBal) .. " in trade.")
+    end
   elseif heldCount > 0 then
     d.status:SetText("Click a row or Return all to place.")
   elseif rec then
-    d.status:SetText("Click Done when their craft finishes.")
+    d.status:SetText("Click Done when settled.")
   else
     d.status:SetText("Only completed trades are saved.")
   end
@@ -1672,6 +2124,11 @@ local function recordMatchesSearch(rec, q)
   end
   for _, en in ipairs(rec.enchants or {}) do
     if safeStr(en.item):lower():find(q, 1, true) or safeStr(en.enchant):lower():find(q, 1, true) then
+      return true
+    end
+  end
+  for _, g in ipairs(rec.games or {}) do
+    if type(g) == "table" and (safeStr(g.note):lower():find(q, 1, true) or safeStr(g.game):lower():find(q, 1, true)) then
       return true
     end
   end
@@ -1799,7 +2256,11 @@ local function makeDetailRow(w, i)
   r.icon:SetPoint("LEFT", r, "LEFT", 10, 0)
 
   r.retBtn = makeCraftBtn(r, 52, 22, "Return", STYLE.btnPrimary, function()
-    if r.item and r.partner then L.putInTrade(r.item, nil, r.partner) end
+    if r.spec and r.spec.kind == "gameSummary" and r.partner then
+      L.putGoldInTrade(nil, r.partner)
+    elseif r.item and r.partner then
+      L.putInTrade(r.item, nil, r.partner)
+    end
   end, function()
     if r.partner then
       if L.isTradeOpen() and L.currentTradePartner():lower() == r.partner:lower() then
@@ -1868,6 +2329,10 @@ local function makeDetailRow(w, i)
       if cur == nil then cur = (#(w.selectedRec.trades or {}) > 3) end
       w.logFold[key] = not cur
       L.drawWindow()
+      return
+    end
+    if sp.kind == "gameSummary" and sp.canPay and self.partner then
+      L.putGoldInTrade(nil, self.partner)
       return
     end
     if self.item and self.partner and L.remaining(self.item) > 0 then
@@ -2224,6 +2689,33 @@ function L.makeWindow()
     w.returnAllBtn:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 10, 4)
   end
 
+  w.payBtn = makeCraftBtn(detail, 100, 22, "Pay", STYLE.btnPrimary, function()
+    if w.selectedRec then L.putGoldInTrade(nil, w.selectedRec.partner) end
+  end, "Pay game tab", "Place the gold you owe into your active trade with this player.")
+  if w.payBtn then
+    w.payBtn:ClearAllPoints()
+    w.payBtn:SetPoint("BOTTOMLEFT", detail, "BOTTOMLEFT", 10, 4)
+    w.payBtn:Hide()
+  end
+
+  w.undoGameBtn = makeCraftBtn(detail, 64, 22, "Undo", STYLE.btnBronze, function()
+    if w.selectedRec then L.undoLastGame(w.selectedRec.id) end
+  end, "Undo last game", "Remove the most recent recorded game from this player's tally.")
+  if w.undoGameBtn then
+    w.undoGameBtn:ClearAllPoints()
+    w.undoGameBtn:SetPoint("LEFT", w.payBtn, "RIGHT", 6, 0)
+    w.undoGameBtn:Hide()
+  end
+
+  w.tradeBtn = makeCraftBtn(detail, 82, 22, "Open Trade", STYLE.btnBronze, function()
+    if w.selectedRec then L.openTradeWith(w.selectedRec.partner) end
+  end, "Open Trade", "Open trade with this player (must be targeted or in your group).")
+  if w.tradeBtn then
+    w.tradeBtn:ClearAllPoints()
+    w.tradeBtn:SetPoint("BOTTOMRIGHT", detail, "BOTTOMRIGHT", -10, 4)
+    w.tradeBtn:Hide()
+  end
+
   -- ESC closes cleanly via override binding on EVERY client (bindOnly = true + callback; NEVER UISpecialFrames!)
   if ui.closeOnEscape then
     ui.closeOnEscape(f, true, function() f:Hide() end)
@@ -2240,7 +2732,8 @@ local function tradeLogEntry(tr)
     inParts[#inParts + 1] = safeNum(e.count, 1) .. "x " .. safeStr(e.name)
   end
   if safeNum(tr.moneyIn, 0) > 0 then
-    inParts[#inParts + 1] = formatMoneyColored(tr.moneyIn, true)
+    local suffix = safeNum(tr.gameCollected, 0) > 0 and " (Game tab)" or ""
+    inParts[#inParts + 1] = formatMoneyColored(tr.moneyIn, true) .. suffix
   end
   if #inParts > 0 then
     local joined = table.concat(inParts, ", ")
@@ -2252,7 +2745,8 @@ local function tradeLogEntry(tr)
     outParts[#outParts + 1] = safeNum(e.count, 1) .. "x " .. safeStr(e.name)
   end
   if safeNum(tr.moneyOut, 0) > 0 then
-    outParts[#outParts + 1] = formatMoneyColored(-safeNum(tr.moneyOut, 0), true)
+    local suffix = safeNum(tr.gamePaid, 0) > 0 and " (Game tab)" or ""
+    outParts[#outParts + 1] = formatMoneyColored(-safeNum(tr.moneyOut, 0), true) .. suffix
   end
   if #outParts > 0 then
     local joined = table.concat(outParts, ", ")
@@ -2272,8 +2766,73 @@ local function buildDetailSpecs(rec, isHistory, logCollapsed)
   local out = {}
   local held, done = L.sortedItems(rec)
   local heldTotal = L.heldStats(rec)
+  local gameBal = L.gameBalance(rec)
+  local games = type(rec.games) == "table" and rec.games or {}
   local tradingThis = (not isHistory) and L.isTradeOpen()
     and L.currentTradePartner():lower() == cleanPartner(rec.partner):lower()
+
+  if gameBal ~= 0 or #games > 0 then
+    local headRight = gameBal < 0 and ("Owe " .. coinPlain(-gameBal))
+      or (gameBal > 0 and ("Owed " .. coinPlain(gameBal)) or "Even")
+    out[#out + 1] = {
+      kind = "head",
+      section = "games",
+      h = 22,
+      text = "Game Tab",
+      countText = headRight,
+    }
+    local gs = gameCountSummary(rec)
+    local inTradeGold = tradingThis and floor(safeNum(try(GetPlayerTradeMoney), 0)) or 0
+    local subBits = {}
+    if gs ~= "" then subBits[#subBits + 1] = gs end
+    if gameBal < 0 and inTradeGold > 0 then
+      subBits[#subBits + 1] = GREEN_HEX .. coinPlain(inTradeGold) .. " in trade|r"
+    elseif gameBal < 0 and not isHistory then
+      local have = floor(safeNum(try(GetMoney), 0))
+      if have < (-gameBal) then
+        subBits[#subBits + 1] = SHORT_HEX .. "short " .. coinPlain((-gameBal) - have) .. "|r"
+      end
+    end
+    local gTitle = gameBal < 0 and ("You owe " .. formatMoneyColored(-gameBal))
+      or (gameBal > 0 and ("Owes you " .. formatMoneyColored(gameBal)) or "Tab even")
+    local gBadge = gameBal < 0 and ("-" .. coinPlain(-gameBal))
+      or (gameBal > 0 and ("+" .. coinPlain(gameBal)) or "Even")
+    out[#out + 1] = {
+      kind = "gameSummary",
+      h = 34,
+      idx = 1,
+      gameBal = gameBal,
+      canPay = (not isHistory) and gameBal < 0,
+      title = gTitle,
+      sub = #subBits > 0 and table.concat(subBits, " - ") or "Tavern games",
+      badge = gBadge,
+      badgeStyle = gameBal < 0 and STYLE.pillOwe or STYLE.pillDone,
+      icon = L.COIN_ICON,
+      quality = 2,
+      tip = gameBal < 0 and ("Click Pay while trading to place " .. coinPlain(-gameBal) .. ".") or "Net balance across Deathroll and Liar's Dice.",
+    }
+    local gIdx = 0
+    for i = #games, 1, -1 do
+      local g = games[i]
+      if type(g) == "table" then
+        gIdx = gIdx + 1
+        if gIdx > 6 then break end
+        local d = floor(safeNum(g.delta, 0))
+        local label = safeStr(g.note)
+        if label == "" then label = g.game == "liarsdice" and "Liar's Dice" or "Deathroll" end
+        local tag = d > 0 and (GREEN_HEX .. "Won|r ") or (CORAL_HEX .. "Lost|r ")
+        out[#out + 1] = {
+          kind = "game",
+          h = 24,
+          idx = gIdx,
+          ago = shortAgo(g.at),
+          text = tag .. label .. "  " .. formatMoneyColored(d, true),
+          tipTitle = label,
+          tipLines = { (d > 0 and "Won " or "Lost ") .. coinPlain(d) .. " (" .. shortAgo(g.at) .. ")" },
+        }
+      end
+    end
+  end
 
   if #held > 0 then
     out[#out + 1] = {
@@ -2493,6 +3052,7 @@ function L.drawWindow()
       end
 
       local heldCount = L.heldStats(rec)
+      local gameBal = L.gameBalance(rec)
       local netGold = safeNum(rec.moneyIn, 0) - safeNum(rec.moneyOut, 0)
       local pillText, pillStyle
       if isHistory then
@@ -2500,6 +3060,12 @@ function L.drawWindow()
       elseif heldCount > 0 then
         pillText = "Owe " .. heldCount .. (heldCount == 1 and " mat" or " mats")
         pillStyle = STYLE.pillOwe
+      elseif gameBal < 0 then
+        pillText, pillStyle = "Owe " .. coinPlain(-gameBal), STYLE.pillOwe
+      elseif gameBal > 0 then
+        pillText, pillStyle = "Owed " .. coinPlain(gameBal), STYLE.pillDone
+      elseif #(rec.games or {}) > 0 then
+        pillText, pillStyle = "Even", STYLE.pillDone
       elseif netGold ~= 0 then
         pillText, pillStyle = formatMoney(netGold, true), STYLE.pillOwe
       else
@@ -2541,6 +3107,9 @@ function L.drawWindow()
     if w.detailScroll then w.detailScroll:Hide() end
     for i = 1, L.DETAIL_POOL do w.detailRows[i]:Hide() end
     w.returnAllBtn:Hide()
+    if w.payBtn then w.payBtn:Hide() end
+    if w.undoGameBtn then w.undoGameBtn:Hide() end
+    if w.tradeBtn then w.tradeBtn:Hide() end
     w.doneBtn:Hide()
     w.reopenBtn:Hide()
     w.detailStatus:SetText("")
@@ -2552,13 +3121,27 @@ function L.drawWindow()
   w.detailTitle:SetText(bandNameHex .. safeStr(picked.partner) .. "|r")
 
   local heldCount = L.heldStats(picked)
+  local gameBal = L.gameBalance(picked)
+  local gameCount = type(picked.games) == "table" and #picked.games or 0
   local bannerPillText, bannerPillStyle
   if isHistory then
     bannerPillText = safeStr(picked.statusNote) ~= "" and safeStr(picked.statusNote) or "Settled"
     bannerPillStyle = STYLE.pillDone
+  elseif heldCount > 0 and gameBal < 0 then
+    bannerPillText = heldCount .. "m + owe " .. coinPlain(-gameBal)
+    bannerPillStyle = STYLE.pillOwe
   elseif heldCount > 0 then
     bannerPillText = heldCount .. (heldCount == 1 and " mat to return" or " mats to return")
     bannerPillStyle = STYLE.pillOwe
+  elseif gameBal < 0 then
+    bannerPillText = "You owe " .. coinPlain(-gameBal)
+    bannerPillStyle = STYLE.pillOwe
+  elseif gameBal > 0 then
+    bannerPillText = "Owes you " .. coinPlain(gameBal)
+    bannerPillStyle = STYLE.pillDone
+  elseif gameCount > 0 then
+    bannerPillText = "Tab even"
+    bannerPillStyle = STYLE.pillDone
   else
     bannerPillText = "All mats returned"
     bannerPillStyle = STYLE.pillDone
@@ -2634,7 +3217,7 @@ function L.drawWindow()
       r.head:Show()
       r.headRight:SetText(sp.countText or "")
       r.headRight:Show()
-    elseif sp.kind == "log" then
+    elseif sp.kind == "log" or sp.kind == "game" then
       r.band:Hide()
       r.headBar:Hide()
       r.headRule:Hide()
@@ -2648,7 +3231,7 @@ function L.drawWindow()
       ui.paint(r.rowBg, (sp.idx % 2 == 1) and STYLE.detOdd or STYLE.detEven)
       r.rowBg:Show()
       r.rowRule:Show()
-      ui.paint(r.rail, STYLE.railLog)
+      ui.paint(r.rail, sp.kind == "game" and STYLE.railGame or STYLE.railLog)
       r.rail:Show()
       r.logTime:SetText(sp.ago or "")
       r.logTime:Show()
@@ -2666,22 +3249,28 @@ function L.drawWindow()
       ui.paint(r.rowBg, (sp.idx % 2 == 1) and STYLE.detOdd or STYLE.detEven)
       r.rowBg:Show()
       r.rowRule:Show()
-      local railCol = sp.kind == "held" and STYLE.railMat or (sp.kind == "enchant" and STYLE.railEnch or STYLE.railDone)
+      local railCol = sp.kind == "held" and STYLE.railMat
+        or (sp.kind == "gameSummary" and STYLE.railGame or (sp.kind == "enchant" and STYLE.railEnch or STYLE.railDone))
       ui.paint(r.rail, railCol)
       r.rail:Show()
 
-      setIconInfo(r.icon, sp.icon, sp.kind == "held" and sp.quality or 1)
+      setIconInfo(r.icon, sp.icon, (sp.kind == "held" or sp.kind == "gameSummary") and sp.quality or 1)
       try(r.icon.tex.SetDesaturated, r.icon.tex, sp.kind == "done")
       r.icon:Show()
 
       local badgeW = setBadge(r.oweBadge, sp.badge, sp.badgeStyle, 50, 74)
       r.oweBadge:ClearAllPoints()
-      if sp.kind == "held" then
-        local cr, cg, cb = qualityRGB(sp.quality, sp.item and sp.item.id, STYLE.detGround)
-        r.name:SetTextColor(cr, cg, cb)
-        local showBtn = sp.canReturn and r.retBtn ~= nil
+      if sp.kind == "held" or (sp.kind == "gameSummary" and sp.canPay) then
+        if sp.kind == "held" then
+          local cr, cg, cb = qualityRGB(sp.quality, sp.item and sp.item.id, STYLE.detGround)
+          r.name:SetTextColor(cr, cg, cb)
+        else
+          r.name:SetTextColor(STYLE.brightIvory[1], STYLE.brightIvory[2], STYLE.brightIvory[3])
+        end
+        local showBtn = (sp.canReturn or sp.canPay) and r.retBtn ~= nil
         local rightUsed = badgeW + 12
         if showBtn then
+          r.retBtn.labelText:SetText(sp.kind == "gameSummary" and "Pay" or "Return")
           r.retBtn:Show()
           setButtonEnabled(r.retBtn, tradingThis)
           r.oweBadge:SetPoint("RIGHT", r.retBtn, "LEFT", -6, 0)
@@ -2720,20 +3309,95 @@ function L.drawWindow()
 
   if isHistory then
     w.returnAllBtn:Hide()
+    if w.payBtn then w.payBtn:Hide() end
+    if w.undoGameBtn then w.undoGameBtn:Hide() end
+    if w.tradeBtn then w.tradeBtn:Hide() end
     w.doneBtn:Hide()
     w.reopenBtn:Show()
   else
     w.reopenBtn:Hide()
-    w.returnAllBtn:Show()
     w.doneBtn:Show()
-    setButtonEnabled(w.returnAllBtn, heldCount > 0 and tradingThis)
     setButtonEnabled(w.doneBtn, true)
+    local showPay = gameBal < 0 and w.payBtn ~= nil
+    local showUndo = gameCount > 0 and w.undoGameBtn ~= nil
+    local showMats = heldCount > 0
+    if showMats and showPay then
+      w.returnAllBtn:SetWidth(84)
+      w.returnAllBtn:ClearAllPoints()
+      w.returnAllBtn:SetPoint("BOTTOMLEFT", w.detail, "BOTTOMLEFT", 10, 4)
+      w.returnAllBtn:Show()
+      setButtonEnabled(w.returnAllBtn, tradingThis)
+      w.payBtn.labelText:SetText("Pay " .. coinPlain(-gameBal))
+      w.payBtn:SetWidth(94)
+      w.payBtn:ClearAllPoints()
+      w.payBtn:SetPoint("LEFT", w.returnAllBtn, "RIGHT", 6, 0)
+      w.payBtn:Show()
+      setButtonEnabled(w.payBtn, tradingThis)
+      if w.undoGameBtn then w.undoGameBtn:Hide() end
+    elseif showPay then
+      w.returnAllBtn:Hide()
+      w.payBtn.labelText:SetText("Pay " .. coinPlain(-gameBal))
+      w.payBtn:SetWidth(104)
+      w.payBtn:ClearAllPoints()
+      w.payBtn:SetPoint("BOTTOMLEFT", w.detail, "BOTTOMLEFT", 10, 4)
+      w.payBtn:Show()
+      setButtonEnabled(w.payBtn, tradingThis)
+      if showUndo then
+        w.undoGameBtn:ClearAllPoints()
+        w.undoGameBtn:SetPoint("LEFT", w.payBtn, "RIGHT", 6, 0)
+        w.undoGameBtn:Show()
+        setButtonEnabled(w.undoGameBtn, true)
+      elseif w.undoGameBtn then
+        w.undoGameBtn:Hide()
+      end
+    else
+      if w.payBtn then w.payBtn:Hide() end
+      if showMats then
+        w.returnAllBtn:SetWidth(94)
+        w.returnAllBtn:ClearAllPoints()
+        w.returnAllBtn:SetPoint("BOTTOMLEFT", w.detail, "BOTTOMLEFT", 10, 4)
+        w.returnAllBtn:Show()
+        setButtonEnabled(w.returnAllBtn, tradingThis)
+        if showUndo then
+          w.undoGameBtn:ClearAllPoints()
+          w.undoGameBtn:SetPoint("LEFT", w.returnAllBtn, "RIGHT", 6, 0)
+          w.undoGameBtn:Show()
+          setButtonEnabled(w.undoGameBtn, true)
+        elseif w.undoGameBtn then
+          w.undoGameBtn:Hide()
+        end
+      elseif showUndo then
+        w.returnAllBtn:Hide()
+        w.undoGameBtn:ClearAllPoints()
+        w.undoGameBtn:SetPoint("BOTTOMLEFT", w.detail, "BOTTOMLEFT", 10, 4)
+        w.undoGameBtn:Show()
+        setButtonEnabled(w.undoGameBtn, true)
+      else
+        w.returnAllBtn:SetWidth(94)
+        w.returnAllBtn:ClearAllPoints()
+        w.returnAllBtn:SetPoint("BOTTOMLEFT", w.detail, "BOTTOMLEFT", 10, 4)
+        w.returnAllBtn:Show()
+        setButtonEnabled(w.returnAllBtn, false)
+        if w.undoGameBtn then w.undoGameBtn:Hide() end
+      end
+    end
+    if w.tradeBtn then
+      w.tradeBtn.labelText:SetText(tradingThis and "Trading" or "Open Trade")
+      w.tradeBtn:Show()
+      setButtonEnabled(w.tradeBtn, not tradingThis)
+    end
   end
+
+
 
   if L.lastStatus and nowTime() - safeNum(L.lastStatusAt, 0) < L.SAY_FOR then
     w.detailStatus:SetText(L.lastStatus)
   elseif isHistory then
     w.detailStatus:SetText("Click Reopen above to move this record back into Active.")
+  elseif tradingThis and gameBal < 0 then
+    w.detailStatus:SetText("Trading " .. safeStr(picked.partner) .. " now - click Pay to place gold.")
+  elseif gameBal < 0 then
+    w.detailStatus:SetText("Click Open Trade to pay " .. coinPlain(-gameBal) .. " to " .. safeStr(picked.partner) .. ".")
   elseif tradingThis and heldCount > 0 then
     w.detailStatus:SetText("Trading " .. safeStr(picked.partner) .. " now — click Return or Return all.")
   elseif heldCount > 0 then
@@ -2746,6 +3410,25 @@ end
 function L.open()
   local w = L.makeWindow()
   if not w then return false end
+  w.frame:Show()
+  L.drawWindow()
+  return true
+end
+
+function L.openFor(partner)
+  local w = L.makeWindow()
+  if not w then return false end
+  w.tab = "active"
+  w.listOffset = 0
+  w.detailOffset = 0
+  if w.search and w.search.SetText then try(w.search.SetText, w.search, "") end
+  local target = cleanPartner(partner)
+  local rec = target ~= "" and L.findOpen(target) or nil
+  if not rec then
+    local sum = L.gameSummary(target)
+    if sum.topPartner then rec = L.findOpen(sum.topPartner) end
+  end
+  if rec then w.pickId = rec.id end
   w.frame:Show()
   L.drawWindow()
   return true
@@ -2766,6 +3449,9 @@ end
 function L.refreshAll()
   if L.drawer and L.drawer.frame and L.drawer.frame:IsShown() then pcall(L.drawDrawer) end
   if L.window and L.window.frame and L.window.frame:IsShown() then pcall(L.drawWindow) end
+  for _, fn in ipairs(L._listeners or {}) do
+    pcall(fn)
+  end
 end
 
 function L.command(arg)

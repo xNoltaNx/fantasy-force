@@ -2287,6 +2287,51 @@ local function syncSocialButton()
   end
 end
 
+local function shortTabCoin(copper)
+  local DR = ns.RpDeathroll
+  local a = math.abs(math.floor(tonumber(copper) or 0))
+  if a >= 10000 and a % 10000 == 0 then return math.floor(a / 10000) .. "g" end
+  if a >= 100000 then return math.floor(a / 10000) .. "g" end
+  if DR and type(DR.money) == "function" then return DR.money(a) end
+  return math.floor(a / 10000) .. "g"
+end
+
+local function syncTabButton()
+  if not UI.tabBtn then return end
+  local TL = ns.tradeLedger
+  local DR = ns.RpDeathroll
+  local g = DR and DR.current and DR.current() or nil
+  local opp = g and (g.opponentFull or g.opponent) or nil
+  local sum = (TL and type(TL.gameSummary) == "function") and TL.gameSummary(opp) or nil
+  local label = "Tab"
+  local style = STYLE.chipIdle
+  local tipTitle = "Game Tab"
+  local tipBody = "No open game debts. Click to open Trade Ledger (/ff ledger)."
+  if sum then
+    local bal = sum.focusBalance ~= 0 and sum.focusBalance or sum.net
+    if bal < 0 then
+      label = "Tab -" .. shortTabCoin(-bal)
+      style = STYLE.btnCrimson
+      tipTitle = "Game Tab: You Owe " .. shortTabCoin(-bal)
+      tipBody = "Click to open Trade Ledger, start trade, and pay with 1 click."
+    elseif bal > 0 then
+      label = "Tab +" .. shortTabCoin(bal)
+      style = STYLE.chipActive
+      tipTitle = "Game Tab: Owed " .. shortTabCoin(bal)
+      tipBody = "Click to view your tavern tally in Trade Ledger."
+    elseif sum.debtors > 0 then
+      label = "Tab (" .. sum.debtors .. ")"
+      style = STYLE.chipActive
+      tipTitle = "Game Tab: " .. sum.debtors .. " Open"
+      tipBody = "Click to view and settle your Deathroll and Liar's Dice tabs."
+    end
+  end
+  UI.tabBtn.labelText:SetText(label)
+  applyBtnStyle(UI.tabBtn, style, true)
+  local ui = deps()
+  if ui and ui.tip then ui.tip(UI.tabBtn, tipTitle, tipBody) end
+end
+
 function UI.toggleSocial()
   local nextOn = not UI.isSocialEnabled()
   UI.setSocialEnabled(nextOn)
@@ -2801,6 +2846,7 @@ function UI.refresh(animateSlide, keepTiles)
   highlightPresets()
   syncMuteButton()
   syncSocialButton()
+  syncTabButton()
   syncGuideButton()
   syncStakesButton()
 
@@ -3230,6 +3276,27 @@ function UI.make()
     "How to Play", "Open illustrated Deathroll rules with roll examples.", "pill", false)
   if guideBtn and guideBtn.SetFrameLevel then safeCall(guideBtn.SetFrameLevel, guideBtn, baseLvl + 7) end
   UI.guideBtn = guideBtn
+
+  -- Header Tab Button (live game debt pill -> opens Trade Ledger on current opponent)
+  local tabBtn = makeBtn(headerWrap, UI.W - 148, -6, 64, 18, "Tab", STYLE.chipIdle, function()
+    local TL = ns.tradeLedger
+    local DR = ns.RpDeathroll
+    local g = DR and DR.current and DR.current() or nil
+    local opp = g and (g.opponentFull or g.opponent) or nil
+    if TL and type(TL.openFor) == "function" then
+      TL.openFor(opp)
+    elseif TL and type(TL.open) == "function" then
+      TL.open()
+    end
+  end, "Game Tab", "Open Trade Ledger to view tavern game debts and pay in trade.", "pill", false)
+  if tabBtn and tabBtn.SetFrameLevel then safeCall(tabBtn.SetFrameLevel, tabBtn, baseLvl + 7) end
+  UI.tabBtn = tabBtn
+  if not UI._tabHooked and ns.tradeLedger and type(ns.tradeLedger.onChange) == "function" then
+    UI._tabHooked = true
+    ns.tradeLedger.onChange(function()
+      if UI.frame and UI.frame:IsShown() then syncTabButton() end
+    end)
+  end
 
   -- Header Mute Toggle Button (cleanly to the left of Close button, clear of clasp & title)
   local muteBtn = makeBtn(headerWrap, UI.W - 80, -6, 44, 18, "SFX", STYLE.chipActive, UI.toggleMute,

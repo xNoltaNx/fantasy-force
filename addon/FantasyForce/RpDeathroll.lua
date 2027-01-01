@@ -1639,6 +1639,21 @@ end
 local function closed(g, t)
   DR.lastEndId = DR.lineId
   DR.lastEnd = { opponent = opponentOf(g), at = t }
+  if g == DR.game and not g.ledgerRecorded and not g.friendly
+    and ns.tradeLedger and type(ns.tradeLedger.recordGame) == "function" then
+    local opp = opponentOf(g)
+    local copper = select(1, DR.parseStake(g.wager))
+    if opp and opp ~= "" and copper and copper > 0 and (g.state == "won" or g.state == "lost") then
+      g.ledgerRecorded = true
+      local delta = g.state == "won" and copper or -copper
+      ns.tradeLedger.recordGame(opp, delta, {
+        game = "deathroll",
+        stake = copper,
+        won = g.state == "won",
+        note = "Deathroll (" .. DR.money(copper) .. ")",
+      })
+    end
+  end
 end
 
 -- The local line after a roll.

@@ -654,6 +654,37 @@ end
 
 function UI.say(text) UI.news = text if UI.tickerText then UI.tickerText:SetText(text or "") end end
 
+local function shortTabCoin(copper)
+  local a = math.abs(math.floor(tonumber(copper) or 0))
+  if a >= 10000 and a % 10000 == 0 then return math.floor(a / 10000) .. "g" end
+  if a >= 100000 then return math.floor(a / 10000) .. "g" end
+  return DR.money(a)
+end
+
+local function syncTabButton(tbl)
+  if not UI.tabBtn then return end
+  local TL = ns.tradeLedger
+  local focus
+  if tbl and tbl.champion and tbl.seats[tbl.champion] then
+    local ch = tbl.seats[tbl.champion]
+    if not ch.isBot and not DR.sameName(ch.full, DR.me()) then focus = ch.full or ch.name end
+  end
+  local sum = (TL and type(TL.gameSummary) == "function") and TL.gameSummary(focus) or nil
+  local label, style = "Tab", STYLE.chipIdle
+  if sum then
+    local bal = sum.focusBalance ~= 0 and sum.focusBalance or sum.net
+    if bal < 0 then
+      label, style = "Tab -" .. shortTabCoin(-bal), STYLE.btnCrimson
+    elseif bal > 0 then
+      label, style = "Tab +" .. shortTabCoin(bal), STYLE.chipActive
+    elseif sum.debtors > 0 then
+      label, style = "Tab (" .. sum.debtors .. ")", STYLE.chipActive
+    end
+  end
+  if UI.tabBtn.labelText then UI.tabBtn.labelText:SetText(label) end
+  kit.setBtnEnabled(UI.tabBtn, true, style)
+end
+
 function UI.refresh()
   if not UI.frame then return end
   local tbl = LD.current()
@@ -666,6 +697,7 @@ function UI.refresh()
   if UI.guideBtn then kit.setBtnEnabled(UI.guideBtn, true, UI.guideOpen and STYLE.chipActive or STYLE.chipIdle) end
   kit.setBtnEnabled(UI.muteBtn, true, LDA.isMuted() and STYLE.chipIdle or STYLE.chipActive)
   kit.setBtnEnabled(UI.socialBtn, true, LD.isSocial() and STYLE.chipActive or STYLE.chipIdle)
+  syncTabButton(tbl)
   if (fuseLeft() or 0) > 0 then wake() end
 end
 
@@ -1503,6 +1535,26 @@ function UI.make()
   end, "Table setup", "Buy-in, wild 1s, the shot clock, and regulars to spar with.")
   UI.socialBtn = button(head, 92, -8, 52, 19, "Social", STYLE.chipActive, function() LD.setSocial(not LD.isSocial()) end,
     "Watch badge", "Shows a badge when somebody near you has a table going.")
+  UI.tabBtn = button(head, UI.W - 208, -8, 70, 19, "Tab", STYLE.chipIdle, function()
+    local TL = ns.tradeLedger
+    local tbl = LD.current()
+    local focus
+    if tbl and tbl.champion and tbl.seats[tbl.champion] then
+      local ch = tbl.seats[tbl.champion]
+      if not ch.isBot and not DR.sameName(ch.full, DR.me()) then focus = ch.full or ch.name end
+    end
+    if TL and type(TL.openFor) == "function" then
+      TL.openFor(focus)
+    elseif TL and type(TL.open) == "function" then
+      TL.open()
+    end
+  end, "Game Tab", "Open Trade Ledger to view tavern game debts and pay in trade.")
+  if not UI._tabHooked and ns.tradeLedger and type(ns.tradeLedger.onChange) == "function" then
+    UI._tabHooked = true
+    ns.tradeLedger.onChange(function()
+      if UI.frame and UI.frame:IsShown() then syncTabButton(LD.current()) end
+    end)
+  end
   UI.guideBtn = button(head, UI.W - 134, -8, 48, 19, "Rules", STYLE.chipIdle, function()
     UI.toggleGuide()
     UI.refresh()
