@@ -102,6 +102,18 @@ local ITEMS = {
   [19301]  = { name = "Alterac Manna Biscuit", level = 51, ilvl = 65, classID = 0, subclassID = 5, spell = "Refreshment" },
   [999020] = { name = "Forever Mystic Truffle", ilvl = 62, classID = 0, subclassID = 5, spell = "Food" },
   [999021] = { name = "Forever Herbal Brew", ilvl = 62, classID = 0, subclassID = 5, spell = "Drink" },
+  [1707]   = { name = "Stormwind Brie", level = 25, ilvl = 35, classID = 0, subclassID = 5, spell = "Food" },
+  [3770]   = { name = "Mutton Chop", level = 15, ilvl = 25, classID = 0, subclassID = 5, spell = "Food" },
+  [3771]   = { name = "Wild Hog Shank", level = 25, ilvl = 35, classID = 0, subclassID = 5, spell = "Food" },
+  [4542]   = { name = "Moist Cornbread", level = 5, ilvl = 15, classID = 0, subclassID = 5, spell = "Food" },
+  [4544]   = { name = "Mulgore Spice Bread", level = 15, ilvl = 25, classID = 0, subclassID = 5, spell = "Food" },
+  [6887]   = { name = "Spotted Yellowtail", level = 35, ilvl = 45, classID = 0, subclassID = 5, spell = "Food" },
+  [999030] = { name = "Forever Roasted Boar", level = 20, ilvl = 20, classID = 0, subclassID = 5, spell = "Food" },
+  [999031] = { name = "High-Ilvl Cracker", level = 20, ilvl = 45, classID = 0, subclassID = 5, spell = "Food" },
+  [999032] = { name = "Uncached Drop Roast", level = 20, ilvl = 0, classID = 0, subclassID = 5 },
+  [999033] = { name = "Placeholder Drop Pie", level = 20, ilvl = 30, classID = 0, subclassID = 5, spell = "Food" },
+  [999034] = { name = "Forever XP Stew", level = 20, ilvl = 45, classID = 0, subclassID = 5, spell = "Food" },
+  [999035] = { name = "Percent Feast", level = 1, ilvl = 10, classID = 0, subclassID = 5, spell = "Food" },
   [19011]  = { name = "Greater Healthstone", level = 36, classID = 0, spell = "Greater Healthstone" },
   [3928]   = { name = "Superior Healing Potion", level = 35, classID = 0, spell = "Healing Potion" },
   [6149]   = { name = "Greater Mana Potion", level = 31, classID = 0, spell = "Restore Mana" },
@@ -1424,5 +1436,115 @@ do
     U2.ns.autoPots.resetSlot("mana")
     same(joined(press(body(U2, "FF Mana"), {})), "item:13444", "Reset tab restores Cannibalize OFF on Mana")
     check(#FakeGame.tainted(U) == 0 and #U.blocked == 0, "no taint and nothing blocked for Mana Cannibalize")
+  end
+
+  -- 7k. Dropped food detection: Classic drop list (Stormwind Brie), actual health ranking over ilvl,
+  --     live GetBagItem tooltip without GetItemSpell, uncached placeholder recovery, %health/%exp food,
+  --     PLAYER_LEVEL_UP refresh, and custom-ordered Food list still upgrading to stronger drops.
+  do
+    local dDB = { rpVoice = { voice = "grim" }, rpIcon = true, rpRest = 0 }
+    local D = mk("Garona", "ROGUE", { charDB = dDB, level = 25, bags = bag({ 4544, 10 }, { 1707, 5 }) })
+    local DAP = D.ns.autoPots
+    local dropTips = {
+      [4542]   = { "Moist Cornbread", "Use: Restores 243.6 health over 21 sec. Must remain seated while eating." },
+      [4544]   = { "Mulgore Spice Bread", "Use: Restores 552 health over 24 sec. Must remain seated while eating." },
+      [3770]   = { "Mutton Chop", "Use: Restores 552 health over 24 sec. Must remain seated while eating." },
+      [1707]   = { "Stormwind Brie", "Use: Restores 874.8 health over 27 sec. Must remain seated while eating." },
+      [3771]   = { "Wild Hog Shank", "Use: Restores 874.8 health over 27 sec. Must remain seated while eating." },
+      [6887]   = { "Spotted Yellowtail", "Use: Restores 1392 health over 30 sec. Must remain seated while eating." },
+      [999030] = { "Forever Roasted Boar", "Use: Restores 1,250 health over 30 sec. Must remain seated while eating." },
+      [999031] = { "High-Ilvl Cracker", "Use: Restores 552 health over 24 sec. Must remain seated while eating." },
+      [999032] = { "Uncached Drop Roast", "Use: Restores 1,650 health over 30 sec. Must remain seated while eating." },
+      [999033] = { "Placeholder Drop Pie", "Retrieving item information" },
+      [999034] = { "Forever XP Stew", "Use: Restores 1,200 health over 30 sec. Must remain seated while eating. Grants 5% bonus experience for 15 min." },
+      [999035] = { "Percent Feast", "Use: Restores 4% of your health per second for 25 sec. Must remain seated while eating." },
+    }
+    local maxHP = 1500
+    D.env.UnitHealthMax = function() return maxHP end
+    D.env.GetSpellDescription = function() return "" end
+    local function mkTip(lines)
+      if not lines then return nil end
+      local out = {}
+      for i, t in ipairs(lines) do out[i] = { leftText = t } end
+      return { lines = out }
+    end
+    D.env.C_TooltipInfo = {
+      GetBagItem = function(b, s)
+        local row = D.o.bags[b] and D.o.bags[b][s]
+        return row and mkTip(dropTips[row.id]) or nil
+      end,
+      GetItemByID = function(id)
+        if id == 999032 then return nil end -- simulate GetItemByID missing while GetBagItem works
+        return mkTip(dropTips[id])
+      end,
+    }
+    DAP.itemMeta = {}
+    DAP.found = nil
+    DAP.putOnBar("food")
+
+    -- 1. Stormwind Brie (1707) is on built-in Food list (visible in /ff pots) and beats Mulgore Spice Bread (552 hp)
+    local sawBrie = false
+    for _, e in ipairs(DAP.visibleEntries("food")) do
+      if e.key == "item:1707" then sawBrie = true end
+    end
+    check(sawBrie, "Stormwind Brie shows in /ff pots Food tab when carried")
+    same(body(D, "FF Food"), "#showtooltip item:1707\n/use item:1707", "Stormwind Brie (874.8 hp) beats Mulgore Spice Bread (552 hp)")
+
+    -- 2. Higher-health drop (1,250 hp, ilvl 20) beats both Wild Hog Shank (874.8 hp, ilvl 35) and higher-ilvl lower-health food (552 hp, ilvl 45)
+    setBags(D, { 3771, 5 }, { 999031, 5 }, { 999030, 5 })
+    same(body(D, "FF Food"), "#showtooltip item:999030\n/use item:999030", "higher-health drop (1,250 hp) beats lower-health foods with higher ilvl")
+
+    -- 3. Newly looted drop with nil GetItemSpell, nil GetItemInfo (ilvl 0), and nil GetItemByID still updates via GetBagItem tooltip!
+    local origInfo, origCInfo = D.env.GetItemInfo, D.env.C_Item.GetItemInfo
+    D.env.GetItemInfo = function(id) if id == 999032 then return nil end return origInfo(id) end
+    D.env.C_Item.GetItemInfo = function(id) if id == 999032 then return nil end return origCInfo(id) end
+    setBags(D, { 1707, 5 }, { 999032, 3 })
+    same(body(D, "FF Food"), "#showtooltip item:999032\n/use item:999032", "uncached drop with GetBagItem tooltip updates FF Food immediately without GetItemSpell/GetItemInfo")
+    D.env.GetItemInfo, D.env.C_Item.GetItemInfo = origInfo, origCInfo
+
+    -- 4. Placeholder tooltip ('Retrieving item information') is NOT permanently blacklisted: updates once real tooltip arrives
+    setBags(D, { 1707, 5 }, { 999033, 4 })
+    same(body(D, "FF Food"), "#showtooltip item:1707\n/use item:1707", "while drop tooltip says Retrieving item information, stays on Stormwind Brie")
+    dropTips[999033] = { "Placeholder Drop Pie", "Use: Restores 1,500 health over 30 sec. Must remain seated while eating." }
+    D.fire("GET_ITEM_INFO_RECEIVED", 999033, true)
+    same(body(D, "FF Food"), "#showtooltip item:999033\n/use item:999033", "once drop item info hydrates, FF Food immediately updates to Placeholder Drop Pie")
+
+    -- 5. %exp buff food is skipped with Ignore buff food ON (picks Stormwind Brie) and picked when Ignore buff food OFF (1200 > 874.8)
+    setBags(D, { 1707, 5 }, { 999034, 5 })
+    same(body(D, "FF Food"), "#showtooltip item:1707\n/use item:1707", "Ignore buff food ON keeps Stormwind Brie instead of %exp buff food")
+    DAP.setIgnoreBuff("food", false)
+    same(body(D, "FF Food"), "#showtooltip item:999034\n/use item:999034", "Ignore buff food OFF picks higher-health %exp food (1200 > 874.8)")
+    DAP.setIgnoreBuff("food", true)
+
+    -- 6. %health scaling food compares dynamically against player max HP (4%/s * 25s = 100% max HP)
+    maxHP = 1500
+    setBags(D, { 1707, 5 }, { 999035, 5 })
+    same(body(D, "FF Food"), "#showtooltip item:999035\n/use item:999035", "100% health food (1500 hp) beats Stormwind Brie (874.8 hp)")
+    maxHP = 600
+    DAP.refresh()
+    same(body(D, "FF Food"), "#showtooltip item:1707\n/use item:1707", "at 600 max HP, Stormwind Brie (874.8 hp) beats 100% health food (600 hp)")
+
+    -- 7. Plain food whose real tooltip has NO buff (Spotted Yellowtail 6887, req Lv 35) is NOT falsely skipped by fallback BUFF_FOOD name list
+    local curLvl = 35
+    D.env.UnitLevel = function() return curLvl end
+    setBags(D, { 1707, 5 }, { 6887, 5 })
+    same(body(D, "FF Food"), "#showtooltip item:6887\n/use item:6887", "real non-buff tooltip overrides fallback BUFF_FOOD name table")
+
+    -- 8. PLAYER_LEVEL_UP unlocks higher-level food already in bags (Lv 24 -> Lv 25 unlocks Stormwind Brie)
+    curLvl = 24
+    setBags(D, { 4542, 5 }, { 1707, 5 })
+    same(body(D, "FF Food"), "#showtooltip item:4542\n/use item:4542", "at level 24, skips level 25 Stormwind Brie and uses Moist Cornbread")
+    curLvl = 25
+    D.fire("PLAYER_LEVEL_UP", 25)
+    run(0.5)
+    same(body(D, "FF Food"), "#showtooltip item:1707\n/use item:1707", "dinging level 25 unlocks Stormwind Brie automatically")
+
+    -- 9. Even with a custom Food order saved, picking up a strictly higher-health bag drop still upgrades FF Food
+    setBags(D, { 4542, 5 }, { 4544, 5 })
+    DAP.moveEntry("food", "item:4542", -1)
+    setBags(D, { 4542, 5 }, { 999030, 5 })
+    same(body(D, "FF Food"), "#showtooltip item:999030\n/use item:999030", "custom Food order still upgrades to strictly higher-health drop (1,250 > 243.6)")
+
+    check(#FakeGame.tainted(D) == 0 and #D.blocked == 0, "no taint and nothing blocked in dropped-food suite")
   end
 end

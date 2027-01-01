@@ -324,44 +324,66 @@ local SLOTS = {
     key = "food", macro = "FF Food", label = "Food", bagKind = "food",
     empty = function() return "food" end,
     list = {
-      item("Conjured Cinnamon Roll", 22895, "food", { core = true, conjured = true, tier = 65 }),
-      item("Conjured Sweet Roll", 8076, "food", { conjured = true, tier = 55 }),
-      item("Conjured Sourdough", 8075, "food", { conjured = true, tier = 45 }),
-      item("Conjured Pumpernickel", 1487, "food", { conjured = true, tier = 35 }),
-      item("Conjured Rye", 1114, "food", { conjured = true, tier = 25 }),
-      item("Conjured Bread", 1113, "food", { conjured = true, tier = 15 }),
-      item("Conjured Muffin", 5349, "food", { conjured = true, tier = 5 }),
-      item("Alterac Swiss", 8932, "food", { tier = 55 }),
-      item("Deep Fried Plantains", 8953, "food", { tier = 55 }),
-      item("Roasted Quail", 8952, "food", { core = true, tier = 55 }),
-      item("Spinefin Halibut", 8957, "food", { tier = 55 }),
-      item("Homemade Cherry Pie", 8950, "food", { tier = 55 }),
-      item("Cured Ham Steak", 4599, "food", { tier = 45 }),
-      item("Soft Banana Bread", 4601, "food", { tier = 45 }),
-      item("Wild Hog Shank", 3771, "food", { tier = 35 }),
-      item("Mulgore Spice Bread", 4544, "food", { tier = 25 }),
-      item("Moist Cornbread", 4542, "food", { tier = 15 }),
-      item("Freshly Baked Bread", 4541, "food", { tier = 10 }),
-      item("Tough Hunk of Bread", 4540, "food", { tier = 5 }),
+      item("Conjured Cinnamon Roll", 22895, "food", { core = true, conjured = true, tier = 65, restore = 3180 }),
+      item("Conjured Sweet Roll", 8076, "food", { conjured = true, tier = 55, restore = 2148 }),
+      item("Conjured Sourdough", 8075, "food", { conjured = true, tier = 45, restore = 1392 }),
+      item("Conjured Pumpernickel", 1487, "food", { conjured = true, tier = 35, restore = 874.8 }),
+      item("Conjured Rye", 1114, "food", { conjured = true, tier = 25, restore = 552 }),
+      item("Conjured Bread", 1113, "food", { conjured = true, tier = 15, restore = 243.6 }),
+      item("Conjured Muffin", 5349, "food", { conjured = true, tier = 5, restore = 61.2 }),
+      item("Alterac Swiss", 8932, "food", { tier = 55, restore = 2148 }),
+      item("Deep Fried Plantains", 8953, "food", { tier = 55, restore = 2148 }),
+      item("Roasted Quail", 8952, "food", { core = true, tier = 55, restore = 2148 }),
+      item("Spinefin Halibut", 8957, "food", { tier = 55, restore = 2148 }),
+      item("Homemade Cherry Pie", 8950, "food", { tier = 55, restore = 2148 }),
+      item("Dried King Bolete", 8948, "food", { tier = 55, restore = 2148 }),
+      item("Cured Ham Steak", 4599, "food", { tier = 45, restore = 1392 }),
+      item("Soft Banana Bread", 4601, "food", { tier = 45, restore = 1392 }),
+      item("Fine Aged Cheddar", 3927, "food", { tier = 45, restore = 1392 }),
+      item("Moon Harvest Pumpkin", 4602, "food", { tier = 45, restore = 1392 }),
+      item("Raw Black Truffle", 4608, "food", { tier = 45, restore = 1392 }),
+      item("Striped Yellowtail", 21552, "food", { tier = 45, restore = 1392 }),
+      item("Wild Hog Shank", 3771, "food", { tier = 35, restore = 874.8 }),
+      item("Stormwind Brie", 1707, "food", { tier = 35, restore = 874.8 }),
+      item("Goldenbark Apple", 4539, "food", { tier = 35, restore = 874.8 }),
+      item("Delicious Cave Mold", 4607, "food", { tier = 35, restore = 874.8 }),
+      item("Rockscale Cod", 4594, "food", { tier = 35, restore = 874.8 }),
+      item("Mulgore Spice Bread", 4544, "food", { tier = 25, restore = 552 }),
+      item("Mutton Chop", 3770, "food", { tier = 25, restore = 552 }),
+      item("Dwarven Mild", 422, "food", { tier = 25, restore = 552 }),
+      item("Snapvine Watermelon", 4538, "food", { tier = 25, restore = 552 }),
+      item("Spongy Morel", 4606, "food", { tier = 25, restore = 552 }),
+      item("Bristle Whisker Catfish", 4593, "food", { tier = 25, restore = 552 }),
+      item("Moist Cornbread", 4542, "food", { tier = 15, restore = 243.6 }),
+      item("Haunch of Meat", 2287, "food", { tier = 15, restore = 243.6 }),
+      item("Dalaran Sharp", 414, "food", { tier = 15, restore = 243.6 }),
+      item("Tel'Abim Banana", 4537, "food", { tier = 15, restore = 243.6 }),
+      item("Red-speckled Mushroom", 4605, "food", { tier = 15, restore = 243.6 }),
+      item("Freshly Baked Bread", 4541, "food", { tier = 10, restore = 61.2 }),
+      item("Tough Hunk of Bread", 4540, "food", { tier = 5, restore = 61.2 }),
+      item("Tough Jerky", 117, "food", { tier = 5, restore = 61.2 }),
+      item("Darnassian Bleu", 2070, "food", { tier = 5, restore = 61.2 }),
+      item("Shiny Red Apple", 4536, "food", { tier = 5, restore = 61.2 }),
+      item("Forest Mushroom Cap", 4604, "food", { tier = 5, restore = 61.2 }),
     },
   },
   {
     key = "drink", macro = "FF Drink", label = "Drink", bagKind = "drink",
     empty = function() return "drink" end,
     list = {
-      item("Conjured Crystal Water", 8079, "drink", { core = true, conjured = true, tier = 65 }),
-      item("Conjured Sparkling Water", 8078, "drink", { conjured = true, tier = 55 }),
-      item("Conjured Mineral Water", 8077, "drink", { conjured = true, tier = 45 }),
-      item("Conjured Spring Water", 3772, "drink", { conjured = true, tier = 35 }),
-      item("Conjured Purified Water", 2136, "drink", { conjured = true, tier = 25 }),
-      item("Conjured Fresh Water", 2288, "drink", { conjured = true, tier = 15 }),
-      item("Conjured Water", 5350, "drink", { conjured = true, tier = 5 }),
-      item("Morning Glory Dew", 8766, "drink", { core = true, tier = 55 }),
-      item("Moonberry Juice", 1645, "drink", { tier = 45 }),
-      item("Sweet Nectar", 1708, "drink", { tier = 35 }),
-      item("Melon Juice", 1205, "drink", { tier = 25 }),
-      item("Ice Cold Milk", 1179, "drink", { tier = 15 }),
-      item("Refreshing Spring Water", 159, "drink", { tier = 5 }),
+      item("Conjured Crystal Water", 8079, "drink", { core = true, conjured = true, tier = 65, restore = 4200 }),
+      item("Conjured Sparkling Water", 8078, "drink", { conjured = true, tier = 55, restore = 2934 }),
+      item("Conjured Mineral Water", 8077, "drink", { conjured = true, tier = 45, restore = 1992 }),
+      item("Conjured Spring Water", 3772, "drink", { conjured = true, tier = 35, restore = 1344 }),
+      item("Conjured Purified Water", 2136, "drink", { conjured = true, tier = 25, restore = 835 }),
+      item("Conjured Fresh Water", 2288, "drink", { conjured = true, tier = 15, restore = 436 }),
+      item("Conjured Water", 5350, "drink", { conjured = true, tier = 5, restore = 151 }),
+      item("Morning Glory Dew", 8766, "drink", { core = true, tier = 55, restore = 4200 }),
+      item("Moonberry Juice", 1645, "drink", { tier = 45, restore = 1992 }),
+      item("Sweet Nectar", 1708, "drink", { tier = 35, restore = 1344 }),
+      item("Melon Juice", 1205, "drink", { tier = 25, restore = 835 }),
+      item("Ice Cold Milk", 1179, "drink", { tier = 15, restore = 436 }),
+      item("Refreshing Spring Water", 159, "drink", { tier = 5, restore = 151 }),
     },
   },
   {
@@ -657,47 +679,116 @@ for _, name in ipairs({
 
 local BUFF_WORDS = {
   "well fed", "spend at least", "stamina", "spirit", "intellect", "agility", "strength",
-  "attack power", "spell power", "spell damage", "healing", "critical", "crit ", "hit chance",
-  "chance to hit", "dodge", "parry", "defense", "armor", "resistance", "all stats", "all attributes",
-  "mana every", "health every", "mana per 5", "health per 5", "mp5", "hp5",
+  "attack power", "spell power", "spell damage", "healing done", "healing spell", "healing power", "bonus healing",
+  "critical", "crit ", "hit chance", "chance to hit", "dodge", "parry", "defense", "armor",
+  "resistance", "all stats", "all attributes", "experience", "bonus xp",
+  "mana every 5", "health every 5", "mana per 5", "health per 5", "mp5", "hp5",
   "increases", "increase your", "increased by", "bonus ", "gain ", "grants ",
-  "for 5 min", "for 10 min", "for 15 min", "for 20 min", "for 30 min", "for 60 min", "for 1 hour",
+  "for 5 min", "for 10 min", "for 15 min", "for 20 min", "for 30 min", "for 45 min", "for 60 min",
+  "for 1 hour", "for 2 hour",
   "transforms", "belch flame", "fire damage", "swim speed", "run speed", "movement speed",
   "underwater breathing", "stealth detection", "chance on hit", "chance when",
 }
 
-local function readItemTooltipLines(itemId)
-  if type(C_TooltipInfo) == "table" and type(C_TooltipInfo.GetItemByID) == "function" then
-    local data = try(C_TooltipInfo.GetItemByID, itemId)
-    if data and not hidden(data) and type(data) == "table" and type(data.lines) == "table" and not hidden(data.lines) then
-      local out = {}
-      for i = 1, #data.lines do
-        local ln = data.lines[i]
-        if type(ln) == "table" and not hidden(ln) and not hidden(ln.leftText) then
-          local txt = str(ln.leftText)
-          if txt ~= "" then out[#out + 1] = txt end
+-- Scans carried bag slots once per refresh cycle: { list = { { id, bag, slot, link } }, byId = { [id] = ... } }.
+local function scanBagSlots()
+  if AP.bagSlots then return AP.bagSlots end
+  local list, byId = {}, {}
+  local res = { list = list, byId = byId }
+  AP.bagSlots = res
+  local C = type(C_Container) == "table" and C_Container or NONE
+  local getSlots = C.GetContainerNumSlots or GetContainerNumSlots
+  local getModern, getLegacy = C.GetContainerItemInfo, GetContainerItemInfo
+  local getID = C.GetContainerItemID or GetContainerItemID
+  if type(getSlots) ~= "function" then return res end
+  local lastBag = safeNum(NUM_BAG_SLOTS, 4)
+  for bag = 0, lastBag do
+    local slots = safeNum(try(getSlots, bag), 0)
+    for slot = 1, slots do
+      local itemId, link
+      if type(getModern) == "function" then
+        local info = try(getModern, bag, slot)
+        if type(info) == "table" and not hidden(info) then
+          itemId = safeNum(info.itemID, nil)
+          if not hidden(info.hyperlink) and type(info.hyperlink) == "string" then link = info.hyperlink end
         end
+      elseif type(getLegacy) == "function" then
+        local _, _, _, _, _, _, hlink, _, _, id = try(getLegacy, bag, slot)
+        itemId = safeNum(id, nil)
+        if not hidden(hlink) and type(hlink) == "string" then link = hlink end
+      elseif type(getID) == "function" then
+        itemId = safeNum(try(getID, bag, slot), nil)
       end
-      if #out >= 2 then return out end
+      if itemId and itemId > 0 and not byId[itemId] then
+        local rec = { id = itemId, bag = bag, slot = slot, link = link }
+        byId[itemId] = rec
+        list[#list + 1] = rec
+      end
     end
+  end
+  return res
+end
+
+local function extractTooltipLines(data)
+  if not data or hidden(data) or type(data) ~= "table" or type(data.lines) ~= "table" or hidden(data.lines) then
+    return nil, false
+  end
+  local out = {}
+  for i = 1, #data.lines do
+    local ln = data.lines[i]
+    if type(ln) == "table" and not hidden(ln) and not hidden(ln.leftText) then
+      local txt = str(ln.leftText)
+      if txt ~= "" then
+        if txt:lower():find("retrieving item", 1, true) then return nil, true end
+        out[#out + 1] = txt
+      end
+    end
+  end
+  if #out >= 2 then return out, false end
+  return nil, false
+end
+
+local function readItemTooltipLines(itemId, bag, slot, link)
+  local sawRetrieving = false
+  if type(C_TooltipInfo) == "table" then
+    local lines, ret
+    if bag ~= nil and slot ~= nil and type(C_TooltipInfo.GetBagItem) == "function" then
+      lines, ret = extractTooltipLines(try(C_TooltipInfo.GetBagItem, bag, slot))
+      if lines then return lines, false end
+      if ret then sawRetrieving = true end
+    end
+    if type(link) == "string" and link ~= "" and type(C_TooltipInfo.GetHyperlink) == "function" then
+      lines, ret = extractTooltipLines(try(C_TooltipInfo.GetHyperlink, link))
+      if lines then return lines, false end
+      if ret then sawRetrieving = true end
+    end
+    if type(C_TooltipInfo.GetItemByID) == "function" then
+      lines, ret = extractTooltipLines(try(C_TooltipInfo.GetItemByID, itemId))
+      if lines then return lines, false end
+      if ret then sawRetrieving = true end
+    end
+    if sawRetrieving then return nil, true end
   end
   local tip = AP._scanTip
   if not tip then
     local ok, f = pcall(CreateFrame, "GameTooltip", "FantasyForceAutoPotsScanTip", UIParent, "GameTooltipTemplate")
-    if not ok or not f then return nil end
+    if not ok or not f then return nil, false end
     tip, AP._scanTip = f, f
   end
   try(tip.SetOwner, tip, UIParent, "ANCHOR_NONE")
   try(tip.ClearLines, tip)
   local populated = false
-  if type(tip.SetItemByID) == "function" then
+  if bag ~= nil and slot ~= nil and type(tip.SetBagItem) == "function" then
+    populated = pcall(tip.SetBagItem, tip, bag, slot)
+  end
+  if not populated and type(tip.SetItemByID) == "function" then
     populated = pcall(tip.SetItemByID, tip, itemId)
   end
   if not populated and type(tip.SetHyperlink) == "function" then
-    pcall(tip.SetHyperlink, tip, "item:" .. tostring(itemId))
+    pcall(tip.SetHyperlink, tip, (type(link) == "string" and link ~= "") and link or ("item:" .. tostring(itemId)))
   end
   local n = safeNum(try(tip.NumLines, tip), 0)
-  if n < 2 then return nil end
+  if n < 2 then return nil, false end
   local out = {}
   for i = 1, n do
     local fs = _G["FantasyForceAutoPotsScanTipTextLeft" .. i]
@@ -705,11 +796,14 @@ local function readItemTooltipLines(itemId)
       local raw = try(fs.GetText, fs)
       if not hidden(raw) then
         local txt = str(raw)
-        if txt ~= "" then out[#out + 1] = txt end
+        if txt ~= "" then
+          if txt:lower():find("retrieving item", 1, true) then return nil, true end
+          out[#out + 1] = txt
+        end
       end
     end
   end
-  return #out >= 2 and out or nil
+  return #out >= 2 and out or nil, false
 end
 
 local function clearUncachedMeta()
@@ -718,38 +812,107 @@ local function clearUncachedMeta()
   end
 end
 
--- Classifies a bag/listed item as food, drink, or combo (both), plus buffs/conjured/bg flags; cached per itemId.
+local function hasUncachedMeta()
+  for _, m in pairs(AP.itemMeta) do
+    if type(m) == "table" and m.uncached then return true end
+  end
+  return false
+end
+
+local function parseNumStr(s)
+  if type(s) ~= "string" then return 0 end
+  return tonumber((s:gsub(",", ""))) or 0
+end
+
+local function parseRestoreStat(txt, stat)
+  local flat, pct = 0, 0
+  local pRate, pDur = txt:match("restores?%s+([%d,%.]+)%%%s+of%s+your%s+[%a%s]-" .. stat .. "[%a%s]-%s+per%s+sec%a*%s+for%s+(%d+)%s+sec")
+  if pRate and pDur then pct = max(pct, parseNumStr(pRate) * parseNumStr(pDur)) end
+  local pTick, pInt, pTot = txt:match("restores?%s+([%d,%.]+)%%%s+of%s+your%s+[%a%s]-" .. stat .. "[%a%s]-%s+every%s+(%d+)%s+sec%a*%s+for%s+(%d+)%s+sec")
+  if pTick and pInt and pTot and parseNumStr(pInt) > 0 then
+    pct = max(pct, parseNumStr(pTick) * (parseNumStr(pTot) / parseNumStr(pInt)))
+  end
+  if pct <= 0 then
+    local pAll = txt:match("restores?%s+([%d,%.]+)%%%s+[%a%s]-" .. stat)
+    if pAll then pct = max(pct, parseNumStr(pAll)) end
+    if stat == "mana" and pct <= 0 then
+      local pAnd = txt:match("and%s+([%d,%.]+)%%%s+[%a%s]-mana")
+      if pAnd then pct = max(pct, parseNumStr(pAnd)) end
+    end
+  end
+  local fRate, fDur = txt:match("restores?%s+([%d,%.]+)%s+%a*%s*" .. stat .. "%s+per%s+sec%a*%s+for%s+(%d+)%s+sec")
+  if fRate and fDur then flat = max(flat, parseNumStr(fRate) * parseNumStr(fDur)) end
+  local fTick, fInt, fTot = txt:match("restores?%s+([%d,%.]+)%s+%a*%s*" .. stat .. "%s+every%s+(%d+)%s+sec%a*%s+for%s+(%d+)%s+sec")
+  if fTick and fInt and fTot and parseNumStr(fInt) > 0 then
+    flat = max(flat, parseNumStr(fTick) * (parseNumStr(fTot) / parseNumStr(fInt)))
+  end
+  if flat <= 0 then
+    local fAll = txt:match("restores?%s+([%d,%.]+)%s+%a*%s*" .. stat)
+    if fAll then flat = max(flat, parseNumStr(fAll)) end
+    if stat == "mana" and flat <= 0 then
+      local fAnd = txt:match("and%s+([%d,%.]+)%s+%a*%s*mana")
+      if fAnd then flat = max(flat, parseNumStr(fAnd)) end
+    end
+  end
+  return flat, pct
+end
+
+-- Classifies a bag/listed item as food, drink, or combo (both), plus restore amounts and buffs/conjured/bg flags;
+-- cached per itemId (uncached/placeholder reads stay retryable until item/tooltip data arrives).
 -- Returns nil for non-food/drink items (including alcohol and non-restorative toys).
 function AP.foodInfo(it)
   local id = it and it.itemId
   if not id then return nil end
   local cached = AP.itemMeta[id]
-  if cached ~= nil then return cached ~= false and cached or nil end
+  if cached ~= nil then
+    return (type(cached) == "table" and not cached.ignore) and cached or nil
+  end
   local _, _, _, _, _, classID, subclassID = try((type(C_Item) == "table" and C_Item.GetItemInfoInstant) or GetItemInfoInstant, id)
   local isFoodClass = safeNum(classID, -1) == 0 and safeNum(subclassID, -1) == 5
+  local loc = (it.bag == nil or it.slot == nil) and scanBagSlots().byId[id] or nil
+  local bag = it.bag ~= nil and it.bag or (loc and loc.bag)
+  local slot = it.slot ~= nil and it.slot or (loc and loc.slot)
+  local link = it.link or (loc and loc.link)
+  local getSpell = (type(C_Item) == "table" and C_Item.GetItemSpell) or GetItemSpell
   local does = str(it.useSpell):lower()
-  if does == "" then
-    local sp = try((type(C_Item) == "table" and C_Item.GetItemSpell) or GetItemSpell, id)
-    if not hidden(sp) then does = str(sp):lower() end
+  local spellID = 0
+  if type(getSpell) == "function" then
+    local sp, sid = try(getSpell, id)
+    if (hidden(sp) or str(sp) == "") and type(link) == "string" and link ~= "" then
+      sp, sid = try(getSpell, link)
+    end
+    if does == "" and not hidden(sp) then does = str(sp):lower() end
+    spellID = safeNum(sid, 0)
   end
   local name = str(it.name):lower()
+  if name == "" and type(link) == "string" then
+    local ln = link:match("%[(.-)%]")
+    if ln then name = ln:lower() end
+  end
   if ALCOHOL_NAMES[name] or NON_FOOD_NAMES[name] or does:find("alcohol", 1, true) then
     AP.itemMeta[id] = false
     return nil
   end
-  local tipLines = readItemTooltipLines(id)
-  local tipParts, hasUseTip = {}, false
+  local tipLines, retrieving = readItemTooltipLines(id, bag, slot, link)
+  if retrieving then
+    AP.itemMeta[id] = { uncached = true, ignore = true }
+    return nil
+  end
+  local tipParts, useParts, hasUseTip = {}, {}, false
   if tipLines then
+    if name == "" and tipLines[1] then name = tipLines[1]:lower() end
     for i = 2, #tipLines do
       local low = tipLines[i]:lower()
       tipParts[#tipParts + 1] = low
-      if low:find("use:", 1, true) or low:find("restores", 1, true) or low:find("while eating", 1, true) or low:find("while drinking", 1, true) then
+      local isQuote = low:sub(1, 1) == "\""
+      if not isQuote and (low:find("use:", 1, true) or low:find("restores", 1, true)
+        or low:find("while eating", 1, true) or low:find("while drinking", 1, true)
+        or low:find("well fed", 1, true) or low:find("spend at least", 1, true)) then
+        useParts[#useParts + 1] = low
         hasUseTip = true
       end
     end
   end
-  local _, spellID = try((type(C_Item) == "table" and C_Item.GetItemSpell) or GetItemSpell, id)
-  spellID = safeNum(spellID, 0)
   local says = ""
   if spellID > 0 then
     local desc = try((type(C_Spell) == "table" and C_Spell.GetSpellDescription) or GetSpellDescription, spellID)
@@ -757,22 +920,27 @@ function AP.foodInfo(it)
   end
   local body = concat(tipParts, "\n")
   if says ~= "" then body = body ~= "" and (body .. "\n" .. says) or says end
+  local useBody = concat(useParts, "\n")
+  if says ~= "" then useBody = useBody ~= "" and (useBody .. "\n" .. says) or says end
+  if useBody == "" then useBody = body end
   if body:find("alcoholic", 1, true) or body:find("drunk", 1, true) or body:find("inebriat", 1, true) or body:find("tipsy", 1, true) then
     AP.itemMeta[id] = false
     return nil
   end
 
-  local plainBody = body:gsub("restores?%s+[%d,%.%%]+%s+%a+%s+per%s+%d+", "")
-    :gsub("restores?%s+[%d,%.%%]+%s+%a+%s+every%s+%d+", "")
-  local restoresHealth = plainBody:find("restores?%s+[%d,%.%%]+%s*%a*%s*health") ~= nil
-    or plainBody:find("restores health", 1, true) ~= nil
-    or plainBody:find("health over", 1, true) ~= nil
-    or plainBody:find("while eating", 1, true) ~= nil
-  local restoresMana = plainBody:find("restores?%s+[%d,%.%%]+%s*%a*%s*mana") ~= nil
-    or plainBody:find("and%s+[%d,%.%%]+%s*%a*%s*mana") ~= nil
-    or plainBody:find("restores mana", 1, true) ~= nil
-    or plainBody:find("mana over", 1, true) ~= nil
-    or plainBody:find("while drinking", 1, true) ~= nil
+  local restoreText = useBody:gsub("restores?%s+[%d,%.%%]+%s+%a+%s+per%s+5%s+sec[^%.]*", "")
+    :gsub("restores?%s+[%d,%.%%]+%s+%a+%s+every%s+5%s+sec[^%.]*", "")
+  local health, healthPct = parseRestoreStat(restoreText, "health")
+  local mana, manaPct = parseRestoreStat(restoreText, "mana")
+
+  local restoresHealth = health > 0 or healthPct > 0
+    or restoreText:find("restores health", 1, true) ~= nil
+    or restoreText:find("health over", 1, true) ~= nil
+    or restoreText:find("while eating", 1, true) ~= nil
+  local restoresMana = mana > 0 or manaPct > 0
+    or restoreText:find("restores mana", 1, true) ~= nil
+    or restoreText:find("mana over", 1, true) ~= nil
+    or restoreText:find("while drinking", 1, true) ~= nil
 
   local isFood, isDrink = false, false
   if hasUseTip then
@@ -795,15 +963,22 @@ function AP.foodInfo(it)
       end
     end
     if not isFood and not isDrink then
-      AP.itemMeta[id] = false
+      if not tipLines and says == "" and safeNum(classID, -1) == 0 then
+        AP.itemMeta[id] = { uncached = true, ignore = true }
+      else
+        AP.itemMeta[id] = false
+      end
       return nil
     end
   end
 
-  local buffs = BUFF_FOOD[name] and true or false
-  if not buffs and body ~= "" then
+  local buffs = false
+  if not hasUseTip then
+    buffs = BUFF_FOOD[name] and true or false
+  end
+  if not buffs and useBody ~= "" then
     for _, w in ipairs(BUFF_WORDS) do
-      if body:find(w, 1, true) then buffs = true break end
+      if useBody:find(w, 1, true) then buffs = true break end
     end
   end
   local conjured = (body:find("conjured item", 1, true) ~= nil) or (name:find("^conjured ") ~= nil)
@@ -818,6 +993,8 @@ function AP.foodInfo(it)
   local info = {
     kind = isFood and "food" or "drink",
     food = isFood, drink = isDrink, combo = combo,
+    health = health, healthPct = healthPct,
+    mana = mana, manaPct = manaPct,
     buffs = buffs, conjured = conjured, bg = bg,
     uncached = (not hasUseTip and says == ""),
   }
@@ -992,6 +1169,8 @@ end
 
 
 -- Cached classified bag food/drink items not already on the Food or Drink lists.
+-- Scans bag slots directly (not only A.bagUseItems) so newly looted Food & Drink items whose
+-- GetItemSpell/GetItemInfo hasn't hydrated yet are still inspected via live GetBagItem tooltips.
 local function bagFoodItems()
   if AP.found then return AP.found end
   local out, listed = {}, {}
@@ -1001,31 +1180,76 @@ local function bagFoodItems()
       for _, id in ipairs(d.ids) do listed[id] = true end
     end
   end
-  for i, it in ipairs(A.bagUseItems()) do
-    if not listed[it.itemId] and not levelNeeded(it.itemId) then
-      local info = AP.foodInfo(it)
-      if info then
-        local _, _, _, ilvl = x.itemInfo(it.itemId)
-        out[#out + 1] = {
-          id = it.itemId, info = info, ilvl = safeNum(ilvl, 0),
-          count = AP.itemCount(it.itemId), idx = 10000 + i,
-        }
+  local getInstant = (type(C_Item) == "table" and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  local getSpell = (type(C_Item) == "table" and C_Item.GetItemSpell) or GetItemSpell
+  local reqLoad = type(C_Item) == "table" and C_Item.RequestLoadItemDataByID or nil
+  for i, loc in ipairs(scanBagSlots().list) do
+    local id = loc.id
+    if not listed[id] and not levelNeeded(id) then
+      local _, _, _, _, _, classID, subclassID = try(getInstant, id)
+      local isFoodClass = safeNum(classID, -1) == 0 and safeNum(subclassID, -1) == 5
+      local useSpell
+      if type(getSpell) == "function" then
+        local sp = try(getSpell, id)
+        if (hidden(sp) or str(sp) == "") and type(loc.link) == "string" and loc.link ~= "" then
+          sp = try(getSpell, loc.link)
+        end
+        if not hidden(sp) and str(sp) ~= "" then useSpell = str(sp) end
+      end
+      if useSpell or isFoodClass then
+        local nm, _, _, ilvl = x.itemInfo(id)
+        if (hidden(nm) or str(nm) == "") and type(reqLoad) == "function" then
+          pcall(reqLoad, id)
+        end
+        local name = (not hidden(nm) and str(nm) ~= "") and str(nm)
+          or (type(loc.link) == "string" and loc.link:match("%[(.-)%]")) or ""
+        local info = AP.foodInfo({
+          itemId = id, name = name, useSpell = useSpell,
+          bag = loc.bag, slot = loc.slot, link = loc.link,
+        })
+        if info then
+          out[#out + 1] = {
+            id = id, name = name, info = info, ilvl = safeNum(ilvl, 0),
+            count = max(1, AP.itemCount(id)), idx = 10000 + i,
+          }
+        end
       end
     end
   end
   return out
 end
 
+local function effectiveRestore(kind, info, def)
+  if info then
+    local flat = kind == "drink" and info.mana or info.health
+    local pct = kind == "drink" and info.manaPct or info.healthPct
+    if pct and pct > 0 then
+      local pool = kind == "drink"
+        and safeNum(try(UnitPowerMax, "player", 0), 0)
+        or safeNum(try(UnitHealthMax, "player"), 0)
+      if pool <= 0 then pool = 2000 end
+      local fromPct = pool * (pct / 100)
+      if not flat or fromPct > flat then flat = fromPct end
+    end
+    if flat and flat > 0 then return flat end
+  end
+  return (def and def.restore) or 0
+end
+
 local function betterBagCand(a, b, order, prefConj)
   if a.bg ~= b.bg then return a.bg end
   if prefConj and a.conjured ~= b.conjured then return a.conjured end
+  local bothHaveRestore = (a.restore or 0) > 0 and (b.restore or 0) > 0
   if order == "smallest" then
     if a.count ~= b.count then return a.count < b.count end
+    if bothHaveRestore and a.restore ~= b.restore then return a.restore < b.restore end
     if a.ilvl ~= b.ilvl then return a.ilvl < b.ilvl end
   elseif order == "weakest" then
+    if bothHaveRestore and a.restore ~= b.restore then return a.restore < b.restore end
     if a.ilvl ~= b.ilvl then return a.ilvl < b.ilvl end
     if a.count ~= b.count then return a.count < b.count end
   else
+    if bothHaveRestore and a.restore ~= b.restore then return a.restore > b.restore end
     if a.ilvl ~= b.ilvl then return a.ilvl > b.ilvl end
   end
   return a.idx < b.idx
@@ -1052,7 +1276,8 @@ local function bagPlan(plan, entries)
       local isConj = (e.def.conjured or (info and info.conjured)) and true or false
       local isBg = (e.def.bg or (info and info.bg)) and true or false
       listedCands[#listedCands + 1] = {
-        step = st, ilvl = ilvl, conjured = isConj, bg = isBg,
+        step = st, ilvl = ilvl, restore = effectiveRestore(kind, info, e.def),
+        conjured = isConj, bg = isBg,
         count = e.count > 0 and e.count or AP.itemCount(st.id), idx = idx,
       }
     end
@@ -1071,6 +1296,7 @@ local function bagPlan(plan, entries)
           else
             bagCands[#bagCands + 1] = {
               step = { id = c.id, cd = 0, found = true }, ilvl = c.ilvl,
+              restore = effectiveRestore(kind, info),
               conjured = info.conjured and true or false, bg = info.bg and true or false,
               count = c.count, idx = c.idx,
             }
@@ -1090,6 +1316,9 @@ local function bagPlan(plan, entries)
       best = listedCands[#listedCands]
     else
       best = listedCands[1]
+    end
+    for _, c in ipairs(bagCands) do
+      if betterBagCand(c, best, order, prefConj) then best = c end
     end
   else
     for _, c in ipairs(listedCands) do
@@ -1288,7 +1517,7 @@ end
 function AP.draw() end -- the panel's, below
 
 local function changed()
-  AP.found, AP.message = nil, nil
+  AP.found, AP.bagSlots, AP.message = nil, nil, nil
   clearUncachedMeta()
   AP.refresh()
   AP.draw()
@@ -2248,7 +2477,8 @@ function AP.openPanel(beside)
   if AP.frame == nil then makePanel() end
   if not AP.frame then return end
   AP.beside = beside or nil
-  AP.message = nil
+  AP.found, AP.bagSlots, AP.message = nil, nil, nil
+  clearUncachedMeta()
   placePanel(AP.frame, beside)
   AP.frame:Show()
   try(AP.frame.Raise, AP.frame)
@@ -2307,6 +2537,50 @@ function AP.debug(slotKey)
     .. " combat=" .. (inCombat() and "yes" or "no")
     .. " dirty=" .. (AP.dirty and "yes" or "no"))
   print_("  Macro: " .. (curBody or "not created"))
+  if slot.bagKind then
+    local kind = slot.bagKind
+    print_("  Options: order=" .. AP.pickOrder(slotKey)
+      .. " findBags=" .. (AP.autoDetect(slotKey) and "on" or "off")
+      .. " ignoreBuff=" .. (AP.ignoreBuff(slotKey) and "on" or "off")
+      .. " prefConj=" .. (AP.preferConjured(slotKey) and "on" or "off")
+      .. " ignoreCombo=" .. (AP.ignoreCombo(slotKey) and "on" or "off"))
+    AP.found, AP.bagSlots = nil, nil
+    local shownAny = false
+    for _, e in ipairs(AP.entries(slotKey)) do
+      if not e.spell and e.count > 0 then
+        shownAny = true
+        local id = e.def.ids[1]
+        local _, _, _, ilvl = x.itemInfo(id)
+        local r = floor(effectiveRestore(kind, e.info, e.def) + 0.5)
+        local flags = {}
+        if e.info and e.info.buffs then flags[#flags + 1] = "buff" end
+        if e.def.conjured or (e.info and e.info.conjured) then flags[#flags + 1] = "conj" end
+        if e.info and e.info.combo then flags[#flags + 1] = "combo" end
+        if e.why then flags[#flags + 1] = e.why end
+        if not e.enabled then flags[#flags + 1] = "off" end
+        print_("  [list] " .. e.name .. "(" .. id .. ") x" .. e.count
+          .. " restore=" .. r .. " ilvl=" .. safeNum(ilvl, e.def.tier or 0)
+          .. (#flags > 0 and (" [" .. concat(flags, ",") .. "]") or ""))
+      end
+    end
+    for _, c in ipairs(bagFoodItems()) do
+      if c.info and c.info[kind] then
+        shownAny = true
+        local r = floor(effectiveRestore(kind, c.info) + 0.5)
+        local flags = {}
+        if c.info.buffs then flags[#flags + 1] = "buff" end
+        if c.info.conjured then flags[#flags + 1] = "conj" end
+        if c.info.combo then flags[#flags + 1] = "combo" end
+        if c.info.bg then flags[#flags + 1] = "bg:" .. tostring(c.info.bg) end
+        if c.info.uncached then flags[#flags + 1] = "uncached" end
+        print_("  [bag] " .. (c.name ~= "" and c.name or ("Item " .. c.id)) .. "(" .. c.id .. ") x" .. c.count
+          .. " restore=" .. r .. " ilvl=" .. c.ilvl
+          .. (#flags > 0 and (" [" .. concat(flags, ",") .. "]") or ""))
+      end
+    end
+    if not shownAny then print_("  No carried items in " .. slot.label .. ".") end
+    return
+  end
   local shownAny = false
   for _, e in ipairs(AP.entries(slotKey)) do
     if not e.spell and e.count > 0 then
@@ -2455,16 +2729,18 @@ local BAG_EVENTS = { BAG_UPDATE = true, BAG_UPDATE_DELAYED = true, BAG_UPDATE_CO
 local SETTLE_EVENTS = {
   BAG_UPDATE = true, BAG_UPDATE_DELAYED = true, BAG_UPDATE_COOLDOWN = true,
   SPELL_UPDATE_COOLDOWN = true, UNIT_SPELLCAST_SUCCEEDED = true, PLAYER_REGEN_ENABLED = true,
+  PLAYER_LEVEL_UP = true,
 }
 
--- A single debounced follow-up check so items/cooldowns (e.g. a freshly conjured Mana Gem) that settle a tick after
--- the event still flip the macro and panel cleanly.
+-- A single debounced follow-up check so items/cooldowns (e.g. freshly looted food or a conjured Mana Gem)
+-- that settle a tick after the event still flip the macro and panel cleanly.
 local function settleSoon()
   if AP.settleWaiting then return end
   AP.settleWaiting = true
   ns.after(0.3, function()
     AP.settleWaiting = false
-    AP.found = nil
+    AP.found, AP.bagSlots = nil, nil
+    clearUncachedMeta()
     AP.refresh()
     AP.drawSoon()
   end)
@@ -2472,7 +2748,7 @@ end
 
 function AP.onPlayerCast(arg1, arg2, arg3)
   recordCastSpell(arg3)
-  AP.found = nil
+  AP.found, AP.bagSlots = nil, nil
   AP.refresh()
   AP.drawSoon()
   settleSoon()
@@ -2483,20 +2759,28 @@ function AP.event(event, arg1, arg2, arg3)
     if hidden(arg1) or arg1 ~= "player" then return end
     return AP.onPlayerCast(arg1, arg2, arg3)
   end
+  if event == "TOOLTIP_DATA_UPDATE" then
+    if not hasUncachedMeta() then return end
+    clearUncachedMeta()
+    AP.found, AP.bagSlots = nil, nil
+    settleSoon()
+    return
+  end
   if BAG_EVENTS[event] then detectCastConsumption() end
   if SPELL_EVENTS[event] then AP.spellKnown = {} end
   if event == "GET_ITEM_INFO_RECEIVED" then
     local id = safeNum(arg1, 0)
-    if id > 0 and type(AP.itemMeta[id]) == "table" and AP.itemMeta[id].uncached then AP.itemMeta[id] = nil end
+    if id > 0 and AP.itemMeta[id] ~= nil then AP.itemMeta[id] = nil end
   end
-  if not COOLDOWN_EVENTS[event] then AP.found = nil end
+  if not COOLDOWN_EVENTS[event] then AP.found, AP.bagSlots = nil, nil end
   AP.refresh()
   AP.drawSoon()
   if SETTLE_EVENTS[event] then settleSoon() end
   if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
     -- the bags' items and the spells may still be loading
     ns.after(1, function()
-      AP.spellKnown, AP.found = {}, nil
+      AP.spellKnown, AP.found, AP.bagSlots = {}, nil, nil
+      clearUncachedMeta()
       AP.refresh()
       AP.drawSoon()
     end)
@@ -2507,8 +2791,8 @@ local ev = newFrame("Frame")
 if ev then
   for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "BAG_UPDATE", "BAG_UPDATE_DELAYED",
     "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN", "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA",
-    "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "GET_ITEM_INFO_RECEIVED", "UNIT_SPELLCAST_SUCCEEDED",
-    "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS" }) do
+    "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "GET_ITEM_INFO_RECEIVED", "TOOLTIP_DATA_UPDATE",
+    "PLAYER_LEVEL_UP", "UNIT_SPELLCAST_SUCCEEDED", "ACTIONBAR_SLOT_CHANGED", "UPDATE_BINDINGS" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3) pcall(AP.event, event, arg1, arg2, arg3) end)
